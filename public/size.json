@@ -20,12 +20,12 @@
   "hash": "11f5b534"
  },
  "basel.bin": {
-  "size": 15001353,
-  "hash": "1eca9ea9"
+  "size": 14999399,
+  "hash": "b9c8dd89"
  },
  "basel.glb": {
-  "size": 19315512,
-  "hash": "cf5cb0f4"
+  "size": 19313624,
+  "hash": "83769269"
  },
  "bridges.glb": {
   "size": 301404,
@@ -316,8 +316,8 @@
   "hash": "6b77ee11"
  },
  "ids.json": {
-  "size": 1621375,
-  "hash": "32166ca3"
+  "size": 1621369,
+  "hash": "7165eb74"
  },
  "names.json": {
   "size": 2688,

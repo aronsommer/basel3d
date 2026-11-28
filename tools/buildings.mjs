@@ -262,6 +262,8 @@ async function readTile(file) {
       const id = t.match(/gml:id="([^"]+)"/)[1];
       if (seen.has(id))
         stats.dupes++; // already read from another tile
+      else if (id === "ID_")
+        continue; // broken data: pieces far apart, no gml:id
       else
         building = {
           id,
