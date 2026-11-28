@@ -19,7 +19,7 @@ import { createExplosions } from "./explosions.js";
 import { createRockets } from "./rockets.js";
 import { createDriving } from "./drive.js";
 import { createLawn } from "./lawn.js";
-import { BASIN } from "./basilisks.js";
+import { BASIN } from "./fountains.js";
 import { CATALOG } from "./catalog.js";
 import {
   MUSEUM,
@@ -3026,7 +3026,7 @@ addEventListener("resize", () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// --- The view in the URL like on openstreetmap.org, with bearing and pitch as in MapLibre:
+// --- The view in the URL, as web maps write it, with bearing and pitch:
 // #map=zoom/latitude/longitude/bearing/pitch. The point looked at (WGS84); the zoom of a web map
 // (256 px tiles) showing as much ground across the screen's height there; the direction looked in
 // (degrees, 0 north, 90 east) and the tilt (degrees, 0 straight down), both optional (0). Written

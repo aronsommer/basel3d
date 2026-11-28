@@ -7,29 +7,19 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { part } from "./parts.js";
 import { baselstab } from "./baselstab.js";
+import { FERRIES } from "./sites-data.js";
 
 // [name, Grossbasel landing, Kleinbasel landing, masts?] as [latitude, longitude], the landings
-// from OSM (route=ferry); masts [Grossbasel, Kleinbasel] where they stand, each else (null) OUT
+// from src/sites-data.js; masts [Grossbasel, Kleinbasel] where they stand, each else (null) OUT
 // beyond its landing and UP upstream.
-export const LANDINGS = [
-  ["St. Johann-Fähre Ueli", [47.569383, 7.583405], [47.569397, 7.586203]], // way 24519494
-  [
-    "Klingental-Fähre Vogel Gryff",
-    [47.561946, 7.58647],
-    [47.56266, 7.588467],
-    [
-      [47.561777, 7.586579],
-      [47.562567, 7.588781],
-    ],
-  ], // way 24872915
-  ["Münster-Fähre Leu", [47.557029, 7.593011], [47.558103, 7.59436]], // way 170862718
-  [
-    "St. Alban-Fähre Wild Maa",
-    [47.555279, 7.602624],
-    [47.556772, 7.602338],
-    [null, [47.556925, 7.602575]],
-  ], // way 25400030
-];
+const MASTS = {
+  "Klingental-Fähre Vogel Gryff": [
+    [47.561777, 7.586579],
+    [47.562567, 7.588781],
+  ],
+  "St. Alban-Fähre Wild Maa": [null, [47.556925, 7.602575]],
+};
+export const LANDINGS = FERRIES.map((ferry) => [...ferry, MASTS[ferry[0]]]);
 const UP = 20; // metres the cable runs upstream of the ferry's line
 const HIGH = 16; // metres the cable is above the water at its masts, at least
 const ABOVE = 6; // and above the ground there

@@ -162,7 +162,7 @@ async function buildPhotos() {
 }
 
 // --- The terrain's meshes (src/terrain.js): per tile the heights on its grid, halved where the
-// mesh would be more than MAX_ERROR off them (mapbox/martini's errors).
+// mesh would be more than MAX_ERROR off them.
 const MAX_ERROR = 1; // metres
 const SIDE = GRID + 1;
 // Per triangle that can be halved, its corners a, b (the longest side) as [ax, ay, bx, by].

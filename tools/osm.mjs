@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { BBOX_WGS84, DATA, toX, toZ } from "./area.mjs";
 
 const OSM_FILE = join(DATA, "osm.json");
+// The OSM state of every download, so a new download gives the same data.
+const OSM_DATE = "2026-11-16T16:29:06Z";
 
 // The elements answering an Overpass query, downloaded once into file.
 export async function overpass(query, file) {
@@ -12,7 +14,7 @@ export async function overpass(query, file) {
     const res = await fetch("https://overpass-api.de/api/interpreter", {
       method: "POST",
       headers: { "User-Agent": "basel3d-converter" },
-      body: new URLSearchParams({ data: query }),
+      body: new URLSearchParams({ data: `[date:"${OSM_DATE}"]${query}` }),
     });
     if (!res.ok) throw new Error(`Overpass: ${res.status}`);
     mkdirSync(DATA, { recursive: true });

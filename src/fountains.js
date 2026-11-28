@@ -5,42 +5,6 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { part } from "./parts.js";
 import { baselstab } from "./baselstab.js";
 
-// [latitude, longitude]: the fountains named "Basilisk" in the canton's list of fountains
-// (data.bs.ch, dataset 100008, Industrielle Werke Basel), and the last from OSM.
-export const BASILISKS = [
-  [47.560565, 7.597712], // Riehentorstrasse / Hammerstrasse
-  [47.560455, 7.571721], // Colmarerstrasse / Hegenheimerstrasse
-  [47.568648, 7.594851], // Bläsiring / Hammerstrasse
-  [47.533288, 7.597043], // Bruderholzallee / Fritz Hauser-Strasse
-  [47.549583, 7.606486], // Hardstrasse / Grellingerstrasse
-  [47.55428, 7.582628], // Eulerstrasse / Leimenstrasse
-  [47.550931, 7.580011], // Steinenring 46
-  [47.566649, 7.592701], // Feldbergstrasse / Mülheimerstrasse
-  [47.575791, 7.588828], // Kleinhüningerstrasse / Klybeckstrasse
-  [47.563151, 7.588496], // Unterer Rheinweg / Klingentalgraben
-  [47.567261, 7.586427], // Unterer Rheinweg / Oetlingerstrasse
-  [47.575122, 7.60117], // Freiburgerstrasse / Wieseufer
-  [47.568291, 7.561497], // Burgfelderstrasse / Waldighoferstrasse
-  [47.567982, 7.573991], // Entenweidstrasse / Gasstrasse
-  [47.533786, 7.58739], // Bruderholzallee / Oberer Batterieweg
-  [47.558276, 7.597035], // Theodorskirchplatz 7 (Hof Waisenhaus)
-  [47.547857, 7.598811], // St. Jakobs-Strasse / Sevogelstrasse
-  [47.562003, 7.597269], // Hammerstrasse / Clarahofweg
-  [47.546448, 7.606817], // Engelgasse / St. Alban-Ring
-  [47.562179, 7.585499], // Totentanz / St. Johanns-Vorstadt
-  [47.576851, 7.591596], // Wiesenplatz / Färberstrasse
-  [47.558946, 7.59313], // Oberer Rheinweg / Reverenzgässlein
-  [47.568577, 7.583245], // Elsässerrheinweg
-  [47.5724, 7.576339], // Elsässerstrasse / Hüningerstrasse
-  [47.556574, 7.588625], // Gerbergasse / Rüdengasse
-  [47.564369, 7.569092], // Burgfelderstrasse, by the Kannenfeldpark
-  [47.574199, 7.608441], // Tierpark Lange Erlen
-  [47.551436, 7.574856], // Schützenmattpark
-  [47.563197, 7.592379], // Klingentalstrasse
-  [47.557028, 7.602375], // Schaffhauserrheinweg / Fischerweg (moved off the road)
-  [47.560175, 7.610139], // OSM node 6764846014
-];
-
 const GREEN = 0x1f7a45;
 const WATER = 0x9cc8e0;
 const BRASS = 0xc9a23a;
@@ -237,7 +201,7 @@ const FOUNTAIN = mergeGeometries([
 ]);
 
 // A mesh per place ({ x, y, z } on the ground), facing heading (radians from +z towards +x).
-export function createBasilisks(places) {
+export function createFountains(places) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   return places.map(({ x, y, z, heading }) => {
     const mesh = new THREE.Mesh(FOUNTAIN, material);

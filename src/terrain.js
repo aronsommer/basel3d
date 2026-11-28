@@ -1,8 +1,8 @@
 // The terrain of public/terrain/terrain.bin (tools/terrain.mjs): per tile of chunk metres, in rows
 // from north, a mesh over a grid of GRID + 1 points a side, its right-angled triangles halved
-// along their longest side only where the ground needs it (as in mapbox/martini). Stored as one
-// bit per triangle that can be halved, whether it is, and the height of each new point in cm as
-// how it differs from the middle of the side it halves (after the tile's four corners).
+// along their longest side only where the ground needs it. Stored as one bit per triangle that can
+// be halved, whether it is, and the height of each new point in cm as how it differs from the
+// middle of the side it halves (after the tile's four corners).
 import { Packed } from "./pack.js";
 
 export const GRID = 512;

@@ -23,22 +23,22 @@ place in the museum too.
 
 ## Landmarks and decorations
 
-| Id  | What                                      | Where                 | File                                 |
-| --- | ----------------------------------------- | --------------------- | ------------------------------------ |
-| L1  | 31 Basiliskbrunnen                        | all over the city     | `basilisks.js`, `catalog.js`         |
-| L2  | Tetrahedron in the three countries' flags | Dreiländereck         | `tripoint.js`, `catalog.js`          |
-|     | St. Jakob-Park in FC Basel's colours      | St. Jakob             | `main.js`                            |
-|     | Roche's buildings, a green roof grey      | Roche site            | `main.js`                            |
-|     | Basel SBB: platform roofs, front, clocks  | Basel SBB             | `main.js`, `station.js`, `clocks.js` |
-|     | Badischer Bahnhof's platform roofs        | Badischer Bahnhof     | `main.js`                            |
-|     | Fire station: grey, gates, name           | WGS84 47.5562, 7.5824 | `firestation.js`                     |
-|     | Rainbow flags on the Münster's towers     | Münster               | `pride.js`                           |
-|     | Elisabethenkirche in rainbow stripes      | Elisabethenkirche     | `main.js`, `pride.js`                |
-|     | A building with old-town windows          |                       | `main.js`, `facade.js`               |
-|     | Novartis Pavillon's light show            | Novartis Campus       | `pavilion.js`                        |
-|     | "PUMA" mown into a lawn                   | Erlenmatt             | `lawn.js`                            |
-|     | Graffiti (FCB pieces and tags)            | GRAFFITI list         | `graffiti.js`                        |
-|     | Whole cars and whole trams                | City and museum       | `graffiti.js`, `movers.js`           |
+| Id  | What                                      | Where                 | File                                          |
+| --- | ----------------------------------------- | --------------------- | --------------------------------------------- |
+| L1  | 30 Basiliskbrunnen                        | all over the city     | `fountains.js`, `catalog.js`, `sites-data.js` |
+| L2  | Tetrahedron in the three countries' flags | Dreiländereck         | `tripoint.js`, `catalog.js`                   |
+|     | St. Jakob-Park in FC Basel's colours      | St. Jakob             | `main.js`                                     |
+|     | Roche's buildings, a green roof grey      | Roche site            | `main.js`                                     |
+|     | Basel SBB: platform roofs, front, clocks  | Basel SBB             | `main.js`, `station.js`, `clocks.js`          |
+|     | Badischer Bahnhof's platform roofs        | Badischer Bahnhof     | `main.js`                                     |
+|     | Fire station: grey, gates, name           | WGS84 47.5562, 7.5824 | `firestation.js`                              |
+|     | Rainbow flags on the Münster's towers     | Münster               | `pride.js`                                    |
+|     | Elisabethenkirche in rainbow stripes      | Elisabethenkirche     | `main.js`, `pride.js`                         |
+|     | A building with old-town windows          |                       | `main.js`, `facade.js`                        |
+|     | Novartis Pavillon's light show            | Novartis Campus       | `pavilion.js`                                 |
+|     | "PUMA" mown into a lawn                   | Erlenmatt             | `lawn.js`                                     |
+|     | Graffiti (FCB pieces and tags)            | GRAFFITI list         | `graffiti.js`                                 |
+|     | Whole cars and whole trams                | City and museum       | `graffiti.js`, `movers.js`                    |
 
 ## Animals
 
@@ -100,13 +100,13 @@ place in the museum too.
 
 ## Traffic one rides along
 
-| Id  | What                                                                  | Where      | File                       |
-| --- | --------------------------------------------------------------------- | ---------- | -------------------------- |
-| T1  | Road vehicles: cars, SUVs, sports cars, vans, lorries, tippers, buses | roads      | `movers.js`, `vehicles.js` |
-| T2  | Trams (Flexity)                                                       | tram lines | `movers.js`, `vehicles.js` |
-| T3  | Trains: SBB coaches, goods wagons                                     | rail lines | `movers.js`, `vehicles.js` |
-| T4  | Ships: tankers, container ships, passenger ships, speedboats          | Rhine      | `ships.js`                 |
-| T5  | The four ferries                                                      | Rhine      | `ferries.js`               |
+| Id  | What                                                                  | Where      | File                          |
+| --- | --------------------------------------------------------------------- | ---------- | ----------------------------- |
+| T1  | Road vehicles: cars, SUVs, sports cars, vans, lorries, tippers, buses | roads      | `movers.js`, `vehicles.js`    |
+| T2  | Trams (Flexity)                                                       | tram lines | `movers.js`, `vehicles.js`    |
+| T3  | Trains: SBB coaches, goods wagons                                     | rail lines | `movers.js`, `vehicles.js`    |
+| T4  | Ships: tankers, container ships, passenger ships, speedboats          | Rhine      | `ships.js`                    |
+| T5  | The four ferries                                                      | Rhine      | `ferries.js`, `sites-data.js` |
 
 ## Effects
 

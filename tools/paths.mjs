@@ -10,10 +10,10 @@
 // from the 3D bridges where a deck lies at the vehicle's height (OSM does not mark every way on a
 // bridge), run straight across OSM bridges that have no 3D model and go underground in tunnels of
 // at least SHORT_TUNNEL; then they are smoothed.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BBOX_WGS84, DATA, PUBLIC, E_MIN, E_MAX, N_MIN, N_MAX, toX, toZ } from "./area.mjs";
-import { osmElements, toLV95, onBridge } from "./osm.mjs";
+import { osmElements, overpass, toLV95, onBridge } from "./osm.mjs";
 import { bridgeTop, BRIDGES_FILE } from "./bsbridges.mjs";
 import { heightAt } from "./heights.mjs";
 import { packPoints } from "./pack.mjs";
@@ -86,19 +86,7 @@ const TERMINUS = 100; // metres: the widest gap between stretches of a line join
 const SHORTEST_TRIP = 1500; // metres
 const COVER = 0.9; // share of the roads (by length) the round trips should drive
 const TRIES = 3000; // round trips tried at most
-const ROUTES_FILE = join(DATA, `osm-${KIND}s.json`);
 
-if (config.railway && !existsSync(ROUTES_FILE)) {
-  const [w, s, e, n] = BBOX_WGS84.split(",");
-  const query = `[out:json][timeout:300][bbox:${s},${w},${n},${e}];relation[route=${KIND}];out geom;`;
-  const res = await fetch("https://overpass-api.de/api/interpreter", {
-    method: "POST",
-    headers: { "User-Agent": "basel3d-converter" },
-    body: new URLSearchParams({ data: query }),
-  });
-  if (!res.ok) throw new Error(`Overpass: ${res.status}`);
-  writeFileSync(ROUTES_FILE, Buffer.from(await res.arrayBuffer()));
-}
 // Each way decides by its own OSM tags whether it is on a bridge or in a tunnel; through a
 // building ("building_passage") it stays at street level. Route members come without tags.
 const tagsOf = new Map(osm.filter((el) => el.type === "way").map((el) => [el.id, el.tags ?? {}]));
@@ -144,10 +132,14 @@ const nodes = new Map(); // id -> { x, z }
 const edges = new Map(); // id -> [{ from, to, tags, length }] leaving it
 // For trams and trains also every way of their relations, whatever its tags (a track under
 // construction, one of another kind of railway).
+const [west, south, east, north] = BBOX_WGS84.split(",");
 const relations = config.railway
-  ? JSON.parse(readFileSync(ROUTES_FILE, "utf8")).elements.filter(
-      (el) => el.type === "relation" && el.tags.ref,
-    )
+  ? (
+      await overpass(
+        `[out:json][timeout:300][bbox:${south},${west},${north},${east}];relation[route=${KIND}];out geom;`,
+        join(DATA, `osm-${KIND}s.json`),
+      )
+    ).filter((el) => el.type === "relation" && el.tags.ref)
   : [];
 const members = new Set(relations.flatMap((r) => r.members.map((m) => m.type === "way" && m.ref)));
 const ways = osm.filter(

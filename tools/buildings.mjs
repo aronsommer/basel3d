@@ -1,6 +1,6 @@
 // Downloads swissBUILDINGS3D 3.0 (CityGML, newest per map sheet) for the area into data/
-// and converts it into public/basel.glb, each building coloured: its roof as on the aerial photo
-// (SWISSIMAGE, downloaded by tools/terrain.mjs), its walls guessed.
+// and converts it into public/basel.glb, each building colored as in tools/colors.json (see
+// COLORS).
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
@@ -10,21 +10,8 @@ import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/exte
 import { weld, meshopt } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
-import {
-  E_MIN,
-  E_MAX,
-  N_MIN,
-  N_MAX,
-  Y0,
-  CHUNK,
-  DATA,
-  PUBLIC,
-  BBOX_WGS84,
-  toX,
-  toZ,
-} from "./area.mjs";
+import { E_MIN, E_MAX, N_MIN, N_MAX, Y0, CHUNK, DATA, PUBLIC, toX, toZ } from "./area.mjs";
 import { heightAt } from "./heights.mjs";
-import { overpass, toLV95 } from "./osm.mjs";
 import { newestTiles, download, WMTS_E, WMTS_N, TILE, photoFile } from "./swisstopo.mjs";
 
 const SRC = join(DATA, "swissbuildings3d");
@@ -151,6 +138,7 @@ function addBuilding() {
     for (let i = 1; i < list.length; i += 3)
       [y0, y1] = [Math.min(y0, list[i]), Math.max(y1, list[i])];
   info[number] = {
+    id: b.id,
     spots: b.spots,
     flat: b.area ? b.flat / b.area : 1,
     height: y1 - y0,
@@ -162,12 +150,6 @@ function addBuilding() {
     wall: b.wall.length ? b.wall : null,
     key,
   };
-  if (
-    KASERNE.some(
-      ([x, y, z]) => x > x0 - 1 && x < x1 + 1 && z > z0 - 1 && z < z1 + 1 && touches(b, x, y, z),
-    )
-  )
-    kaserne.add(number);
   if (b.wall.length) place(key, number, b, ground(b.wall));
   else loose.push({ number, building: b, key });
 }
@@ -220,28 +202,6 @@ function missingRoofs(b) {
       }
     return false;
   });
-}
-
-// Whether the point (x, y, z) lies on a roof or wall triangle of the building b, to 30 cm.
-function touches(b, px, py, pz) {
-  for (const t of [b.roof, b.wall])
-    for (let i = 0; i < t.length; i += 9) {
-      const [ax, ay, az] = [t[i], t[i + 1], t[i + 2]];
-      const [ux, uy, uz] = [t[i + 3] - ax, t[i + 4] - ay, t[i + 5] - az];
-      const [vx, vy, vz] = [t[i + 6] - ax, t[i + 7] - ay, t[i + 8] - az];
-      const [wx, wy, wz] = [px - ax, py - ay, pz - az];
-      const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-      const n2 = nx * nx + ny * ny + nz * nz;
-      const d = wx * nx + wy * ny + wz * nz;
-      if (!n2 || d * d > 0.09 * n2) continue;
-      // The point's share along u and v, from (w × v) · n and (u × w) · n.
-      const s =
-        ((wy * vz - wz * vy) * nx + (wz * vx - wx * vz) * ny + (wx * vy - wy * vx) * nz) / n2;
-      const r =
-        ((uy * wz - uz * wy) * nx + (uz * wx - ux * wz) * ny + (ux * wy - uy * wx) * nz) / n2;
-      if (s > -0.01 && r > -0.01 && s + r < 1.01) return true;
-    }
-  return false;
 }
 
 // The lowest terrain under the corners of the walls w: swissBUILDINGS3D lets them reach about
@@ -302,7 +262,16 @@ async function readTile(file) {
       if (seen.has(id))
         stats.dupes++; // already read from another tile
       else
-        building = { roof: [], wall: [], solid: [], spots: [], area: 0, flat: 0, fix: FIX.has(id) };
+        building = {
+          id,
+          roof: [],
+          wall: [],
+          solid: [],
+          spots: [],
+          area: 0,
+          flat: 0,
+          fix: FIX.has(id),
+        };
       seen.add(id);
     } else if (t.startsWith("<bldg:lod2Solid")) kind = building?.fix ? "solid" : null;
     else if (t.startsWith("</bldg:lod2Solid")) kind = null;
@@ -317,137 +286,30 @@ async function readTile(file) {
   addBuilding();
 }
 
-// Optional reference buildings, not in the repo:
-// [{ p: footprint [[e, n], …] in LV95, h: height, w, r: wall and roof colour (sRGB), f: flags
-// (1: hall; bits 2–3: roof kind, 0 clay), n: name }]. Ours take the colours and facade style of
-// the one holding most of their middle and roof spots (a middle may lie in a courtyard); the
-// others get them from their own size and the aerial photo.
-const REFERENCE = join(DATA, "reference", "buildings.json");
+// Every building's colors, a line per building number (as Transform in the Dev panel shows it):
+// [gml:id, wall color, facade (its walls' COLOR_0 alpha: style, flags and 3 seed bits), roof
+// color], colors in sRGB. Read by gml:id and written anew in the order of the numbers; a building
+// not in it yet gets its roof from the aerial photo and its walls from WALLS or HIGH.
+const COLORS = new URL("colors.json", import.meta.url);
 
 // Facade styles (src/facade.js), in the alpha of a wall's COLOR_0 with the flags and 3 seed bits.
-const STYLE = { old: 0, modern: 1, office: 2, glass: 3, church: 4, townHall: 5, hall: 7 };
+const STYLE = { old: 0, modern: 1, office: 2, glass: 3 };
 const SHOP = 8; // shop windows on the ground floor
 const BALCONY = 16;
 
 const ROOF = [158, 84, 69]; // sRGB, where the photo has nothing
-// Roofs brighter than this (luminance, sRGB) are darkened to DARK, as white ones look out of
-// place; those of the buildings whose middle is within 20 m of one in RED (LV95) get ROOF's clay
-// red instead, those of Roche's in KEEP stay light.
-const BRIGHT = 140;
+const BRIGHT = 140; // roofs brighter than this (luminance, sRGB) are darkened to DARK
 const DARK = 110;
-const RED = [
-  [2612214, 1267843],
-  [2612241, 1267825],
-  [2612236, 1267873],
-];
-const KEEP = [
-  [2612699, 1267652],
-  [2612727, 1267579],
-  [2612738, 1267660],
-];
-// Walls without a match: old-town tones (sandstone, ochre, salmon, pale green and blue,
-// off-white), concrete and glass from 42 m.
+// Walls: old-town tones (sandstone, ochre, salmon, pale green and blue, off-white), concrete and
+// glass from 42 m.
 const WALLS = [
   0xe9d8b4, 0xdcb98a, 0xe4b9a0, 0xc9d3b8, 0xbfcdd6, 0xf1ece0, 0xd8a48f, 0xe7d18e, 0xcdbfae,
 ];
 const HIGH = [0xc9ced2, 0xb8c4cc, 0xd6d3cc];
-const CHURCH = [0xc4826b]; // red sandstone
-// The buildings on the Kaserne's grounds take its walls' colour: those with a roof or wall at a
-// point here (LV95 east, north, altitude).
-const KASERNE_WALL = 0xc68e6b;
-const KASERNE = [
-  [2611500.2, 1268039.2, 263.7],
-  [2611453.6, 1268019.7, 256.2],
-  [2611426.2, 1268000.2, 263.3],
-  [2611407.3, 1267994.0, 262.0],
-  [2611391.3, 1267983.0, 267.3],
-  [2611340.8, 1268055.7, 257.8],
-  [2611372.1, 1268073.4, 259.3],
-  [2611408.3, 1268089.4, 261.3],
-  [2611442.3, 1268108.1, 259.3],
-  [2611462.8, 1268119.9, 258.4],
-  [2611455.6, 1268132.2, 258.8],
-  [2611481.8, 1268136.9, 263.3],
-].map(([e, n, altitude]) => [toX(e), altitude - Y0, toZ(n)]);
-const kaserne = new Set(); // their building numbers
 
-// Footprints of the OSM buildings tagged as churches, as { p: [[e, n], …] }, downloaded once.
-async function churches() {
-  const [w, s, e, n] = BBOX_WGS84.split(",");
-  const tag = '[building~"^(church|cathedral|chapel)$"]';
-  const elements = await overpass(
-    `[out:json][timeout:120][bbox:${s},${w},${n},${e}];(way${tag};relation${tag};);out geom;`,
-    join(DATA, "osm-churches.json"),
-  );
-  return elements.flatMap((el) =>
-    (el.type === "way" ? [el] : el.members.filter((m) => m.role === "outer" && m.geometry)).map(
-      (way) => ({ p: way.geometry.filter(Boolean).map(toLV95) }), // nodes outside the box are null
-    ),
-  );
-}
-
-// A finder of the item whose footprint p holds a point (e, n), or null.
-function footprintFinder(items) {
-  const CELL = 100;
-  const cells = new Map(); // "i,j" -> items reaching into that cell
-  for (const b of items) {
-    const es = b.p.map((q) => q[0]);
-    const ns = b.p.map((q) => q[1]);
-    for (let i = Math.floor(Math.min(...es) / CELL); i <= Math.floor(Math.max(...es) / CELL); i++)
-      for (let j = Math.floor(Math.min(...ns) / CELL); j <= Math.floor(Math.max(...ns) / CELL); j++)
-        cells.get(`${i},${j}`)?.push(b) ?? cells.set(`${i},${j}`, [b]);
-  }
-  const inside = (p, e, n) => {
-    let hit = false;
-    for (let i = 0, k = p.length - 1; i < p.length; k = i++)
-      if (
-        p[i][1] > n !== p[k][1] > n &&
-        e < ((p[k][0] - p[i][0]) * (n - p[i][1])) / (p[k][1] - p[i][1]) + p[i][0]
-      )
-        hit = !hit;
-    return hit;
-  };
-  return (e, n) =>
-    cells.get(`${Math.floor(e / CELL)},${Math.floor(n / CELL)}`)?.find((b) => inside(b.p, e, n)) ??
-    null;
-}
-
-// The item found most often at the points [e, n, …], or null if found less than least times.
-function majority(find, points, least = 1) {
-  const votes = new Map();
-  for (let i = 0; i < points.length; i += 2) {
-    const b = find(points[i], points[i + 1]);
-    if (b) votes.set(b, (votes.get(b) ?? 0) + 1);
-  }
-  let best = null;
-  for (const [b, count] of votes) if (!best || count > votes.get(best)) best = b;
-  return best && votes.get(best) >= least ? best : null;
-}
-
-// Area and narrowest width of a footprint [[e, n], …].
-function measure(p) {
-  let area = 0;
-  let narrow = Infinity;
-  for (let i = 0, k = p.length - 1; i < p.length; k = i++) {
-    area += p[k][0] * p[i][1] - p[i][0] * p[k][1];
-    const [dx, dy] = [p[i][0] - p[k][0], p[i][1] - p[k][1]];
-    const length = Math.hypot(dx, dy);
-    if (length < 1) continue;
-    const across = p.map((q) => ((q[0] - p[i][0]) * -dy + (q[1] - p[i][1]) * dx) / length);
-    narrow = Math.min(narrow, Math.max(...across) - Math.min(...across));
-  }
-  return { area: Math.abs(area) / 2, narrow };
-}
-
-// A building's facade style with flags, after its name, size, roof and whether OSM has a church
-// there.
-function facadeStyle({ name, church, height, narrow, area, pitched, hall }, seed) {
+// A new building's facade style with flags, after its size and roof.
+function facadeStyle({ height, narrow, area, pitched }, seed) {
   const [a, b, c] = [(seed % 7) / 7, (seed % 11) / 11, (seed % 13) / 13];
-  if (church || /kirche|Münster|Dom\b|Kapelle|Tor$/i.test(name)) return STYLE.church;
-  if (name === "Rathaus") return STYLE.townHall | SHOP;
-  if (/Roche|BIZ|Baloise|Universitätsspital/.test(name)) return STYLE.office;
-  if (/Messeturm|Claraturm|Biozentrum/.test(name)) return STYLE.glass;
-  if (hall) return STYLE.hall;
   if (height > 42) return a < 0.5 ? STYLE.glass : STYLE.office;
   if (pitched || (narrow <= 17 && height <= 25 && area < 700))
     return STYLE.old | (b < 0.3 ? SHOP : 0);
@@ -465,20 +327,17 @@ async function colours() {
     const v = c / 255;
     return Math.round(255 * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   };
-  const put = (array, i, [r, g, b], alpha = 255) =>
-    array.set([linear(r), linear(g), linear(b), alpha], i * 4);
-  const rgb = (hex) => [hex >> 16, (hex >> 8) & 255, hex & 255];
+  const put = (array, i, hex, alpha = 255) =>
+    array.set([1, 3, 5].map((k) => linear(parseInt(hex.slice(k, k + 2), 16))).concat(alpha), i * 4);
+  const hex = (rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
   const luma = ([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b;
   const grey = (colour) => {
     const v = luma(colour);
     return colour.map((c, i) => Math.round(v * [0.75, 0.82, 0.86][i] + c * [0.25, 0.18, 0.14][i]));
   };
-  const near = (list, e, n) => list.some(([a, b]) => Math.hypot(a - e, b - n) < 20);
-  // A roof's colour, toned as BRIGHT says.
-  const tone = (colour, e, n) => {
+  const tone = (colour) => {
     const v = luma(colour);
-    if (v <= BRIGHT || near(KEEP, e, n)) return colour;
-    return near(RED, e, n) ? ROOF : colour.map((c) => Math.round((c * DARK) / v));
+    return v <= BRIGHT ? colour : colour.map((c) => Math.round((c * DARK) / v));
   };
 
   // The median per channel of the photo's pixels on a roof.
@@ -510,64 +369,34 @@ async function colours() {
     });
   };
 
-  const find = existsSync(REFERENCE)
-    ? footprintFinder(JSON.parse(readFileSync(REFERENCE, "utf8")))
-    : null;
-  const findChurch = footprintFinder(await churches());
-  let matched = 0;
+  const known = new Map(JSON.parse(readFileSync(COLORS, "utf8")).map(([id, ...c]) => [id, c]));
+  const lines = [];
   for (let number = 0; number < count; number++) {
-    const { spots, flat, height, size, e, n } = info[number];
-    const seed = Math.imul(number + 1, 2654435761) >>> 0;
-    const pitched = flat < 0.5;
-    const points = [e, n, ...spots];
-    const match = find && majority(find, points);
-    const church = majority(findChurch, points, points.length / 4) !== null; // half the points
-    let style;
-    if (match) {
-      matched++;
-      const { area, narrow } = measure(match.p);
-      const clay = ((match.f >> 2) & 3) === 0;
-      style = facadeStyle(
-        {
-          name: match.n,
-          church,
-          height: match.h,
-          narrow,
-          area,
-          pitched: pitched || (clay && narrow <= 48),
-          hall: match.f & 1,
-        },
+    const { id, spots, flat, height, size } = info[number];
+    let line = known.get(id);
+    if (!line) {
+      const seed = Math.imul(number + 1, 2654435761) >>> 0;
+      const pitched = flat < 0.5;
+      const style = facadeStyle(
+        { height, narrow: Math.min(...size), area: size[0] * size[1], pitched },
         seed,
       );
-      put(roof, number, tone(pitched || !clay ? rgb(match.r) : grey(rgb(match.r)), e, n));
-      const colour = kaserne.has(number) ? KASERNE_WALL : match.w;
-      put(wall, number, rgb(colour), style | ((seed >>> 29) << 5));
-    } else {
-      style = facadeStyle(
-        {
-          name: "",
-          church,
-          height,
-          narrow: Math.min(...size),
-          area: size[0] * size[1],
-          pitched,
-          hall: 0,
-        },
-        seed,
-      );
-      const colour = await photo(spots);
-      put(roof, number, tone(pitched ? colour : grey(colour), e, n));
-      const palette = kaserne.has(number)
-        ? [KASERNE_WALL]
-        : church
-          ? CHURCH
-          : height > 42
-            ? HIGH
-            : WALLS;
-      put(wall, number, rgb(palette[seed % palette.length]), style | ((seed >>> 29) << 5));
+      const photoRoof = await photo(spots);
+      const palette = height > 42 ? HIGH : WALLS;
+      line = [
+        `#${palette[seed % palette.length].toString(16).padStart(6, "0")}`,
+        style | ((seed >>> 29) << 5),
+        hex(tone(pitched ? photoRoof : grey(photoRoof))),
+      ];
     }
+    const [wallColor, facade, roofColor] = line;
+    put(wall, number, wallColor, facade);
+    put(roof, number, roofColor);
+    lines.push(`  ${JSON.stringify([id, ...line]).replaceAll(",", ", ")}`);
   }
-  console.log(`${matched} of ${count} buildings matched a reference building`);
+  const added = count - lines.filter((_, number) => known.has(info[number].id)).length;
+  console.log(`${added} of ${count} buildings new in tools/colors.json`);
+  writeFileSync(COLORS, `[\n${lines.join(",\n")}\n]\n`);
   return { roof, wall };
 }
 

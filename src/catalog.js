@@ -8,7 +8,6 @@ import * as THREE from "three";
 import { AIRLINERS, createHelicopter, createPlanes } from "./aircraft.js";
 import { createAmbulances } from "./ambulance.js";
 import { createBasilisk } from "./basilisk.js";
-import { BASILISKS, createBasilisks } from "./basilisks.js";
 import { createBike } from "./bike.js";
 import { FLOCKS, createBirds } from "./birds.js";
 import { createBoats } from "./boats.js";
@@ -19,6 +18,7 @@ import { createClique } from "./fasnacht.js";
 import { LANDINGS, createFerries } from "./ferries.js";
 import { createFireTrucks } from "./firetruck.js";
 import { createTraining } from "./football.js";
+import { createFountains } from "./fountains.js";
 import { LV95, fromWGS84 } from "./geo.js";
 import { createJet } from "./jet.js";
 import { createM41s } from "./m41.js";
@@ -29,6 +29,7 @@ import { createPolice } from "./police.js";
 import { createQuads } from "./quad.js";
 import { createRega } from "./rega.js";
 import { createSerpent } from "./serpent.js";
+import { FOUNTAINS } from "./sites-data.js";
 import { createTanks } from "./tank.js";
 import { createTripoint } from "./tripoint.js";
 import { PLACE as UFO, createUfo } from "./ufo.js";
@@ -476,14 +477,14 @@ const afloat =
 export const CATALOG = {
   L1: {
     name: "Basiliskbrunnen",
-    places: BASILISKS.map(([lat, lon]) => at(lat, lon)),
+    places: FOUNTAINS.map(([lat, lon]) => at(lat, lon)),
     // On the ground, facing the Rhine where it is near (towardsRhine), else turned as it may.
     make(places, { heightAt, towardsRhine }) {
       const list = places.map(({ x, z }, k) => {
         const heading = towardsRhine(x, z) ?? k * 2.4;
         return { x, y: heightAt(x, z), z, heading };
       });
-      return { objects: createBasilisks(list) };
+      return { objects: createFountains(list) };
     },
   },
   L2: {
