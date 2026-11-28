@@ -3175,6 +3175,14 @@ function tint(object, on) {
     if (!on) untinted.delete(o);
   });
 }
+// A building's swissBUILDINGS3D gml:id (public/ids.json, tools/compact.mjs), loaded on first use.
+let ids = null;
+const idOf = async (number) => {
+  ids ??= load(["ids.json"], () => {}).then(([bytes]) =>
+    JSON.parse(new TextDecoder().decode(bytes)),
+  );
+  return (await ids)[number];
+};
 const placer = createPlacer({
   renderer,
   camera,
@@ -3213,7 +3221,7 @@ const placer = createPlacer({
       const number = part ? parts.get(part) : numbers.getX(face.a);
       const along = [...parts].filter(([, n]) => n === number).map(([o]) => o);
       return {
-        tag: structures.name(number),
+        tag: structures.isBridge(number) ? structures.name(number) : idOf(number),
         box: new THREE.Box3().setFromArray(structures.boxOf(number)),
         mark(on) {
           structures.highlight(on ? number : -1);

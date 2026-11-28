@@ -21,7 +21,7 @@ The converters download their raw data once into `data/` (not in git) and then u
 | Terrain                                         | swisstopo swissALTI3D                                                               | `terrain.mjs`                                    |
 | Aerial photo, and from it lawns and tree crowns | swisstopo SWISSIMAGE                                                                | `terrain.mjs`, `map.mjs`                         |
 | Buildings                                       | swisstopo swissBUILDINGS3D 3.0                                                      | `buildings.mjs`                                  |
-| Building colors                                 | `tools/colors.json`, a line per building number                                     | `buildings.mjs`                                  |
+| Building colors                                 | `tools/colors.json`, by the gml:id Transform shows                                  | `buildings.mjs`                                  |
 | Single trees                                    | swisstopo swissTLM3D                                                                | `trees.mjs`                                      |
 | Bridges                                         | Kanton Basel-Stadt, 3D bridges of the Amtliche Vermessung; the rest from swissTLM3D | `bsbridges.mjs`, `bridges.mjs`                   |
 | Map, routes                                     | OpenStreetMap, via the Overpass API                                                 | `map.mjs`, `paths.mjs`, `walks.mjs`, `ships.mjs` |

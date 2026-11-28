@@ -1,5 +1,6 @@
 // Converts public/basel.glb (tools/buildings.mjs) into public/basel.bin, read by
-// src/cityfile.js: the same meshes and triangles, stored per building.
+// src/cityfile.js: the same meshes and triangles, stored per building; and writes public/ids.json,
+// each building's swissBUILDINGS3D gml:id by its number in the viewer (from tools/colors.json).
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -47,12 +48,12 @@ for (const node of doc.getRoot().listNodes()) {
   meshes.push({ scale: node.getScale()[0], shift: node.getTranslation(), normalized, buildings });
 }
 
-// Per mesh its buildings: { x, z, foot, vertices: [[x, y, z], …] in order of x, z, y, roof: its
-// triangles (vertex numbers), walls: [{ bottom, top, triangles }] per bottom and top (_WALL),
-// base: its foot there, color }.
+// Per mesh its buildings: { number (in basel.glb), x, z, foot, vertices: [[x, y, z], …] in order
+// of x, z, y, roof: its triangles (vertex numbers), walls: [{ bottom, top, triangles }] per bottom
+// and top (_WALL), base: its foot there, color }.
 for (const mesh of meshes) {
   const records = [];
-  for (const b of mesh.buildings.values()) {
+  for (const [number, b] of mesh.buildings) {
     let foot = Infinity;
     for (const list of [b.roof, b.wall])
       for (let i = 1; i < list.length; i += 3) foot = Math.min(foot, list[i]);
@@ -96,6 +97,7 @@ for (const mesh of meshes) {
         .sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2])
         .flat();
     records.push({
+      number,
       x: sorted[0][0],
       z: sorted[0][2],
       foot,
@@ -182,6 +184,11 @@ const parts = [table, ...streams.map((s) => Buffer.from(s.list))];
 const header = Buffer.from(new Uint32Array(parts.map((p) => p.length)).buffer);
 const file = Buffer.concat([header, ...parts]);
 writeFileSync(join(PUBLIC, "basel.bin"), file);
+const ids = JSON.parse(readFileSync(new URL("colors.json", import.meta.url), "utf8"));
+writeFileSync(
+  join(PUBLIC, "ids.json"),
+  JSON.stringify(meshes.flatMap((m) => m.records.map((r) => ids[r.number][0]))),
+);
 
 const mb = (n) => `${(n / 1e6).toFixed(2)} MB`;
 const zipped = (bytes) => mb(gzipSync(bytes, { level: 9 }).length);

@@ -679,7 +679,7 @@ p {
   white-space: nowrap;
   font-size: 10px;
   font-weight: 600;
-  pointer-events: none;
+  cursor: pointer; /* clicking copies it */
   will-change: transform; /* moved each frame */
 }
 /* At the top in the middle, between the counter and the menu, while the button to walk waits

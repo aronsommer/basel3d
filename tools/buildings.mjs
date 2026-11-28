@@ -163,6 +163,7 @@ const FIX = new Set([
   "ID_79CF438C-1481-4C35-986F-D2AAF92D8486", // LV95 2611615, 1267835
   "ID_B3DBA783-9330-460A-9076-3305402D17C7", // LV95 2611490, 1266810
   "ID_111FA989-E913-44F9-967C-22C7E265FA65", // LV95 2610500, 1266790
+  "ID_375CB48C-B1B3-439A-B129-CE6C63D6D0C8", // LV95 2612135, 1266811
 ]);
 
 // The upward triangles of the building b's solid (LV95) with their middle above its lowest roof,
@@ -286,10 +287,10 @@ async function readTile(file) {
   addBuilding();
 }
 
-// Every building's colors, a line per building number (as Transform in the Dev panel shows it):
-// [gml:id, wall color, facade (its walls' COLOR_0 alpha: style, flags and 3 seed bits), roof
-// color], colors in sRGB. Read by gml:id and written anew in the order of the numbers; a building
-// not in it yet gets its roof from the aerial photo and its walls from WALLS or HIGH.
+// Every building's colors, a line per building in the order of basel.glb: [gml:id, wall color,
+// facade (its walls' COLOR_0 alpha: style, flags and 3 seed bits), roof color], colors in sRGB.
+// Read by gml:id and written anew; a building not in it yet gets its roof from the aerial photo and
+// its walls from WALLS or HIGH. Transform in the Dev panel shows a building's gml:id.
 const COLORS = new URL("colors.json", import.meta.url);
 
 // Facade styles (src/facade.js), in the alpha of a wall's COLOR_0 with the flags and 3 seed bits.

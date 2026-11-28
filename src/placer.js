@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { toWGS84 } from "./geo.js";
+import { copy } from "./copy.js";
 import { frameLines } from "./lines.js";
 import PLACEMENTS from "./placement-data.js";
 import { MOVES, NUDGE, SHIFT, TURNS } from "./sprayer.js";
@@ -21,8 +22,9 @@ const TOOLS = [
   ["Scale", "scale", "M4 4h16v16H4zM8 16l8-8M11 8h5v5"],
 ];
 
-// fixedAt(raycaster): what it names but does not move, the first a ray meets ({ tag, box, mark }:
-// mark(on) shows it itself, in place of the frame round its box), or null.
+// fixedAt(raycaster): what it names but does not move, the first a ray meets ({ tag: its name or a
+// promise of it, box, mark: mark(on) shows it itself, in place of the frame round its box }), or
+// null.
 export function createPlacer({ renderer, camera, orbit, scene, figures, labels, fixedAt }) {
   const canvas = renderer.domElement;
   const raycaster = new THREE.Raycaster();
@@ -34,6 +36,16 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     new THREE.Vector3(),
   ];
   const tag = document.getElementById("tag");
+  // Clicking it copies what it says, "Copied" for a moment.
+  tag.addEventListener("click", () => {
+    const text = tag.textContent;
+    if (text === "Copied") return;
+    copy(text).then((done) => {
+      if (!done) return;
+      tag.textContent = "Copied";
+      setTimeout(() => tag.textContent === "Copied" && (tag.textContent = text), 1000);
+    });
+  });
   // Its box: of the meshes shown only (no drops, nothing hidden).
   const boxOf = (object) => {
     object.updateMatrixWorld(true); // as moved this frame
@@ -119,7 +131,10 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     picked?.mark?.(true);
     show();
     tag.hidden = !picked?.tag; // a label is its own
-    if (picked?.tag) tag.textContent = picked.tag;
+    tag.textContent = "";
+    Promise.resolve(picked?.tag).then((text) => {
+      if (text && picked === item) tag.textContent = text;
+    });
     gizmo.detach();
     gizmo.getHelper().removeFromParent();
     frame.removeFromParent();
