@@ -39,7 +39,7 @@ import {
   variantOf,
 } from "./museum.js";
 import { createStation } from "./station.js";
-import { createFireStation, GREY } from "./firestation.js";
+import { createFireStation, GRAY } from "./firestation.js";
 import { createPride, dress, prideShader } from "./pride.js";
 import { clockTime, createClocks } from "./clocks.js";
 import { createRunners } from "./runners.js";
@@ -76,21 +76,21 @@ import { createTrees } from "./trees.js";
 document.fonts.load('12px "Inter"');
 
 const FLING_FRICTION = 3; // per second: how fast the view stops gliding after a drag
-const CENTRE = 2; // metres the view's centre (turned round, zoomed to) is above the terrain
-const FOLLOW = 4; // per second: how fast the view's centre follows the terrain's height
-const TREE_DETAIL = 300; // metres from a chunk within which its trees get a trunk and a rounder crown
-// Metres from a chunk beyond which its trees are only a three-sided cone, and fewer further away.
+const CENTER = 2; // meters the view's center (turned round, zoomed to) is above the terrain
+const FOLLOW = 4; // per second: how fast the view's center follows the terrain's height
+const TREE_DETAIL = 300; // meters from a chunk within which its trees get a trunk and a rounder crown
+// Meters from a chunk beyond which its trees are only a three-sided cone, and fewer further away.
 const TREE_FAR = 1500;
-// Metres from a terrain chunk beyond which it is a grid of heights TERRAIN_COARSE metres apart.
+// Meters from a terrain chunk beyond which it is a grid of heights TERRAIN_COARSE meters apart.
 const TERRAIN_DETAIL = 2000;
 const TERRAIN_COARSE = 40;
 const SKY = 0xbcdcf2; // at the horizon
 const MOVER_KINDS = ["tram", "train", "car"]; // public/<kind>s.json, .bin
-// Far from the camera, moving things grow so they can be seen from above: from BOOST_FROM metres
+// Far from the camera, moving things grow so they can be seen from above: from BOOST_FROM meters
 // on, linearly up to BOOST_MAX times. Up close they have their real size. Vehicles on tracks and
 // ships grow only in width and height, so their lengths and distances stay right; vehicles on
 // tracks at most 1.4 times in width (see src/movers.js).
-const BOOST_FROM = 600; // metres
+const BOOST_FROM = 600; // meters
 const BOOST_MAX = 3;
 const boost = (p) =>
   THREE.MathUtils.clamp(camera.position.distanceTo(p) / BOOST_FROM, 1, BOOST_MAX);
@@ -102,9 +102,9 @@ renderer.setSize(innerWidth, innerHeight);
 // Shaders not checked for errors after compiling: the check waits for each to be compiled, which
 // the browser would otherwise do alongside (about 2 s when loading). A broken one shows no message.
 renderer.debug.checkShaderErrors = false;
-// Neutral tone mapping keeps the aerial photo's colours; on top, a little more saturation,
+// Neutral tone mapping keeps the aerial photo's colors; on top, a little more saturation,
 // warmth and contrast for a crisp, sunny look. In every material's shader, so no extra pass. A
-// negative exposure turns it grey (render), as NeutralToneMapping multiplies by it.
+// negative exposure turns it gray (render), as NeutralToneMapping multiplies by it.
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
   "vec3 CustomToneMapping( vec3 color ) { return color; }",
   /* glsl */ `vec3 CustomToneMapping( vec3 color ) {
@@ -201,7 +201,7 @@ scene.add(hemisphere, sun, sky);
 
 const FOV = 55; // degrees, top to bottom; FPV_FOV through a drone's camera, which is wide
 const FPV_FOV = 90;
-// Metres seen: the area's far corner from the farthest zoom (orbit.maxDistance and its 8 km × √2).
+// Meters seen: the area's far corner from the farthest zoom (orbit.maxDistance and its 8 km × √2).
 const FAR = 17000;
 const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 1, FAR);
 const orbit = new MapControls(camera, renderer.domElement);
@@ -211,7 +211,7 @@ orbit.minDistance = 15;
 orbit.maxDistance = 5000;
 
 const pointers = new Set(); // pressed mouse buttons and fingers
-const fling = new THREE.Vector3(); // metres per second the view keeps gliding after a drag
+const fling = new THREE.Vector3(); // meters per second the view keeps gliding after a drag
 // Whether the last press stopped the view gliding visibly (2% of its distance per second).
 let stoppedGlide = false;
 renderer.domElement.addEventListener(
@@ -325,7 +325,7 @@ const terrainInfo = JSON.parse(new TextDecoder().decode(terrainJson));
 const ground = {};
 let map = null;
 // The squares round the point looked at that the map draws finer than its tiles (src/ground.js),
-// the finest first: their textures and where they lie (x, z of the north-west corner, metres
+// the finest first: their textures and where they lie (x, z of the north-west corner, meters
 // across, 1 if shown), for the terrain's shader (addWater), and the same for the bridges' decks
 // (deckShader).
 const squares = Object.fromEntries(
@@ -350,15 +350,15 @@ startMap(groundBuffers);
 // The terrain (src/terrain.js): its tiles' meshes and its height at a scene position.
 const land = readTerrain(terrainBuffer, terrainInfo);
 const terrainAt = land.heightAt;
-// The passage (src/passage.js) in scene metres, whose ground (passageGround) replaces the terrain
+// The passage (src/passage.js) in scene meters, whose ground (passageGround) replaces the terrain
 // (addWater, createPassage): its first end's middle a, its direction (ux, uz) and length, the
-// terrain's heights y0 and y1 at its ends, per bank point [along, metres from the middle towards
+// terrain's heights y0 and y1 at its ends, per bank point [along, meters from the middle towards
 // the Rhine] (at least to the wall) and the Rhine's surface beside it.
 const passage = (() => {
   const [a, b] = PASSAGE.ends.map(([lat, lon]) => fromWGS84(lat, lon));
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const [ux, uz] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
-  // A scene position's [along, across]: metres from a along the middle and towards the street.
+  // A scene position's [along, across]: meters from a along the middle and towards the street.
   const local = (x, z) => [(x - a[0]) * ux + (z - a[1]) * uz, (x - a[0]) * uz - (z - a[1]) * ux];
   const point = (t, s) => [a[0] + ux * t + uz * s, a[1] + uz * t - ux * s];
   const half = PASSAGE.width / 2;
@@ -370,7 +370,7 @@ const passage = (() => {
   const river = terrainAt(...point(length / 2, -PASSAGE.reach));
   return { a, ux, uz, length, half, bank, y0, y1, river, local, point };
 })();
-// The single trees but those within CLEARED metres of a Basiliskbrunnen (src/catalog.js), which
+// The single trees but those within CLEARED meters of a Basiliskbrunnen (src/catalog.js), which
 // they would hide, or of a spot of UNTREED ([latitude, longitude]).
 const UNTREED = [
   [47.562538, 7.58905],
@@ -401,7 +401,7 @@ const [glb, bridges, waterMask] = await Promise.all([
 // Water on the ground wherever the mask (tools/map.mjs) is red: two blues with light patches,
 // carried downstream along the flow stored in the mask's green and blue, the same from every
 // viewpoint. The terrain already lies at the water surface there.
-waterMask.colorSpace = THREE.NoColorSpace; // raw values, not colours
+waterMask.colorSpace = THREE.NoColorSpace; // raw values, not colors
 const water = {
   waterMask: { value: waterMask },
   waterTime: { value: 0 },
@@ -523,7 +523,7 @@ function decksOf(numbers) {
 // Where a bridge's triangles (nine numbers each) face up: whether a point lies within 1.5 m of
 // one, above or below it, as the ways on bridges do (tools/paths.mjs), and their heights at a point.
 function deckOf(triangles) {
-  const GRID = 10; // metres
+  const GRID = 10; // meters
   const cells = new Map(); // cellKey -> offsets of the triangles reaching into it
   const cellKey = (column, row) => column * 65536 + row;
   const NONE = []; // the heights where there is no deck
@@ -636,7 +636,7 @@ const overlay = new THREE.Scene();
 
 // Trams, trains and cars on their loops (tools/paths.mjs, src/movers.js), sharing the traffic.
 const traffic = {
-  // Each car's front, back and centre in that order, and so of each stretch of a vehicle's way
+  // Each car's front, back and center in that order, and so of each stretch of a vehicle's way
   // within WARN seconds ahead, each vehicle's at points of its own (src/movers.js, note): x, z per
   // point (xz); its height (y); its vehicle, rail (-1 on a stretch ahead) and the next point in its
   // cell, -1 if none (of); the one before, -1 if none (prev); its cell + 1, 0 if in none (cell);
@@ -652,11 +652,11 @@ const traffic = {
   ways: new Int32Array(CELLS * CELLS).fill(-1),
   taken: new Map(), // cell -> flat [x, z, …] of the starting vehicles and the space ahead
   blockers: [], // per vehicle (of all kinds): the vehicle it waits for, or -1
-  halves: [], // per vehicle: metres, half its width
+  halves: [], // per vehicle: meters, half its width
   walks: new Int32Array(0), // per vehicle: 1 + the vehicle whose walk reached it (drive)
 };
 // A kind's routes and points (tools/paths.mjs), while the museum is open (src/museum.js) with its
-// as one more round course, all its kinds in turn on it (every), a point every ROAD_STEP metres on
+// as one more round course, all its kinds in turn on it (every), a point every ROAD_STEP meters on
 // the ground: the cars' its road, the trams' and the trains' their tracks.
 const ROAD_STEP = 8;
 function withRoad(kind, data, points) {
@@ -735,7 +735,7 @@ const ferries = build("T5", { heightAt, boost }); // src/catalog.js
 const WATER = -4.9; // scene y
 // Whether one at x, y, z is in the Rhine, not over it on a bridge.
 const inRhine = (x, z, y) => y <= WATER + 0.5 && heightAt(x, z) <= WATER;
-// A fountain within RHINE metres of the Rhine faces it: the water first found, looking every 2 m
+// A fountain within RHINE meters of the Rhine faces it: the water first found, looking every 2 m
 // further out in 36 directions (those found then averaged); others are turned as they may, as
 // the files do not say which way they face.
 const RHINE = 60;
@@ -811,7 +811,7 @@ const kindLines = {
 const kindBoxes = [...document.querySelectorAll("#menu input[data-kind]")];
 const tramBoxes = tramLines.map((line) => {
   const box = Object.assign(document.createElement("input"), { type: "checkbox" });
-  box.style.accentColor = `#${line.material.color.getHexString()}`; // the line's colour
+  box.style.accentColor = `#${line.material.color.getHexString()}`; // the line's color
   box.addEventListener("change", () => showTram(line, box.checked));
   const label = document.createElement("label");
   label.append(box, line.name);
@@ -845,14 +845,14 @@ function onScreen(point) {
   return { x, y, front, inside };
 }
 
-// Over each tram whose line is shown, its number in a round badge of the line's colour, so one
+// Over each tram whose line is shown, its number in a round badge of the line's color, so one
 // sees where a tram changes its number (tools/paths.mjs).
 const badgeLayer = document.getElementById("badges");
 const badges = Array.from({ length: trams.count }, () =>
   badgeLayer.appendChild(Object.assign(document.createElement("div"), { hidden: true })),
 );
 const badgeAt = new THREE.Vector3();
-const badgeColour = new THREE.Color();
+const badgeColor = new THREE.Color();
 let badgesOn = false; // whether a tram line was shown at the last update
 function updateBadges() {
   const on = tramLinesShown();
@@ -866,9 +866,9 @@ function updateBadges() {
     if (!shown) return;
     if (badge.textContent !== part.ref) {
       badge.textContent = part.ref;
-      badge.style.background = part.colour;
-      // Black on light colours (the yellow 10, the light green 16), as on the TNW network map.
-      const { r, g, b } = badgeColour.set(part.colour); // linear
+      badge.style.background = part.color;
+      // Black on light colors (the yellow 10, the light green 16), as on the TNW network map.
+      const { r, g, b } = badgeColor.set(part.color); // linear
       badge.style.color = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#000" : "#fff";
     }
     badge.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
@@ -878,10 +878,10 @@ function updateBadges() {
 
 // While "Names" is ticked: the quarters and towns on the ground and the landmarks just above their
 // top, the first roof, bridge deck or ground hit from above (tools/names.mjs). Landmarks further
-// than LANDMARK_RANGE from the camera are hidden, so the centre stays readable from afar; the many
+// than LANDMARK_RANGE from the camera are hidden, so the center stays readable from afar; the many
 // Basiliskbrunnen further than BASILISK_RANGE, so they do not drown the others; and any that would
 // come within APART px of one shown before it (updateNames).
-const [LANDMARK_RANGE, BASILISK_RANGE] = [3000, 1000]; // metres
+const [LANDMARK_RANGE, BASILISK_RANGE] = [3000, 1000]; // meters
 // Shown as last chosen in this browser, else not.
 const NAMES_KEY = "basel3d.names"; // "1" (on) or "0"
 const namesBox = document.getElementById("names-box");
@@ -970,7 +970,7 @@ function addRails() {
 if (map) addRails();
 // Where the vehicles on the ground (src/drive.js) drive: each stands on the terrain or on the
 // highest bridge deck at most STEP above its wheels.
-const STEP = 1; // metres
+const STEP = 1; // meters
 const world = {
   ground(x, z, y) {
     let top = heightAt(x, z);
@@ -995,10 +995,10 @@ const quads = build("V5", { parked, boost, world }).vehicles;
 const xrts = build("V6", { parked, boost, world }).vehicles;
 const catCars = build("V18", { parked, boost, world }).vehicles;
 const fromLV95 = ([e, n]) => ({ x: e - LV95[0], z: LV95[1] - n });
-// Metres the towels' tops are above the ground at the feet, so uneven ground does not cover them.
+// Meters the towels' tops are above the ground at the feet, so uneven ground does not cover them.
 const TOWEL = 0.06;
 const towelShape = new THREE.BoxGeometry(0.9, 0.02, 2).translate(0, TOWEL - 0.01, 0.9);
-// A towel of this colour and shape under one at a place (lying: feet there, head along the
+// A towel of this color and shape under one at a place (lying: feet there, head along the
 // heading), tilted forward by tilt radians.
 function towel({ x, y, z, heading, tilt = 0 }, color, shape = towelShape) {
   const mesh = new THREE.Mesh(shape, new THREE.MeshLambertMaterial({ color }));
@@ -1082,9 +1082,9 @@ const walkers = createWalkers(
 );
 scene.add(...walkers.meshes);
 // The museum's pedestrians (src/museum.js) on its walks: MUSEUM_WALKERS parties, each kind in turn,
-// within MUSEUM_RADIUS metres of its centre, the camera near it.
+// within MUSEUM_RADIUS meters of its center, the camera near it.
 const [MUSEUM_WALKERS, MUSEUM_RADIUS] = [55, 80];
-const museumCentre = new THREE.Vector3(MUSEUM.x, heightAt(MUSEUM.x, MUSEUM.z), MUSEUM.z);
+const museumCenter = new THREE.Vector3(MUSEUM.x, heightAt(MUSEUM.x, MUSEUM.z), MUSEUM.z);
 const museumWalkers =
   OPEN &&
   createWalkers(
@@ -1139,10 +1139,10 @@ const wayLines = (points, closed) =>
 kindLines.bike = wayLines(rheinweg, false);
 kindLines.swim = wayLines(rheinrunde, true);
 overlay.add(kindLines.bike, kindLines.swim);
-// The St. Jakob-Park in FC Basel's colours, blue walls and a red roof: the widest building whose
+// The St. Jakob-Park in FC Basel's colors, blue walls and a red roof: the widest building whose
 // middle is within STADIUM of its pitch's (the model joins the block behind its south stand to it),
 // where the training game (src/catalog.js) is.
-const STADIUM = 60; // metres
+const STADIUM = 60; // meters
 const stadium = structures.widest(CATALOG.S7.places[0].x, CATALOG.S7.places[0].z, STADIUM);
 if (stadium >= 0) structures.paint(stadium, { roof: 0xd51f2a, wall: 0x1d3fbf });
 // The buildings on Roche's site (its outline in OSM, landuse=industrial "Roche", in LV95) with
@@ -1191,7 +1191,7 @@ function roofOver({ x, z }, onBridges = false) {
   const roof = structures.roof(x, z, onBridges);
   return roof && { number: roof.number, x, y: roof.y, z };
 }
-// Its green roof (LV95 2612593.3, 1267509.4) grey as another's (LV95 2612855.8, 1267667.0).
+// Its green roof (LV95 2612593.3, 1267509.4) gray as another's (LV95 2612855.8, 1267667.0).
 const green = roofAt([2612593.3, 1267509.4]);
 if (green) structures.paint(green.number, { roof: 0x655d5a });
 // The heading nearest to near along the walls of the building with this number: its level edges'
@@ -1236,7 +1236,7 @@ if (station) {
   scene.add(...meshes);
   onRoofs.set(station.number, meshes);
 }
-// The fire station's buildings grey, with gates and its name (src/firestation.js) on their fronts
+// The fire station's buildings gray, with gates and its name (src/firestation.js) on their fronts
 // measured on the model: the one at WGS84 47.556285, 7.583173 and the long one at 47.556228,
 // 7.582426, whose wings are one building with it.
 for (const [inside, front] of [
@@ -1267,7 +1267,7 @@ for (const [inside, front] of [
 ]) {
   const roof = roofOver(inside); // none if it is destroyed
   if (!roof) continue;
-  structures.paint(roof.number, { wall: GREY });
+  structures.paint(roof.number, { wall: GRAY });
   const mesh = createFireStation(front);
   scene.add(mesh);
   onRoofs.set(roof.number, [mesh]);
@@ -1616,7 +1616,7 @@ function addWater(shader, cut) {
       uniform sampler2D squareMap0, squareMap1, squareMap2;
       uniform vec4 squareRect0, squareRect1, squareRect2;
       varying vec3 vWorld;
-      // The colour with a finer square of the map (src/ground.js) over it where it lies, its
+      // The color with a finer square of the map (src/ground.js) over it where it lies, its
       // edge blended in.
       // Read only where it lies, so with the slopes worked out before.
       vec3 withSquare(vec3 under, sampler2D squareMap, vec4 rect) {
@@ -1755,8 +1755,8 @@ function createDecks(model, base) {
   return maps;
 }
 
-// Where a face looks up, seen from above, its colour from deckMap, the texture of the tile at
-// deckTile (west x, north z, size). Before the colours, so the highlight still wins.
+// Where a face looks up, seen from above, its color from deckMap, the texture of the tile at
+// deckTile (west x, north z, size). Before the colors, so the highlight still wins.
 function deckShader(shader) {
   shader.vertexShader = shader.vertexShader
     .replace("void main() {", "varying vec3 vDeck;\nvoid main() {")
@@ -1771,7 +1771,7 @@ function deckShader(shader) {
       uniform vec3 deckTile;
       uniform vec4 deckSquareRect0, deckSquareRect1, deckSquareRect2;
       varying vec3 vDeck;
-      // The colour with a finer square of the decks' roads (src/ground.js) over it where it
+      // The color with a finer square of the decks' roads (src/ground.js) over it where it
       // lies, its edge blended in.
       // Read only where it lies, so with the slopes worked out before.
       vec3 withDeckSquare(vec3 under, sampler2D squareMap, vec4 rect) {
@@ -1799,12 +1799,12 @@ function deckShader(shader) {
 }
 
 // One mesh per tile, named column_row like its ground texture: the terrain's own (src/terrain.js),
-// and a grid of heights TERRAIN_COARSE metres apart for when it is far (updateTerrain).
+// and a grid of heights TERRAIN_COARSE meters apart for when it is far (updateTerrain).
 function createTerrain({ x0, z0, chunk, columns, rows }) {
   water.waterArea.value.set(x0, z0, columns * chunk, rows * chunk);
   const group = new THREE.Group();
   // A tile's geometry from its points (x, z on the tile from its north-west corner, flat, and their
-  // heights) and triangles, with a skirt hanging SKIRT metres down from its edge (ring: the points
+  // heights) and triangles, with a skirt hanging SKIRT meters down from its edge (ring: the points
   // there, once round), both ways round, so no gaps show where it meets another tile.
   const SKIRT = 50;
   function tileGeometry(ix, iz, places, heights, index, ring) {
@@ -1887,14 +1887,14 @@ function createTerrain({ x0, z0, chunk, columns, rows }) {
   return group;
 }
 
-// The passage's ground (passageGround), every metre, and a wall on the street's side from there up
+// The passage's ground (passageGround), every meter, and a wall on the street's side from there up
 // to the terrain.
 function createPassage() {
   const { x0, z0, chunk } = terrainInfo;
   const { length, half, point } = passage;
   const { reach } = PASSAGE;
   const [ix, iz] = point(length / 2, 0).map((d, k) => Math.floor((d - [x0, z0][k]) / chunk));
-  // Beyond its ends and its edge in the water it reaches UNDER metres on, DROP below the terrain,
+  // Beyond its ends and its edge in the water it reaches UNDER meters on, DROP below the terrain,
   // so no seam shows between them.
   const [UNDER, DROP] = [1, 0.02];
   const [nt, ns] = [Math.ceil(length + 2 * UNDER), Math.ceil(half + reach + UNDER)];
@@ -1920,7 +1920,7 @@ function createPassage() {
   ground.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   ground.setIndex(index);
   ground.computeVertexNormals();
-  // Along the street's side every metre, from its ground up to the terrain; elsewhere it turns
+  // Along the street's side every meter, from its ground up to the terrain; elsewhere it turns
   // into the terrain (passageGround).
   const walls = [];
   const steps = Math.ceil(length);
@@ -1951,15 +1951,15 @@ function createPassage() {
   ];
 }
 
-// The coarse terrain for the chunks TERRAIN_DETAIL metres or more from the camera, the map as
+// The coarse terrain for the chunks TERRAIN_DETAIL meters or more from the camera, the map as
 // sharp as each chunk's distance needs, if in view, and the rails of the chunks near enough to
 // show them.
 const bufferSize = new THREE.Vector2();
 const view = new THREE.Frustum();
 const viewMatrix = new THREE.Matrix4();
 const squareBox = new THREE.Box3();
-const DECKS = 40; // metres the bridges' decks are above the ground at most
-// Whether the ground or a deck on a square (x, z of its north-west corner, metres across) may be
+const DECKS = 40; // meters the bridges' decks are above the ground at most
+// Whether the ground or a deck on a square (x, z of its north-west corner, meters across) may be
 // in the view last drawn: the box round the terrain at nine points of it, a quarter of its width
 // higher and lower for what lies between them.
 function squareSeen(x, z, extent) {
@@ -1987,7 +1987,7 @@ function updateTerrain() {
     if (view.intersectsBox(fine.boundingBox)) seen.add(mesh.name);
   }
   if (groundKind !== "map") return;
-  // The pixels a metre takes on the screen a metre away.
+  // The pixels a meter takes on the screen a meter away.
   const focal =
     (renderer.getDrawingBufferSize(bufferSize).y / 2) * camera.projectionMatrix.elements[5];
   const focus = riding ? camera.position : orbit.target;
@@ -2004,7 +2004,7 @@ function updateTerrain() {
   for (const mesh of rails.children) mesh.visible = distances.get(mesh.name) < far;
 }
 
-// Metres along a line (from a point along a unit direction) until it leaves the terrain's area,
+// Meters along a line (from a point along a unit direction) until it leaves the terrain's area,
 // seen from above; 0 from outside it.
 function within(from, direction) {
   const { x0, z0, chunk, columns, rows } = terrainInfo;
@@ -2057,7 +2057,7 @@ function passageGround(t, s) {
 // its front (craft.nose ahead of its middle, along its body) meets the ground or is below a
 // roof, a wall is between its middle and its front, or it sinks through a bridge's deck, it blows
 // up, and with it the building or bridge it met (destroy), and one is off, the
-// camera staying where it is: the view's centre is where it looks at the ground, CENTRE above it
+// camera staying where it is: the view's center is where it looks at the ground, CENTER above it
 // as updateOrbit keeps it, so nothing moves; only a camera looking less far down than the view
 // allows (maxPolarAngle) tilts down to that. Not while it still rises after boarding (lift).
 const looking = new THREE.Vector3();
@@ -2085,7 +2085,7 @@ function fly(dt) {
   const { x, y, z } = flownTo.copy(flown);
   const { rotation, scale } = craft.group;
   const under = y - craft.low * scale.y;
-  const level = Math.cos(rotation.x) * craft.nose * scale.y; // metres ahead, seen from above
+  const level = Math.cos(rotation.x) * craft.nose * scale.y; // meters ahead, seen from above
   front.set(
     x + Math.sin(flown.heading) * level,
     y - Math.sin(rotation.x) * craft.nose * scale.y,
@@ -2112,7 +2112,7 @@ function fly(dt) {
   const ground = raycaster.intersectObject(terrain)[0]?.point;
   before = {
     position: camera.position.clone(),
-    target: ground?.addScaledVector(looking, CENTRE / looking.y) ?? flownTo.clone(),
+    target: ground?.addScaledVector(looking, CENTER / looking.y) ?? flownTo.clone(),
   };
   fling.set(0, 0, 0);
   getOff();
@@ -2194,23 +2194,23 @@ scene.add(splash.points);
 // the one of the vehicles above ridden (but a drone) while it moves faster than slow, its way WARN
 // seconds ahead along its heading; but the clique itself, the Fasnacht clique's rows and members
 // (src/fasnacht.js, its zones); and in God mode the mouse moving (scare).
-// In danger is one up to margin metres beside the vehicles (steered metres more beside the vehicles
-// above, as they may turn) or in a row's zone, at most level metres above or below.
-const DANGER = { margin: 0.5, steered: 4, level: 3, slow: 0.5 }; // metres, metres per second
-const CLEAR = 0.5; // metres one flees beyond a danger
-const TRY = 0.25; // metres between the spots tried on a way out
-// Metres a way out counts more that crosses another danger, or that leads into one.
+// In danger is one up to margin meters beside the vehicles (steered meters more beside the vehicles
+// above, as they may turn) or in a row's zone, at most level meters above or below.
+const DANGER = { margin: 0.5, steered: 4, level: 3, slow: 0.5 }; // meters, meters per second
+const CLEAR = 0.5; // meters one flees beyond a danger
+const TRY = 0.25; // meters between the spots tried on a way out
+// Meters a way out counts more that crosses another danger, or that leads into one.
 const [CROSS, TRAPPED] = [100, 1000];
 // The vehicles above, each with where it was the frame before.
 const driven = drives
   .flatMap(([vehicles]) => vehicles)
   .filter(({ half }) => half)
   .map((vehicle) => ({ vehicle, ...vehicle.group.position, speed: 0 }));
-// The dangers within SPAN metres of the spot last asked (asked: x, z and the metres round it one
+// The dangers within SPAN meters of the spot last asked (asked: x, z and the meters round it one
 // there takes up, added all round), at most MOST, each back x, z, way x, z (unit), length and half
 // width, with the car or stretch (its first point) or driven vehicle (-1 - its index) or clique
 // row (-1 - driven vehicles - its index) or the mouse (MOUSE) it is of.
-const [SPAN, MOST] = [20, 32]; // metres, more than any way out (src/people.js)
+const [SPAN, MOST] = [20, 32]; // meters, more than any way out (src/people.js)
 const MOUSE = -(2 ** 30); // the zone of the mouse in God mode (scare), as no other's
 const zones = new Float64Array(6 * MOST);
 const zoneOf = new Int32Array(MOST);
@@ -2239,7 +2239,7 @@ const inDanger = (x, z) => {
 };
 const [wallFrom, wallTo] = [new THREE.Vector3(), new THREE.Vector3()];
 // Whether one at x, y, z may go straight to tx, tz: in the Rhine, the Rhine all the way; else
-// ground all the way, at each metre at most STEP up or down from the one before (not off a
+// ground all the way, at each meter at most STEP up or down from the one before (not off a
 // bridge's edge); and no wall of a building or bridge.
 function open(x, y, z, tx, tz) {
   const n = Math.ceil(Math.hypot(tx - x, tz - z));
@@ -2258,10 +2258,10 @@ function open(x, y, z, tx, tz) {
   return !structures.wall(wallFrom.set(x, y + 1, z), wallTo.set(tx, y + 1, tz), true);
 }
 const way = [0, 0];
-// Null if x, y, z, or room metres round it, is in no danger (the clique's zones not counted if
-// march), else the shortest way out ([x, z]) within reach metres, open all the way (open): across
+// Null if x, y, z, or room meters round it, is in no danger (the clique's zones not counted if
+// march), else the shortest way out ([x, z]) within reach meters, open all the way (open): across
 // one of the dangers there, to either side, turn radians off straight across (onward: towards
-// where the danger goes, on either side), CLEAR and clear more metres beyond it and on
+// where the danger goes, on either side), CLEAR and clear more meters beyond it and on
 // until out of all, rather not across another (CROSS); only if there is none, as far out of one
 // on its own side as it may; [0, 0] if not even that.
 const grids = [traffic.head, traffic.ways]; // the cars' and the stretches' (src/movers.js, note)
@@ -2311,7 +2311,7 @@ function danger(x, y, z, reach, march, clear = 0, turn = 0, room = 0, onward = f
   for (let k = 0; k < 6 * zoneCount; k += 6) {
     const side = beside(k, x, z);
     if (!(Math.abs(side) < zones[k + 5])) continue;
-    // Beside a vehicle above's track (only in its steered metres), it never runs across it.
+    // Beside a vehicle above's track (only in its steered meters), it never runs across it.
     const d = -1 - zoneOf[k / 6];
     const aside = d >= 0 && d < driven.length && Math.abs(side) > zones[k + 5] - DANGER.steered;
     for (const s of [-1, 1]) {
@@ -2445,7 +2445,7 @@ const ON_FOOT = {
   half: 0.3,
   width: 0.5,
 };
-const EYE_HEIGHT = 1.65; // metres
+const EYE_HEIGHT = 1.65; // meters
 const footWorld = {
   ...world,
   blocked: (from, to) => world.ground(to.x, to.z, from.y - 1) <= WATER || structures.wall(from, to),
@@ -2562,7 +2562,7 @@ function steering() {
 }
 
 // Shooting while flying or in a tank: holding Space, the fire button or the left mouse button on
-// the scene ("Mouse" in keys) aims, from the camera through a point AHEAD metres along the nose
+// the scene ("Mouse" in keys) aims, from the camera through a point AHEAD meters along the nose
 // or the tank's gun, to where that line first meets something, as far as the terrain's area goes
 // (rockets.aim), which the crosshair shows. The helicopter sends a rocket there every FIRE_GAP
 // seconds, the jet every MISSILE_GAP, the basilisk a fireball every BREATH_GAP, from their
@@ -2576,7 +2576,7 @@ const MISSILE_GAP = 0.8; // seconds
 const BREATH_GAP = 0.3; // seconds
 const BOLT_GAP = 0.12; // seconds
 const SHELL_GAP = 1; // seconds
-const AHEAD = 900; // metres along a craft's nose, the point its crosshair is aimed through
+const AHEAD = 900; // meters along a craft's nose, the point its crosshair is aimed through
 renderer.domElement.addEventListener("pointerdown", (e) => {
   const aims = armed() || ladderView(); // the fire truck's water too
   if (aims && e.pointerType === "mouse" && e.button === 0) keys.add("Mouse");
@@ -2638,7 +2638,7 @@ function shoot(seconds) {
   // with the mouse aims along the line through the mouse itself.
   if (ray && flier) through.copy(ray);
   else through.copy(muzzle).addScaledVector(nose, AHEAD).sub(camera.position).normalize();
-  const abreast = start.copy(muzzle).sub(camera.position).dot(through); // metres along it
+  const abreast = start.copy(muzzle).sub(camera.position).dot(through); // meters along it
   start.copy(camera.position).addScaledVector(through, abreast);
   const [target, met] = rockets.aim(start, through, within(start, through));
   flier?.look?.(ray ? target : null);
@@ -2734,7 +2734,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
 let god = false;
 const godly = () => god && !placing && riding?.ride !== footRide;
 // In God mode the mouse moving over the ground scares people and animals as a vehicle does
-// (danger): SCARE metres round its way since it last moved, for SCARED milliseconds after; on
+// (danger): SCARE meters round its way since it last moved, for SCARED milliseconds after; on
 // while so (set each frame).
 const [SCARE, SCARED] = [8, 250];
 const scare = { from: new THREE.Vector3(), to: new THREE.Vector3(), until: -Infinity, on: false };
@@ -2880,7 +2880,7 @@ function turnHead() {
 // found around the point at reach / 2, then at reach px (eight points each); if any.
 const REACH = 50; // px
 // All that is steered, flown (pilots) or driven (drives), small to hit: each { ride, vehicle,
-// object, up (metres from its origin to its middle, before scaling) }.
+// object, up (meters from its origin to its middle, before scaling) }.
 const handles = [
   ...[...pilots].map(([ride, { group }]) => ({ ride, vehicle: 0, object: group, up: 0 })),
   ...drives.flatMap(([vehicles, ride]) =>
@@ -2908,9 +2908,9 @@ function vehicleAt(clientX, clientY, reach = 0) {
     }
   return null;
 }
-// Whether the terrain (looked up every SIGHT metres), a building or a bridge is between the camera
+// Whether the terrain (looked up every SIGHT meters), a building or a bridge is between the camera
 // and a point.
-const SIGHT = 5; // metres
+const SIGHT = 5; // meters
 const sight = new THREE.Vector3();
 function hidden(point) {
   const length = camera.position.distanceTo(point);
@@ -2973,7 +2973,7 @@ function pointAt(x, y) {
   );
   return raycaster.intersectObjects([buildings.scene, bridges.scene, terrain])[0]?.point ?? null;
 }
-// A scene point <-> "latitude, longitude, altitude" (WGS84 degrees, 6 decimals; metres above sea,
+// A scene point <-> "latitude, longitude, altitude" (WGS84 degrees, 6 decimals; meters above sea,
 // 1 decimal), as copied, marked and pasted; fromText gives null for any other text.
 function toText(point) {
   const [lat, lon] = toWGS84(point.x, point.z);
@@ -2998,12 +2998,12 @@ function updateOrbit(dt) {
     fling.multiplyScalar(Math.exp(-FLING_FRICTION * dt));
   }
   orbit.update();
-  // The view's centre stays over the terrain's area, CENTRE above it, so a drag moves the ground
+  // The view's center stays over the terrain's area, CENTER above it, so a drag moves the ground
   // under the pointer and zooming goes towards it; the camera moves along, the gliding stops at
   // the area's edge. It follows the terrain's height smoothly (FOLLOW), so the view does not bob
   // over every slope when dragged fast.
   const [x, z] = intoArea(orbit.target.x, orbit.target.z);
-  const above = heightAt(x, z) + CENTRE;
+  const above = heightAt(x, z) + CENTER;
   const y = orbit.target.y + (above - orbit.target.y) * (1 - Math.exp(-FOLLOW * dt));
   camera.position.add(shift.set(x, y, z).sub(orbit.target));
   if (x !== orbit.target.x) fling.x = 0;
@@ -3011,7 +3011,7 @@ function updateOrbit(dt) {
   orbit.target.set(x, y, z);
   if (pointers.size && dt > 0) {
     fling.lerp(velocity.subVectors(orbit.target, lastTarget).divideScalar(dt), 0.5);
-    fling.y = 0; // the centre follows the terrain by itself
+    fling.y = 0; // the center follows the terrain by itself
   }
   lastTarget.copy(orbit.target);
   camera.position.y = Math.max(
@@ -3034,8 +3034,8 @@ addEventListener("resize", () => {
 // a move keeps it, and not when the view did not move, so it does not creep by rounding; read at
 // the start and when the URL changes.
 const VIEW_EVERY = 500;
-// Camera distance (metres) <-> web map zoom at a latitude, for the window's height.
-const EARTH = 40075016.686; // metres around the equator
+// Camera distance (meters) <-> web map zoom at a latitude, for the window's height.
+const EARTH = 40075016.686; // meters around the equator
 const perZoom = (lat) =>
   (EARTH * Math.cos(THREE.MathUtils.degToRad(lat)) * innerHeight) /
   (256 * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
@@ -3048,7 +3048,7 @@ function readView() {
   const r = THREE.MathUtils.clamp(perZoom(lat) / 2 ** zoom, orbit.minDistance, orbit.maxDistance);
   // Never quite straight down, where OrbitControls, reading the bearing from the offset, loses it.
   const [h, t] = [bearing, THREE.MathUtils.clamp(pitch, 0.0001, 83)].map(THREE.MathUtils.degToRad);
-  orbit.target.set(x, heightAt(x, z) + CENTRE, z);
+  orbit.target.set(x, heightAt(x, z) + CENTER, z);
   camera.position
     .copy(orbit.target)
     .add(
@@ -3083,9 +3083,9 @@ addEventListener("hashchange", readView);
 // into the URL.
 function overview() {
   const [lat, lon, height, width] = OVERVIEW;
-  const metres = Math.max(height, (width * innerHeight) / innerWidth); // the screen's height
+  const meters = Math.max(height, (width * innerHeight) / innerWidth); // the screen's height
   const zoom = Math.log2(
-    (EARTH * Math.cos(THREE.MathUtils.degToRad(lat)) * innerHeight) / (256 * metres),
+    (EARTH * Math.cos(THREE.MathUtils.degToRad(lat)) * innerHeight) / (256 * meters),
   );
   history.replaceState(null, "", `#map=${zoom.toFixed(2)}/${lat}/${lon}/0/0`);
 }
@@ -3101,15 +3101,15 @@ function switchMuseum() {
 
 // Start where the URL says, else above the city, looking at the Münster.
 if (!readView()) {
-  orbit.target.set(537, heightAt(537, 99) + CENTRE, 99);
+  orbit.target.set(537, heightAt(537, 99) + CENTER, 99);
   camera.position.copy(orbit.target).add(new THREE.Vector3(-1500, 1400, 2200));
 }
 await map.ready;
 document.body.dataset.mode = "orbit";
 
-// While a tram line is shown, the scene but the trams is drawn in light grey under the check
-// lines, so the lines' colours stand out: grey by a negative exposure (CustomToneMapping), what
-// glows (not tone mapped) aside, then lightened by white over it; the trams after, in colour (on
+// While a tram line is shown, the scene but the trams is drawn in light gray under the check
+// lines, so the lines' colors stand out: gray by a negative exposure (CustomToneMapping), what
+// glows (not tone mapped) aside, then lightened by white over it; the trams after, in color (on
 // layer TRAMS, with the lights).
 const EXPOSURE = renderer.toneMappingExposure;
 const TRAMS = 1;
@@ -3123,12 +3123,12 @@ const lighten = new FullScreenQuad(
     toneMapped: false,
   }),
 );
-function render(grey = tramLinesShown()) {
-  const shown = tramMesh.visible; // as it is, hidden only for the grey pass
-  if (grey) [renderer.toneMappingExposure, tramMesh.visible] = [-EXPOSURE, false];
+function render(gray = tramLinesShown()) {
+  const shown = tramMesh.visible; // as it is, hidden only for the gray pass
+  if (gray) [renderer.toneMappingExposure, tramMesh.visible] = [-EXPOSURE, false];
   renderer.render(scene, camera);
   renderer.autoClear = false; // over the scene
-  if (grey) {
+  if (gray) {
     [renderer.toneMappingExposure, tramMesh.visible] = [EXPOSURE, shown];
     lighten.render(renderer);
     camera.layers.set(TRAMS);
@@ -3140,8 +3140,8 @@ function render(grey = tramLinesShown()) {
   renderer.render(overlay, camera);
   renderer.autoClear = true;
 }
-// Once before the first frame, so the first switch to grey does not stutter: compiles the white's
-// shader. Then the normal view over it, so the grey one is never seen. Both with all in the scene
+// Once before the first frame, so the first switch to gray does not stutter: compiles the white's
+// shader. Then the normal view over it, so the gray one is never seen. Both with all in the scene
 // drawn, also what is out of view, so its geometry and textures are on the GPU before it first
 // comes into view.
 const culled = [];
@@ -3271,7 +3271,7 @@ function showPoints(points) {
     (FIT * reach) /
     (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, camera.aspect));
   offset.setLength(Math.min(Math.max(fit, offset.length()), orbit.maxDistance));
-  orbit.target.set(x, heightAt(x, z) + CENTRE, z);
+  orbit.target.set(x, heightAt(x, z) + CENTER, z);
   camera.position.copy(orbit.target).add(offset);
   fling.set(0, 0, 0);
 }
@@ -3422,7 +3422,7 @@ renderer.setAnimationLoop((time) => {
   space.update();
   walkers.update(dt, riding ? camera.position : orbit.target, camera.position);
   runners.update(dt, pedestrians);
-  if (OPEN) museumWalkers.update(dt, museumCentre, camera.position);
+  if (OPEN) museumWalkers.update(dt, museumCenter, camera.position);
   swimmers.update(dt);
   if (OPEN) museumSwimmers.update(dt);
   if (OPEN) museumRunners.update(dt, [museumSwimmers.people]);

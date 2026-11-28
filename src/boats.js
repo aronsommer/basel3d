@@ -3,7 +3,7 @@
 // - fire: Basel's fireboat, a red hull with a dark band at the waterline, a white deckhouse with a
 //   band of windows under a red roof, a wheelhouse above it, red water monitors fore, aft and on
 //   top and a mast with a blue light;
-// - police: Basel's very fast police boat, a blue hull with a white-and-blue chequered band, a
+// - police: Basel's very fast police boat, a blue hull with a white-and-blue checkered band, a
 //   white stripe at the waterline and POLIZEI, a white cabin with a band of windows, two blue
 //   lights on its roof and railings fore and aft.
 // Moving ahead, a boat draws a wake of foam behind it, longer and stronger the faster it goes.
@@ -19,7 +19,7 @@ const GLASS = 0x1c2a36;
 const BLUE = 0x1f4fb8;
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const WAKE = 1.2; // seconds of travel its wake reaches back
-const STRONG = 10; // metres per second from which it is fully seen
+const STRONG = 10; // meters per second from which it is fully seen
 // Drawn here, so nothing is loaded: the wake's foam, white flecks on a light veil (scrolled back
 // as a boat moves, so they stay on the water) under its fade (fixed): strong at the stern and its
 // edges, gone at its end.
@@ -64,7 +64,7 @@ const FADE = (() => {
   brush.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(canvas);
 })();
-// A boat's wake, width metres wide at its stern (also src/m41.js): mesh, to set at its stern, just
+// A boat's wake, width meters wide at its stern (also src/m41.js): mesh, to set at its stern, just
 // over the water (so it hides none of the hull above), drawn as if nearer, so the water never
 // shows through; from there back 1 m, three times as wide, stretched by update(seconds, speed) to
 // WAKE seconds of travel and faded in up to STRONG.
@@ -107,7 +107,7 @@ const hull = (width, [below, above], [low, high]) => [
   part(profile(above, width), high, [0, 0, 0]),
 ];
 
-// Per kind: its driving (src/drive.js), its parts, its sides (a picture metres long and high at y,
+// Per kind: its driving (src/drive.js), its parts, its sides (a picture meters long and high at y,
 // z, painted on a canvas 96 px high by paint(brush, px wide)) and its blue lights ([x, y, z] each),
 // flashing each in turn.
 const KINDS = {
@@ -224,7 +224,7 @@ const KINDS = {
       high: 0.9,
       y: 0.5,
       z: -0.5,
-      // Blue, a white-and-blue chequered band along the bottom, POLIZEI in white in the middle.
+      // Blue, a white-and-blue checkered band along the bottom, POLIZEI in white in the middle.
       paint(brush, wide) {
         brush.fillStyle = "#1f4fb8";
         brush.fillRect(0, 0, wide, 96);
@@ -291,7 +291,7 @@ export function createBoats(kind, places, boost, world) {
       core.position.set(...at);
       const light = new THREE.Sprite(glowMaterial);
       light.position.copy(core.position);
-      light.scale.setScalar(1.6); // metres across
+      light.scale.setScalar(1.6); // meters across
       rocking.add(core, light);
       return { core, light };
     });

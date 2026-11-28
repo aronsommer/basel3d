@@ -3,38 +3,38 @@
 // fireball, smoke and a bang. A building leaves scorched ground, where flames keep burning.
 import * as THREE from "three";
 import { audio, fade } from "./sound.js";
-import { PAVILION_BLACK, PAVILION_CENTRE, PAVILION_RADIUS } from "./pavilion.js";
+import { PAVILION_BLACK, PAVILION_CENTER, PAVILION_RADIUS } from "./pavilion.js";
 
 const GRAVITY = 30; // m/s², three times real, so the pieces are down within about a second
 const SINK_AT = 2.5; // seconds after the bang, when the pieces start sinking into the ground
 const GONE_AT = 5; // seconds after the bang, when the pieces are gone
-const PIECE = 4; // metres, about the width of the pieces of small buildings
+const PIECE = 4; // meters, about the width of the pieces of small buildings
 const PIECES = 300; // per building aimed at, above which the pieces grow; more result, most ending smaller
 const KEEP = 0.2; // the chance that a piece up to 6 times the pieces' width splits no further
 const SPECK = 1; // m², faces smaller give no pieces (railings, edges): few in area, many in number
 const THICKNESS = 0.2; // of the pieces on average, in the pieces' width
 const CHUNKS = 5; // across a crashed craft, the chunks it is cut into
 const PUSH = 0.25; // of a crashed craft's speed its chunks keep
-const REACH = 5; // metres around a removed one's bounding box that removedAt finds it in
-const DARKER = 0.7; // the pieces' backs, of their colour; their sides shade from front to back
+const REACH = 5; // meters around a removed one's bounding box that removedAt finds it in
+const DARKER = 0.7; // the pieces' backs, of their color; their sides shade from front to back
 
-// The pieces' flight, on the GPU: each vertex relative to its piece's centre (position), turning
+// The pieces' flight, on the GPU: each vertex relative to its piece's center (position), turning
 // about the axis until it lands, then lying at the height it landed at; all sinking from SINK_AT.
 const DEBRIS = /* glsl */ `
 uniform float debrisAge; // seconds since the bang
-uniform float debrisSink; // metres per second
-attribute vec4 debrisCentre; // at the bang; w: spin, radians per second
+uniform float debrisSink; // meters per second
+attribute vec4 debrisCenter; // at the bang; w: spin, radians per second
 attribute vec4 debrisVelocity; // at the bang; w: seconds until it lands
 attribute vec4 debrisAxis; // w: the height it lands at
 `;
 const DEBRIS_VERTEX = /* glsl */ `
 {
 float flight = min(debrisAge, debrisVelocity.w);
-float angle = debrisCentre.w * flight;
+float angle = debrisCenter.w * flight;
 vec3 k = debrisAxis.xyz;
 transformed = transformed * cos(angle) + cross(k, transformed) * sin(angle)
   + k * dot(k, transformed) * (1.0 - cos(angle));
-vec3 at = debrisCentre.xyz + debrisVelocity.xyz * flight;
+vec3 at = debrisCenter.xyz + debrisVelocity.xyz * flight;
 at.y = debrisAge < debrisVelocity.w ? at.y - ${(GRAVITY / 2).toFixed(1)} * flight * flight : debrisAxis.w;
 at.y -= debrisSink * max(debrisAge - ${SINK_AT.toFixed(1)}, 0.0);
 transformed += at;
@@ -83,7 +83,7 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
     p.width = p.height = p.size * (0.3 + 0.7 * Math.sqrt(f));
     p.opacity = 0.8 * Math.min(p.age / 0.3, 1) * (1 - f);
   };
-  // A smoke puff at a point, rising and growing to size metres, fading out.
+  // A smoke puff at a point, rising and growing to size meters, fading out.
   function puff(at, size, rise, life, delay = 0) {
     smoke.add({
       position: at.clone(),
@@ -125,11 +125,11 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
     );
 
   // The faces, cut into pieces, fly apart from the middle, spinning, and come to rest on the
-  // terrain. The Novartis Pavillon's are black (src/pavilion.js), not in the model's colours.
+  // terrain. The Novartis Pavillon's are black (src/pavilion.js), not in the model's colors.
   const pavilionBlack = new THREE.Color().setRGB(...PAVILION_BLACK);
   function debris(parts, middle, scale) {
     const pavilion =
-      Math.hypot(middle.x - PAVILION_CENTRE[0], middle.z - PAVILION_CENTRE[1]) < PAVILION_RADIUS;
+      Math.hypot(middle.x - PAVILION_CENTER[0], middle.z - PAVILION_CENTER[1]) < PAVILION_RADIUS;
     const triangle = new THREE.Triangle();
     let area = 0;
     for (const { positions } of parts)
@@ -153,7 +153,7 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
           shards.push({ color: pavilion ? pavilionBlack : color, polygon, inward });
       }
     // Each piece's corners twice, its front then its back (each corner between 0.4 and 1.6 times
-    // depth behind), relative to its centre; n - 2 triangles in front, as many behind, two per side.
+    // depth behind), relative to its center; n - 2 triangles in front, as many behind, two per side.
     const corners = shards.reduce((sum, { polygon }) => sum + polygon.length, 0);
     const count = 2 * corners;
     const batch = flying(count);
@@ -165,11 +165,11 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
       index[i++] = b;
       index[i++] = c;
     };
-    const centre = new THREE.Vector3();
+    const center = new THREE.Vector3();
     for (const { color, polygon, inward } of shards) {
       const n = polygon.length;
       const [cx, cy, cz] = middleOf(polygon).map((x, d) => x + inward[d] * depth * 0.5);
-      const piece = thrown(centre.set(cx, cy, cz), middle, scale);
+      const piece = thrown(center.set(cx, cy, cz), middle, scale);
       const [front, back] = [v, v + n];
       for (let k = 0; k < 2 * n; k++, v++) {
         const p = polygon[k % n];
@@ -198,9 +198,9 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
 
   // A crashed object's opaque, visible meshes fly apart from the middle, cut along a grid of
   // cells a CHUNKS-th of its size wide (placed at random) into chunks, each a piece; they keep
-  // PUSH of its velocity (metres per second) along the ground, and every third trails smoke.
+  // PUSH of its velocity (meters per second) along the ground, and every third trails smoke.
   function wreck(object, middle, scale, velocity) {
-    const triangles = []; // each [colour [r, g, b], its corners [x, y, z]], in scene coordinates
+    const triangles = []; // each [color [r, g, b], its corners [x, y, z]], in scene coordinates
     const box = new THREE.Box3();
     const corner = new THREE.Vector3();
     const shade = new THREE.Color();
@@ -211,7 +211,7 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
       const { position, color } = attributes;
       const at = (i) => (index ? index.getX(i) : i);
       for (let t = 0; t < (index ?? position).count; t += 3) {
-        // In its material's colour times its vertices', or as the material's own wreck paints it.
+        // In its material's color times its vertices', or as the material's own wreck paints it.
         shade.copy(o.material.color);
         if (color) shade.multiply(tint.fromBufferAttribute(color, at(t)));
         o.material.userData.wreck?.(shade);
@@ -252,22 +252,22 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
           }
     const push = velocity.clone().multiplyScalar(PUSH);
     const batch = flying([...chunks.values()].reduce((sum, c) => sum + c.positions.length / 3, 0));
-    const centre = new THREE.Vector3();
+    const center = new THREE.Vector3();
     let [v, n] = [0, 0];
     for (const { positions, colors } of chunks.values()) {
-      centre.set(0, 0, 0);
-      for (let i = 0; i < positions.length; i += 3) centre.add(corner.fromArray(positions, i));
-      centre.divideScalar(positions.length / 3);
-      const piece = thrown(centre, middle, scale, push);
+      center.set(0, 0, 0);
+      for (let i = 0; i < positions.length; i += 3) center.add(corner.fromArray(positions, i));
+      center.divideScalar(positions.length / 3);
+      const piece = thrown(center, middle, scale, push);
       batch.colors.set(colors, 3 * v);
       for (let i = 0; i < positions.length; i += 3, v++) {
-        batch.local[3 * v] = positions[i] - centre.x;
-        batch.local[3 * v + 1] = positions[i + 1] - centre.y;
-        batch.local[3 * v + 2] = positions[i + 2] - centre.z;
+        batch.local[3 * v] = positions[i] - center.x;
+        batch.local[3 * v + 1] = positions[i + 1] - center.y;
+        batch.local[3 * v + 2] = positions[i + 2] - center.z;
         batch.of(v, piece);
       }
       if (n++ % 3) continue;
-      // Smoke along its flight (piece: its centre, spin, velocity, seconds until it lands).
+      // Smoke along its flight (piece: its center, spin, velocity, seconds until it lands).
       for (let t = 0.1; t < Math.min(piece[7], 2); t += 0.1) {
         corner.set(
           piece[0] + piece[4] * t,
@@ -280,25 +280,25 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
     batch.launch(scale);
   }
 
-  // How a piece with its centre there flies apart from the middle, carried on along the ground
-  // by push if given: the twelve numbers of its debrisCentre, debrisVelocity and debrisAxis
+  // How a piece with its center there flies apart from the middle, carried on along the ground
+  // by push if given: the twelve numbers of its debrisCenter, debrisVelocity and debrisAxis
   // (DEBRIS).
   const velocity = new THREE.Vector3();
   const axis = new THREE.Vector3();
-  function thrown(centre, middle, scale, push) {
-    velocity.set(centre.x - middle.x, 0, centre.z - middle.z);
+  function thrown(center, middle, scale, push) {
+    velocity.set(center.x - middle.x, 0, center.z - middle.z);
     if (velocity.lengthSq() < 0.01) velocity.set(Math.random() - 0.5, 0, Math.random() - 0.5);
     velocity.setLength((4 + Math.random() * 12) * scale);
     velocity.y = (8 + Math.random() * 12) * scale;
     if (push) velocity.add(push);
     axis.randomDirection();
     const spin = (Math.random() - 0.5) * 6; // radians per second
-    const [lands, restY] = landing(centre, velocity);
+    const [lands, restY] = landing(center, velocity);
     // Written number by number, as three's toArray measured slow here.
     return [
-      centre.x,
-      centre.y,
-      centre.z,
+      center.x,
+      center.y,
+      center.z,
       spin,
       velocity.x,
       velocity.y,
@@ -312,12 +312,12 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
   }
 
   // Buffers for count vertices of pieces flying on the GPU (DEBRIS): local (each vertex from its
-  // piece's centre) and colors to fill; of(v, piece) sets how vertex v's piece flies (thrown);
+  // piece's center) and colors to fill; of(v, piece) sets how vertex v's piece flies (thrown);
   // launch(scale, index) shows them, with their triangles' indices if any, until GONE_AT.
   function flying(count) {
     const local = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
-    const centres = new Float32Array(count * 4);
+    const centers = new Float32Array(count * 4);
     const velocities = new Float32Array(count * 4);
     const axes = new Float32Array(count * 4);
     return {
@@ -325,7 +325,7 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
       colors,
       of(v, piece) {
         for (let d = 0; d < 4; d++) {
-          centres[4 * v + d] = piece[d];
+          centers[4 * v + d] = piece[d];
           velocities[4 * v + d] = piece[4 + d];
           axes[4 * v + d] = piece[8 + d];
         }
@@ -335,7 +335,7 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
         if (index) geometry.setIndex(new THREE.BufferAttribute(index, 1));
         geometry.setAttribute("position", new THREE.BufferAttribute(local, 3));
         geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-        geometry.setAttribute("debrisCentre", new THREE.BufferAttribute(centres, 4));
+        geometry.setAttribute("debrisCenter", new THREE.BufferAttribute(centers, 4));
         geometry.setAttribute("debrisVelocity", new THREE.BufferAttribute(velocities, 4));
         geometry.setAttribute("debrisAxis", new THREE.BufferAttribute(axes, 4));
         const uniforms = {
@@ -494,7 +494,7 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
   // Per number removed, its bounding box from before.
   const removed = new Map();
   // Hides the buildings and bridges with these numbers; returns per one not gone already (nor -1)
-  // its number, parts (from structures.triangles), bounding box, middle, extent (metres across)
+  // its number, parts (from structures.triangles), bounding box, middle, extent (meters across)
   // and scale.
   function remove(numbers) {
     const found = structures.triangles(numbers);
@@ -550,7 +550,7 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
       return gone.map(({ number }) => number);
     },
     // The number of the removed one whose bounding box, seen from above, is nearest a scene
-    // point, at most REACH metres away; the smallest where several hold it; else -1.
+    // point, at most REACH meters away; the smallest where several hold it; else -1.
     removedAt({ x, z }) {
       let [best, near, area] = [-1, REACH, Infinity];
       for (const [number, { min, max }] of removed) {
@@ -573,7 +573,7 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
 }
 
 // The faces that triangles form (positions: nine numbers each; vertices: each corner's vertex
-// number in its mesh): neighbours across an edge in about the same plane as the face's first, so
+// number in its mesh): neighbors across an edge in about the same plane as the face's first, so
 // bent ones fall into nearly flat strips. Each as { triangles (indices), normal (unit [x, y, z] of
 // its largest triangle), area }; none without area.
 function faces(positions, vertices) {
@@ -628,7 +628,7 @@ function faces(positions, vertices) {
 }
 
 // The pieces of a face (as faces gives it): the convex hull of its corners in its plane, split
-// again and again across the longest side at random angles, into pieces about size metres wide,
+// again and again across the longest side at random angles, into pieces about size meters wide,
 // some staying bigger; where the face is not convex, without those whose middle lies outside it.
 // Per piece its corners ([x, y, z]).
 function shatter(positions, vertices, { triangles, normal, area }, size) {
@@ -651,7 +651,7 @@ function shatter(positions, vertices, { triangles, normal, area }, size) {
   const outline = hull(corners.map(flat2)).map((i) => flat(corners[i]));
   const convex = polygonArea(outline.map(flat2)) < area * 1.02;
   // For a point, whether one of the face's triangles holds it, seen along the normal; looked up
-  // in a grid of cells size metres wide, each listing the triangles whose bounds reach into it.
+  // in a grid of cells size meters wide, each listing the triangles whose bounds reach into it.
   const cellKey = (x, y) => (x + 1e5) * 1e6 + y; // of a cell, by its column and row
   const cells = new Map();
   if (!convex)
@@ -789,13 +789,13 @@ function createParticles(scene, camera, additive, capacity) {
     geometry.setAttribute(name, values.setUsage(THREE.DynamicDrawUsage));
     return values;
   };
-  const centre = attribute("centre", 3);
+  const center = attribute("center", 3);
   const shape = attribute("shape", 3); // width, height, lift
-  const tint = attribute("tint", 4); // colour, opacity
+  const tint = attribute("tint", 4); // color, opacity
   geometry.instanceCount = 0;
   const material = new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `
-      attribute vec3 centre;
+      attribute vec3 center;
       attribute vec3 shape;
       attribute vec4 tint;
       varying vec2 vCorner;
@@ -803,7 +803,7 @@ function createParticles(scene, camera, additive, capacity) {
       void main() {
         vCorner = position.xy;
         vTint = tint;
-        vec4 mvPosition = modelViewMatrix * vec4(centre, 1.0);
+        vec4 mvPosition = modelViewMatrix * vec4(center, 1.0);
         mvPosition.xy += vec2(position.x, position.y + shape.z) * shape.xy;
         gl_Position = projectionMatrix * mvPosition;
       }`,
@@ -851,7 +851,7 @@ function createParticles(scene, camera, additive, capacity) {
         }
       }
       let n = 0;
-      const [c, s, t] = [centre.array, shape.array, tint.array];
+      const [c, s, t] = [center.array, shape.array, tint.array];
       for (const p of list) {
         if (p.age < 0) continue;
         c[3 * n] = p.position.x;
@@ -868,7 +868,7 @@ function createParticles(scene, camera, additive, capacity) {
       }
       if (n === 0 && geometry.instanceCount === 0) return; // nothing drawn, nothing to send
       geometry.instanceCount = n;
-      for (const values of [centre, shape, tint]) {
+      for (const values of [center, shape, tint]) {
         values.clearUpdateRanges();
         values.addUpdateRange(0, n * values.itemSize);
         values.needsUpdate = true;

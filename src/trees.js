@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-// Trees as instanced low-poly models (1 unit tall) with varied size and colour, one mesh per
+// Trees as instanced low-poly models (1 unit tall) with varied size and color, one mesh per
 // terrain chunk so they are frustum-culled. Near the camera a chunk gets a trunk and an
 // icosahedron crown, further away only an octahedron crown, far away a three-sided cone and
 // fewer of them.
@@ -49,14 +49,14 @@ export function createTrees(positions, canopy, terrainInfo, heightAt) {
     if (!chunks.has(key)) chunks.set(key, []);
     chunks.get(key).push(i);
   }
-  // A tree: where it stands, its height and width (metres) and random(k), all stable per tree.
+  // A tree: where it stands, its height and width (meters) and random(k), all stable per tree.
   const treeAt = (i) => {
     const [x, z] = [trees[3 * i], trees[3 * i + 1]];
     const random = (k) => (Math.abs(Math.sin(x * 12.9898 + z * 78.233 + k * 3.7)) * 43758.5453) % 1;
     const height = trees[3 * i + 2] || 8 + random(0) * 10;
     return { x, z, random, height, width: height * (0.8 + 0.45 * random(1)) };
   };
-  // Whether no tree's crown reaches within r metres of x, z.
+  // Whether no tree's crown reaches within r meters of x, z.
   const clear = (x, z, r) => {
     const keys = new Set();
     for (const dx of [-r, r])

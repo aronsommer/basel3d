@@ -31,11 +31,11 @@ export function toggle() {
   } catch {} // storage blocked: it stays as it is
   location.reload();
 }
-// All of it seen from above when it opens (src/main.js): its middle (WGS84) and the metres it
+// All of it seen from above when it opens (src/main.js): its middle (WGS84) and the meters it
 // spans north to south and west to east, the switch and the ferry's landings too, with some room.
 export const OVERVIEW = [47.58101, 7.581005, 900, 800];
 // The switch: a big push button, red while the museum is closed and a lighter green while it is
-// open, on a low grey base on the ground, 1.5 m across and 0.375 m high, among trees west of the
+// open, on a low gray base on the ground, 1.5 m across and 0.375 m high, among trees west of the
 // museum (ground(x, z): the height there).
 export function createButton(ground) {
   const [x, z] = fromWGS84(47.582627, 7.576159);
@@ -52,7 +52,7 @@ export function createButton(ground) {
 }
 
 // A site by its corners (WGS84) and the heading (radians) of its sides' way south: at(lx, lz), the
-// scene x, z of a point lx metres west and lz metres south of its middle, along its sides.
+// scene x, z of a point lx meters west and lz meters south of its middle, along its sides.
 function site(corners, heading) {
   const points = corners.map(([lat, lon]) => fromWGS84(lat, lon));
   const [cx, cz] = [0, 1].map((k) => points.reduce((sum, p) => sum + p[k], 0) / 4);
@@ -111,7 +111,7 @@ const PADS = [
 ].map(([lat, lon]) => fromWGS84(lat, lon));
 // The parking: bays from the first point of each pair (WGS84) towards the second, lined up (one
 // heading, their mean; their middles evenly from the first's to the last's), each with two spots
-// a quarter of BAY metres from its middle either way along it (the first ahead, west): spot(k),
+// a quarter of BAY meters from its middle either way along it (the first ahead, west): spot(k),
 // the k-th, the bays from the south.
 const BAY = 27;
 const SPOTS = (() => {
@@ -137,10 +137,10 @@ const SPOTS = (() => {
 })();
 const taken = new Set();
 const spot = (k, more) => (taken.add(k), { ...SPOTS[k], ...more });
-// Spot k's x, z moved metres back (east).
-const back = (k, metres) => {
+// Spot k's x, z moved meters back (east).
+const back = (k, meters) => {
   const { x, z, heading } = SPOTS[k];
-  return { x: x - Math.sin(heading) * metres, z: z - Math.cos(heading) * metres };
+  return { x: x - Math.sin(heading) * meters, z: z - Math.cos(heading) * meters };
 };
 // A ferry across the Rhine south of the serpent, as src/ferries.js's LANDINGS (the left bank's
 // landing first), without a name, so not among the city's names.
@@ -173,15 +173,15 @@ const AT = {
   // The basilisk west of the scenes, facing south (moved since, src/placement-data.js).
   A5: [{ ...point(47.579, 7.5768), heading: 0 }],
 };
-// Kinds the museum shows where they are in the city, by id: metres ahead of each its label lies.
+// Kinds the museum shows where they are in the city, by id: meters ahead of each its label lies.
 const IN_PLACE = { V17: 12, L2: 70 };
 // The catalog's kinds (src/catalog.js) in the museum: where it shows the kind with this id and
 // name, placed in the city at places: one of each variant (places differing but in x, z and
 // heading; one if it keeps to no place), each marked museum (for makers laying it out otherwise
 // there), if one drives or flies it (V) at its place in AT, else on the next free spot; else on
-// the site of the scenes (SCENES; LAYOUT, the animals' groups ZOO: metres west and south of its
-// middle, its label's metres south of it) or, not there, in a row SCENES_ROW metres south of the
-// vehicles' site's middle, from SCENE_FROM metres west (east negative) on east, SCENE metres apart;
+// the site of the scenes (SCENES; LAYOUT, the animals' groups ZOO: meters west and south of its
+// middle, its label's meters south of it) or, not there, in a row SCENES_ROW meters south of the
+// vehicles' site's middle, from SCENE_FROM meters west (east negative) on east, SCENE meters apart;
 // in the order asked, all facing south. Each one's label in LABELS (label): "id name", of a kind with more
 // variants "id-k name" (k from 1, in the order of its places), a group's name (animals) instead of
 // its own; its city, the variant's places, if any.
@@ -209,11 +209,11 @@ const LAYOUT = {
   S7: [35, -35, 45],
   S8: [-60, -35, 37],
 };
-// The animals' groups in rows by size, from ZOO_FROM metres south of the middle, ZOO_ROW apart,
-// each row centred west to east in the catalog's order (so numbered as read): per group how far
-// it goes from its place while it moves, all round and south (metres, measured), its neighbours
-// GAP more apart, at least PLATE metres for its label, which lies beyond what it reaches south
-// (LABEL_BEYOND more); and metres east it is set, for one lying to one side of its place.
+// The animals' groups in rows by size, from ZOO_FROM meters south of the middle, ZOO_ROW apart,
+// each row centered west to east in the catalog's order (so numbered as read): per group how far
+// it goes from its place while it moves, all round and south (meters, measured), its neighbors
+// GAP more apart, at least PLATE meters for its label, which lies beyond what it reaches south
+// (LABEL_BEYOND more); and meters east it is set, for one lying to one side of its place.
 const ZOO_ROWS = [
   [
     ["elephants", 16.5, 8.9],
@@ -275,7 +275,7 @@ function label(text, x, z, more) {
   const [lx, lz] = at ? fromWGS84(...at) : [x, z];
   LABELS.push({ text, x: lx, z: lz, ...more });
 }
-// Places, but none within APART metres of one kept before, so a group gets one pin.
+// Places, but none within APART meters of one kept before, so a group gets one pin.
 const APART = 30;
 const apart = (places) =>
   places.reduce(
@@ -283,9 +283,9 @@ const apart = (places) =>
       kept.some((k) => Math.hypot(k.x - x, k.z - z) < APART) ? kept : [...kept, { x, z }],
     [],
   );
-// [x, z] d metres ahead of a place ({ x, z, heading }).
+// [x, z] d meters ahead of a place ({ x, z, heading }).
 const ahead = ({ x, z, heading = 0 }, d) => [x + Math.sin(heading) * d, z + Math.cos(heading) * d];
-// Metres ahead of the middle of what one drives or flies its label lies, where LABEL_AT does not
+// Meters ahead of the middle of what one drives or flies its label lies, where LABEL_AT does not
 // place it: 3 m beyond the nose of one up to 2.5 m long.
 const AHEAD = 5;
 // The plates alone of a kind of the catalog without make, which src/main.js shows in the museum
@@ -339,8 +339,8 @@ export function exhibitsOf(id, name, places) {
   });
 }
 // A course through these scene [x, z] points round, back to the first, its corners rounded:
-// arcs of radius metres (less where the sides are too short: each arc takes at most half of
-// either side), a point every ARC metres along them.
+// arcs of radius meters (less where the sides are too short: each arc takes at most half of
+// either side), a point every ARC meters along them.
 const ARC = 2;
 function rounded(points, radius) {
   const course = [];
@@ -358,7 +358,7 @@ function rounded(points, radius) {
     const turn = Math.acos(Math.min(1, Math.max(-1, ux * vx + uz * vz))); // radians
     const half = Math.tan(turn / 2);
     if (half < 1e-6) return course.push([x, z]); // straight on
-    const t = Math.min(radius * half, inLength / 2, outLength / 2); // metres from the corner
+    const t = Math.min(radius * half, inLength / 2, outLength / 2); // meters from the corner
     const r = t / half;
     const side = Math.sign(ux * vz - uz * vx); // which way it turns
     // The arc's middle, r to the inside of where it starts, and its start's angle about it.
@@ -374,7 +374,7 @@ function rounded(points, radius) {
   return course;
 }
 // The museum's courses (src/movers.js): its track round the people's site, the train's, corners
-// rounded TRAIN metres; a small one for the tram, rounded TRAM metres; and its road west of the
+// rounded TRAIN meters; a small one for the tram, rounded TRAM meters; and its road west of the
 // sites, the generated cars', all their kinds in turn.
 const [TRAIN, TRAM_RADIUS] = [40, 20];
 const ll = (list) => list.map(([lat, lon]) => fromWGS84(lat, lon));
@@ -430,15 +430,15 @@ export const ROAD = [
   [47.580316, 7.578844],
   [47.580318, 7.57897],
 ].map(([lat, lon]) => fromWGS84(lat, lon));
-// Whether x, z is at the museum's vehicles, within REACH metres of their site's middle (the boats
+// Whether x, z is at the museum's vehicles, within REACH meters of their site's middle (the boats
 // and the circling helicopter too: up to 360 m away).
 const REACH = 400;
 const MIDDLE = VEHICLES.at(0, 0);
 export const atMuseum = (x, z) => Math.hypot(x - MIDDLE.x, z - MIDDLE.z) < REACH;
 // The people's site: generated pedestrians (src/walkers.js) of each kind in turn walking round
-// rectangles about its middle (WALKS: metres from it west and east, north and south), their
+// rectangles about its middle (WALKS: meters from it west and east, north and south), their
 // loops as public/walks.bin has them: buffer, x0, z0 (whence its points count, in eighths of a
-// metre); x, z: its middle.
+// meter); x, z: its middle.
 const WALKS = [
   [45, 45],
   [35, 35],
@@ -446,8 +446,8 @@ const WALKS = [
   [15, 15],
 ];
 export const MUSEUM = (() => {
-  const centre = PEOPLE.at(0, 0);
-  const [x0, z0] = [centre.x - 100, centre.z - 100];
+  const center = PEOPLE.at(0, 0);
+  const [x0, z0] = [center.x - 100, center.z - 100];
   const data = WALKS.flatMap(([a, b]) => [
     4,
     ...[
@@ -460,7 +460,7 @@ export const MUSEUM = (() => {
       return [Math.round((x - x0) * 8), Math.round((z - z0) * 8)];
     }),
   ]);
-  return { buffer: Uint16Array.from(data).buffer, x0, z0, ...centre };
+  return { buffer: Uint16Array.from(data).buffer, x0, z0, ...center };
 })();
 // The Rhine swimmers' round (src/swimmers.js), scene [x, z]: up the bank, into the Rhine, down it,
 // out at its edge (the last, the first not swum from) and round back.
@@ -486,17 +486,17 @@ if (OPEN) {
 
 // The labels (LABELS) as plates flat over the ground (ground(x, z): the height there; settle),
 // drawn before it, square to north (unturned): on dark, in white, the id (all up to the first
-// space) in letters LETTER metres high (size times, if it has one), below it the rest, if any,
+// space) in letters LETTER meters high (size times, if it has one), below it the rest, if any,
 // half as high; readable from the south, sharp also seen aslant (anisotropy: the renderer's most).
 const [LETTER, LIFT, STEP] = [1.6, 0.3, 1];
-// Lays a label along the ground under it (looked at every STEP metres across it; the plane
-// fitting it best), LIFT metres over where the ground rises highest above that plane, so no bump
+// Lays a label along the ground under it (looked at every STEP meters across it; the plane
+// fitting it best), LIFT meters over where the ground rises highest above that plane, so no bump
 // or slope hides any of it.
 export function settle(mesh, ground) {
   const { width, height } = mesh.geometry.parameters;
   const [cos, sin] = [Math.cos(mesh.rotation.y), Math.sin(mesh.rotation.y)];
   const [n, m] = [Math.ceil(width / STEP), Math.ceil(height / STEP)];
-  const points = []; // [metres across, metres along, height]
+  const points = []; // [meters across, meters along, height]
   for (let i = 0; i <= n; i++)
     for (let j = 0; j <= m; j++) {
       const [a, b] = [(i / n - 0.5) * width, (j / m - 0.5) * height];
@@ -512,7 +512,7 @@ export function settle(mesh, ground) {
   mesh.rotation.set(-Math.atan(along), mesh.rotation.y, Math.atan(across), "YXZ");
 }
 // Canvas px of the id's letters, the name's and the margin: two thirds of 96, 48, 32, so less than
-// half the memory (all labels about 13 MB, not 29), their size in metres the same (LETTER).
+// half the memory (all labels about 13 MB, not 29), their size in meters the same (LETTER).
 const [BIG, SMALL, PAD] = [64, 32, 21];
 export function createLabels(ground, anisotropy) {
   const group = new THREE.Group();
@@ -543,9 +543,9 @@ export function createLabels(ground, anisotropy) {
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = anisotropy;
-    const metre = (LETTER / BIG) * size; // per canvas px
+    const meter = (LETTER / BIG) * size; // per canvas px
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(canvas.width * metre, canvas.height * metre).rotateX(-Math.PI / 2),
+      new THREE.PlaneGeometry(canvas.width * meter, canvas.height * meter).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
         map: texture,
         transparent: true,

@@ -4,12 +4,12 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { part } from "./parts.js";
 
 const STRIPES = [0xe50000, 0xff8d00, 0xffee00, 0x028121, 0x004cff, 0x770088];
-const [POLE, SINK, LONG, HIGH] = [6, 1, 4.8, 3]; // metres; SINK: of the pole below y = 0
+const [POLE, SINK, LONG, HIGH] = [6, 1, 4.8, 3]; // meters; SINK: of the pole below y = 0
 const STRIPE = HIGH / STRIPES.length;
 const GEOMETRY = mergeGeometries([
   part(new THREE.BoxGeometry(0.12, POLE + SINK, 0.12), 0xe8e8e8, [0, (POLE - SINK) / 2, 0]),
-  ...STRIPES.map((colour, k) =>
-    part(new THREE.BoxGeometry(LONG, STRIPE, 0.03), colour, [
+  ...STRIPES.map((color, k) =>
+    part(new THREE.BoxGeometry(LONG, STRIPE, 0.03), color, [
       0.06 + LONG / 2,
       POLE - 0.1 - (k + 0.5) * STRIPE,
       0,
@@ -32,7 +32,7 @@ const BANDS = 2 * STRIPES.length;
 const dressed = {
   prideNumber: { value: -1 },
   prideRange: { value: new THREE.Vector2() }, // scene y of its bottom and top
-  prideStripes: { value: STRIPES.map((colour) => new THREE.Color(colour)) },
+  prideStripes: { value: STRIPES.map((color) => new THREE.Color(color)) },
 };
 export function dress(number, bottom, top) {
   dressed.prideNumber.value = number;

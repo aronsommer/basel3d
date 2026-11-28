@@ -13,7 +13,7 @@ function piece(geometry, color, at, only = 0) {
   return g;
 }
 // A box from (x0, y0, z0) to (x1, y1, z1) as a piece, turned by tilt (radians) about the x axis
-// through its centre.
+// through its center.
 const block = (x0, y0, z0, x1, y1, z1, color, only, tilt = 0) =>
   piece(
     new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).rotateX(tilt),
@@ -40,7 +40,7 @@ function bar(x0, x1, ya, za, yb, zb, color, only) {
 const outline = (points, width, color, only) =>
   piece(profile(points, width), color, [0, 0, 0], only);
 
-const DARK = 0x2a2d30; // skirts, bogies, tyres, pantographs
+const DARK = 0x2a2d30; // skirts, bogies, tires, pantographs
 const GLASS = 0x1f2a30;
 const LIGHT = 0xdadcd6; // roofs, tinted as the body; rims of lorries and buses
 const HEAD = 0xfff4d6; // headlights
@@ -108,25 +108,25 @@ export function trainCar(goods) {
   ]);
 }
 
-// Road vehicles in metres along +z, length long and centred on z = 0, on the path: wheels with
-// rims of the given colour (both untinted) on the given axles (z), head and tail lights across the
+// Road vehicles in meters along +z, length long and centered on z = 0, on the path: wheels with
+// rims of the given color (both untinted) on the given axles (z), head and tail lights across the
 // front and back at the given heights.
 function road(length, width, wheel, rim, axles, [head, tail], parts) {
   const [l, w] = [length / 2, width / 2];
   const axle = (radius, long) =>
     new THREE.CylinderGeometry(radius, radius, long, 6).rotateZ(Math.PI / 2);
-  const [tyre, hub] = [axle(wheel, width + 0.04), axle(wheel * 0.6, width + 0.06)];
+  const [tire, hub] = [axle(wheel, width + 0.04), axle(wheel * 0.6, width + 0.06)];
   return mergeGeometries([
     ...parts,
     ...axles.flatMap((z) => [
-      piece(tyre, DARK, [0, wheel, z], 5),
+      piece(tire, DARK, [0, wheel, z], 5),
       piece(hub, rim, [0, wheel, z], 5),
     ]),
     block(0.15 - w, head, l, w - 0.15, head + 0.1, l + 0.02, HEAD, 3),
     block(0.15 - w, tail, -l - 0.02, w - 0.15, tail + 0.1, -l, TAIL, 4),
   ]).scale(1, 1, 1 / length); // as long as the vehicle (src/movers.js)
 }
-// Each: its share of all road vehicles, its length (metres), its colours and its shape; its glass
+// Each: its share of all road vehicles, its length (meters), its colors and its shape; its glass
 // untinted.
 export const ROAD = [
   // A car with a glass cabin under a roof.

@@ -7,15 +7,15 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { glow, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
 
-const WIDTH = 2.2; // metres, the box's
-const CAB = 1.99; // metres wide
-const HALF = 3.45; // metres from the middle to the front
-const BACK = 3.05; // metres from the middle to the back
+const WIDTH = 2.2; // meters, the box's
+const CAB = 1.99; // meters wide
+const HALF = 3.45; // meters from the middle to the front
+const BACK = 3.05; // meters from the middle to the back
 const LENGTH = HALF + BACK;
-const BOX = 0.9; // metres from the middle to the box's front, where the cab begins
-const TOP = 2.95; // metres up the box's roof
-const WHEEL = 0.37; // radius in metres
-const AXLES = [2.45, -1.215]; // metres from the middle, front and back
+const BOX = 0.9; // meters from the middle to the box's front, where the cab begins
+const TOP = 2.95; // meters up the box's roof
+const WHEEL = 0.37; // radius in meters
+const AXLES = [2.45, -1.215]; // meters from the middle, front and back
 const SPEC = {
   max: 35,
   back: 8,
@@ -30,9 +30,9 @@ const SPEC = {
   half: HALF,
   width: WIDTH,
 };
-const K = 1024 / LENGTH; // the side markings' canvas pixels per metre
+const K = 1024 / LENGTH; // the side markings' canvas pixels per meter
 const ROWS = 384; // pixels high, each side's markings
-const FOOT = 0.4; // metres up the side markings' foot
+const FOOT = 0.4; // meters up the side markings' foot
 
 // A wheel arch of this radius around [z, y], from its back to its front.
 const arch = (z, y, radius) =>
@@ -115,7 +115,7 @@ export function createAmbulances(places, boost, world) {
       part(new THREE.BoxGeometry(0.6, 0.5, 0.02), GLASS, [side * 0.5, 2.15, -BACK - 0.005]),
     ),
     part(new THREE.BoxGeometry(1.8, 0.02, 1.2).rotateX(screen), GLASS, [0, 1.82, 2.36]),
-    // Dark grey: the front bumper and grille, the back step, the light bar's foot, the mirrors.
+    // Dark gray: the front bumper and grille, the back step, the light bar's foot, the mirrors.
     part(new THREE.BoxGeometry(CAB + 0.02, 0.36, 0.14), DARK, [0, 0.58, 3.42]),
     part(new THREE.BoxGeometry(0.8, 0.24, 0.04), DARK, [0, 0.95, 3.42]),
     part(new THREE.BoxGeometry(WIDTH, 0.14, 0.3), DARK, [0, 0.42, -BACK - 0.1]),
@@ -143,7 +143,7 @@ export function createAmbulances(places, boost, world) {
   brush.textAlign = "center";
   brush.lineJoin = "round";
   [false, true].forEach((flip, k) => {
-    // The pixel s metres from the front and y metres up.
+    // The pixel s meters from the front and y meters up.
     const at = (s, y) => [(flip ? LENGTH - s : s) * K, (FOOT - y) * K + ROWS * (k + 1)];
     const poly = (points) => {
       brush.beginPath();
@@ -239,7 +239,7 @@ export function createAmbulances(places, boost, world) {
       uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
     return plane;
   };
-  const height = ROWS / K; // metres the side markings are high
+  const height = ROWS / K; // meters the side markings are high
   const row = ROWS / canvas.height; // of the canvas
   const split = (HALF - BOX) / LENGTH; // of a side's markings, where the cab ends
   // Each side on the cab and on the box, which is wider.
@@ -289,7 +289,7 @@ export function createAmbulances(places, boost, world) {
     [lens, side * 0.85, 2.82, -BACK + 0.06],
   ]);
   // Front, back: a wheel, the back ones doubled.
-  const tyres = [0.24, 0.42].map((width) =>
+  const tires = [0.24, 0.42].map((width) =>
     mergeGeometries([
       part(
         new THREE.CylinderGeometry(WHEEL, WHEEL, width, 10).rotateZ(Math.PI / 2),
@@ -321,14 +321,14 @@ export function createAmbulances(places, boost, world) {
       core.position.set(...at);
       const glow = new THREE.Sprite(glowMaterial);
       glow.position.copy(core.position);
-      glow.scale.setScalar(1.6); // metres across
+      glow.scale.setScalar(1.6); // meters across
       group.add(core, glow);
       return { core, glow };
     });
     // Front left, front right, back left, back right.
     const wheels = AXLES.flatMap((z, end) =>
       [1, -1].map((side) => {
-        const wheel = new THREE.Mesh(tyres[end], material);
+        const wheel = new THREE.Mesh(tires[end], material);
         wheel.position.set(side * (end ? 0.82 : 0.86), WHEEL, z);
         wheel.rotation.order = "YXZ"; // steered, then turning
         group.add(wheel);

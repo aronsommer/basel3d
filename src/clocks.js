@@ -66,7 +66,7 @@ const CLOCK = (() => {
   ]);
 })();
 
-// clocks: [{ x, y, z (the dial's middle), heading (radians; 0 faces +z), radius (metres) }].
+// clocks: [{ x, y, z (the dial's middle), heading (radians; 0 faces +z), radius (meters) }].
 export function createClocks(clocks) {
   // Pulled forward as src/station.js does its pictures, so a clock stays before the wall's.
   const material = new THREE.MeshLambertMaterial({

@@ -11,7 +11,7 @@ export class Bytes {
   }
 }
 
-// Points [x, y, z, …] in metres, rounded to tenths, for unpackPoints.
+// Points [x, y, z, …] in meters, rounded to tenths, for unpackPoints.
 export function packPoints(points) {
   const bytes = new Bytes();
   bytes.number(points.length / 3);

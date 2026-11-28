@@ -4,7 +4,7 @@
 // each its sector's middle within 16°, the Germany–Switzerland edge at 110°.
 import * as THREE from "three";
 
-const EDGE = 90; // metres, every edge
+const EDGE = 90; // meters, every edge
 const SLANT = (EDGE * Math.sqrt(3)) / 2; // a side's height, from its base's middle to the top
 const HIGH = EDGE * Math.sqrt(2 / 3); // the top over the base
 const INNER = EDGE / (2 * Math.sqrt(3)); // the base's middle to a base edge's
@@ -35,7 +35,7 @@ function cut(u0, u1, v0 = 0, v1 = SLANT) {
   }
   return points;
 }
-// The Swiss cross: CROSS metres high and wide, its arms 6 of its 20 parts wide, round the side's
+// The Swiss cross: CROSS meters high and wide, its arms 6 of its 20 parts wide, round the side's
 // middle; the side cut on the cross's lines into 5 × 5 cells, white in the cross, red outside, so
 // nothing overlaps.
 const CROSS = 0.45 * EDGE;
@@ -48,7 +48,7 @@ for (let i = 0; i < 5; i++)
     const white = (i === 2 && j > 0 && j < 4) || (j === 2 && i > 0 && i < 4);
     SWISS.push([cut(U[i], U[i + 1], V[j], V[j + 1]), white ? 0xffffff : 0xff0000]);
   }
-// Each side's compass bearing and its flag: [points, colour].
+// Each side's compass bearing and its flag: [points, color].
 const SIDES = [
   [
     50,
@@ -81,11 +81,11 @@ export function createTripoint(x, y, z) {
     const right = new THREE.Vector3(-k, 0, -s);
     const up = new THREE.Vector3(-INNER * s, HIGH, INNER * k).divideScalar(SLANT);
     const at = ([u, v]) => base.clone().addScaledVector(right, u).addScaledVector(up, v);
-    for (const [points, colour] of flag)
+    for (const [points, color] of flag)
       for (let i = 1; i < points.length - 1; i++)
         for (const p of [points[0], points[i], points[i + 1]]) {
           positions.push(...at(p).toArray());
-          colors.push(...c.set(colour).toArray());
+          colors.push(...c.set(color).toArray());
         }
   }
   const geometry = new THREE.BufferGeometry();

@@ -36,7 +36,7 @@ export function createBuildings(buildings, bridges, hiders, renderer, camera) {
   const meshesWith = (numbers) => new Set([...numbers].flatMap((n) => meshesOf[n] ?? []));
 
   // Per number its bounding box in scene coordinates (min x, y, z, max x, y, z), and per
-  // GRID-metre square of the ground (cellKey) the numbers whose boxes reach into it; worked out
+  // GRID-meter square of the ground (cellKey) the numbers whose boxes reach into it; worked out
   // when first needed.
   const GRID = 100;
   let boxes = null;
@@ -319,7 +319,7 @@ export function createBuildings(buildings, bridges, hiders, renderer, camera) {
       if (o.isMesh) o.material.onBeforeCompile = highlightNumber;
     });
 
-  // Which one is at a screen point: they are drawn into one pixel with their number + 1 as colour
+  // Which one is at a screen point: they are drawn into one pixel with their number + 1 as color
   // (0: none), the hiders only hiding what is behind them. Faster than a raycast through millions
   // of triangles, so it can follow the mouse.
   const pickScene = new THREE.Scene();
@@ -581,21 +581,21 @@ export function createBuildings(buildings, bridges, hiders, renderer, camera) {
       }
       return found;
     },
-    // Colours the one with this number: its roofs and walls (0xrrggbb each, by the materials'
-    // names; one left out keeps its colours), and gives its walls this facade (the alpha as a byte:
+    // Colors the one with this number: its roofs and walls (0xrrggbb each, by the materials'
+    // names; one left out keeps its colors), and gives its walls this facade (the alpha as a byte:
     // style, flags and seed, src/facade.js; left out, they keep theirs).
     paint(number, { roof, wall, facade }) {
-      const colour = new THREE.Color();
+      const shade = new THREE.Color();
       for (const mesh of meshesOf[number] ?? []) {
         const { color, _building } = mesh.geometry.attributes;
         const isRoof = mesh.material.name === "roof";
         const wanted = isRoof ? roof : wall;
         const restyle = !isRoof && facade !== undefined;
         if (wanted === undefined && !restyle) continue;
-        if (wanted !== undefined) colour.set(wanted);
+        if (wanted !== undefined) shade.set(wanted);
         for (let i = 0; i < color.count; i++) {
           if (_building.getX(i) !== number) continue;
-          if (wanted !== undefined) color.setXYZ(i, colour.r, colour.g, colour.b);
+          if (wanted !== undefined) color.setXYZ(i, shade.r, shade.g, shade.b);
           if (restyle) color.setW(i, facade / 255);
         }
         color.needsUpdate = true;

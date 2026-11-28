@@ -1,31 +1,31 @@
 // A Traxxas XRT race truck in green, life-size (six times the 1/6 scale model): a low green body
-// with blue and dark grey slashes and a thin light blue line, a grille and headlights in front,
+// with blue and dark gray slashes and a thin light blue line, a grille and headlights in front,
 // smoked windows, XRT on the sides, a black wing over the open back with TRAXXAS on top and a 1 on
 // its side plates, a black cage from the roof to it; a black chassis, front bumper with its ring,
-// arms and nerf bars, green coil springs, a wheelie bar on two small wheels; tyres with chunky
+// arms and nerf bars, green coil springs, a wheelie bar on two small wheels; tires with chunky
 // blocks on gunmetal beadlock wheels with round holes and green nuts. Driven as in src/drive.js,
 // the front wheels steering, the body rolling out of turns and squatting on its springs as it
 // speeds up, the front rising then, at most until the wheelie bar is down; Space or the Flip button
 // makes a backflip.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { TYRE, part, profile } from "./parts.js";
+import { TIRE, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
 
 // Built in units of 100 mm of the model (Traxxas: 798 × 595 × 258 mm, wheelbase 480 mm, ground
-// clearance 49 mm, tyres 188 × 102 mm), drawn SIZE metres a unit.
+// clearance 49 mm, tires 188 × 102 mm), drawn SIZE meters a unit.
 const SIZE = 0.6;
 const WHEEL = 0.94; // radius
-const TREAD = 1.02; // the tyres' width
+const TREAD = 1.02; // the tires' width
 const TRACK = 2.465; // from the middle to a wheel's middle
 const AXLE = 2.4; // from the middle to either axle
 const RIM = 0.55; // the wheels' radius
-const LUGS = 18; // tread blocks around a tyre in each of its two rows
+const LUGS = 18; // tread blocks around a tire in each of its two rows
 // Radians a wheel is shown turning per frame at most: turning faster, its tread blocks (10° apart,
 // the rows staggered) would seem to stand or turn back, as wheels in films.
 const SPIN = 0.06;
 const ROLL = 0.03; // radians the body rolls out of a turn at most, steering fully at speed
-const FIRM = 8; // metres per second below which it rolls less, the slower the less
+const FIRM = 8; // meters per second below which it rolls less, the slower the less
 // Radians the front rises about the back wheels while speeding up: from WHEELIE at a standstill,
 // where with the body's squat the wheelie bar's wheels come down to the ground, down to LIFT at
 // WHEELIE_UNTIL m/s and beyond.
@@ -37,11 +37,11 @@ const WHEELIE_UNTIL = 18;
 const SQUAT = 0.07;
 const STIFF = 120;
 const DAMP = 10;
-// A backflip: FLIP seconds, HOP metres up at most, turning about the point PIVOT units up.
+// A backflip: FLIP seconds, HOP meters up at most, turning about the point PIVOT units up.
 const FLIP = 0.75;
 const HOP = 2.5;
 const PIVOT = 1.2;
-// Riding, the camera at EYE, looking at AHEAD (metres in the truck's frame), turned by its heading
+// Riding, the camera at EYE, looking at AHEAD (meters in the truck's frame), turned by its heading
 // eased at FOLLOW a second, so quick steering does not swing it.
 const EYE = [0, 3.6, -10.5];
 const AHEAD = [0, 1.2, 8.5];
@@ -254,7 +254,7 @@ export function createXrts(places, boost, world) {
   };
   for (band of [0, 1]) {
     rect(GREEN, Z0, Z1, 0, HIGH);
-    // Dark grey low along the side, a blue sweep over it, slashes leaning back, a light blue line.
+    // Dark gray low along the side, a blue sweep over it, slashes leaning back, a light blue line.
     fill(SLASH, [
       [Z1, 0.75],
       [Z1, 1.05],
@@ -337,7 +337,7 @@ export function createXrts(places, boost, world) {
   band = 2;
   rect(GREEN, Z0, Z1, -SPAN, SPAN);
   for (const x of sides) {
-    // On the bonnet blue and dark grey stripes, on the back deck dark grey and blue ones.
+    // On the bonnet blue and dark gray stripes, on the back deck dark gray and blue ones.
     fill(BLUE, [
       [3.5, x * 0.35],
       [3.5, x * 0.6],
@@ -435,7 +435,7 @@ export function createXrts(places, boost, world) {
       box([0.12, 0.08, 1.2], BLACK, [x * 0.98, 2.31, 0.05]),
       // The wheelie bar and its wheel, a green nut on it.
       rod([x * 0.35, 0.6, -2.7], [x * 0.45, 0.8, -4.2], 0.06, BLACK),
-      part(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 12).rotateZ(Math.PI / 2), TYRE, [
+      part(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 12).rotateZ(Math.PI / 2), TIRE, [
         x * 0.6,
         0.8,
         -4.2,
@@ -466,7 +466,7 @@ export function createXrts(places, boost, world) {
     }),
   );
 
-  // A tyre, its axis along x: two rows of dark grey blocks round it, staggered, to show it turn;
+  // A tire, its axis along x: two rows of dark gray blocks round it, staggered, to show it turn;
   // on its outer side (out: -1 or 1) the gunmetal wheel: a lighter beadlock ring with bolts, a ring
   // of round holes, the hub with its bolts, the green nut; on its inner side the wheel's dark back
   // in the beadlock ring with its bolts.
@@ -485,11 +485,11 @@ export function createXrts(places, boost, world) {
         x,
       ),
     );
-  const tyres = sides.map((out) =>
+  const tires = sides.map((out) =>
     mergeGeometries([
       part(
         new THREE.CylinderGeometry(WHEEL - 0.09, WHEEL - 0.09, TREAD, 24).rotateZ(Math.PI / 2),
-        TYRE,
+        TIRE,
         [0, 0, 0],
       ),
       ...sides.flatMap((row) =>
@@ -535,7 +535,7 @@ export function createXrts(places, boost, world) {
     // Front left, front right, back left, back right; each with its corner (corners).
     const wheels = [1, -1].flatMap((end) =>
       sides.map((x) => {
-        const wheel = new THREE.Mesh(tyres[x > 0 ? 1 : 0], material);
+        const wheel = new THREE.Mesh(tires[x > 0 ? 1 : 0], material);
         wheel.position.set(x * TRACK, WHEEL, end * AXLE);
         wheel.rotation.order = "YXZ"; // steered, then turning
         model.add(wheel);

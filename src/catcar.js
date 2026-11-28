@@ -1,17 +1,17 @@
-// The cat car: a golden body on four wide black tyres, each with grey blocks across its tread
-// and a grey hub outside, big yellow eyes with black pupils and a magenta nose, both unlit, two
+// The cat car: a golden body on four wide black tires, each with gray blocks across its tread
+// and a gray hub outside, big yellow eyes with black pupils and a magenta nose, both unlit, two
 // ears and a long tail that curls up and back every TAIL_LOOP seconds (its "Tail" clip); driven
 // as in src/drive.js, low and nimble, the front wheels steering.
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { MAGENTA } from "./lines.js";
-import { TYRE, part } from "./parts.js";
+import { TIRE, part } from "./parts.js";
 import { createDriving } from "./drive.js";
 
 const GOLD = 0xca982a; // the body texture's mean
-const AXLES = 2; // metres between them
+const AXLES = 2; // meters between them
 const WHEEL = { radius: 0.3, width: 0.4, x: 1.1, hub: 0.13 };
-// Blocks across the tread, each LUG radians wide and LUG_HIGH metres out of the tyre, up to its
+// Blocks across the tread, each LUG radians wide and LUG_HIGH meters out of the tire, up to its
 // radius.
 const LUGS = 8;
 const LUG = 0.3;
@@ -20,7 +20,7 @@ const LUG_HIGH = 0.04;
 // half, where they would seem to stand or turn back, as wheels in films.
 const SPIN = (0.6 * Math.PI) / LUGS;
 // The body: an icosphere round its middle, each of its corners (in IcosahedronGeometry's order)
-// RADII centimetres out, as far as the model's body there before it is stretched STRETCH times.
+// RADII centimeters out, as far as the model's body there before it is stretched STRETCH times.
 const BODY = [0, 0.65, 0];
 const STRETCH = [1.762, 0.894, 3.134];
 // prettier-ignore
@@ -34,7 +34,7 @@ const RADII = [
   56, 54, 53, 43, 44, 39, 60, 56, 56, 57, 61, 58, 49, 47, 46, 51, 53, 52,
 ];
 // The tail: an ellipsoid of these half sizes, its middle at TAIL_AT, straight back; in three
-// pieces at its joints (metres forward of its middle, its bones 27, 24 and 27 long), the first
+// pieces at its joints (meters forward of its middle, its bones 27, 24 and 27 long), the first
 // fixed in the body, each next bending up BENDS radians and back every TAIL_LOOP seconds.
 const TAIL = [0.074, 0.1, 0.7];
 const TAIL_AT = [0, 0.776, -1.77];
@@ -43,7 +43,7 @@ const BENDS = [0.82, 0.77];
 const TAIL_LOOP = 2;
 // In a turn, steering fully at speed, the body leans out ROLL radians and turns into it YAW
 // radians, the tail swings out SWING radians (as far as its "Tailshake" clip wags); from FIRM
-// metres per second down, the slower the less.
+// meters per second down, the slower the less.
 const ROLL = 0.07;
 const YAW = 0.1;
 const SWING = 0.56;
@@ -110,7 +110,7 @@ const flat = (g) => {
 // their geometries and all materials but their own (so one is highlighted alone). boost(position):
 // how much larger to draw one far away; world: as for createDriving (src/drive.js).
 export function createCatCars(places, boost, world) {
-  // The tail's piece from u to v (metres forward of its middle, along z) and a ball filling the
+  // The tail's piece from u to v (meters forward of its middle, along z) and a ball filling the
   // joint at u, round its middle.
   const [tx, ty, tz] = TAIL;
   const across = (u) => Math.sqrt(Math.max(0, 1 - (u / tz) ** 2)); // of the half sizes at u
@@ -158,16 +158,16 @@ export function createCatCars(places, boost, world) {
     ]),
   ]);
   const faceMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
-  // A tyre on the side x (-1, 1), its axis along x, its hub outside.
+  // A tire on the side x (-1, 1), its axis along x, its hub outside.
   const { radius, width, hub } = WHEEL;
-  const tyres = [-1, 1].map((x) =>
+  const tires = [-1, 1].map((x) =>
     flat(
       mergeGeometries([
         part(
           new THREE.CylinderGeometry(radius - LUG_HIGH, radius - LUG_HIGH, width, 24).rotateZ(
             Math.PI / 2,
           ),
-          TYRE,
+          TIRE,
           [0, 0, 0],
         ),
         part(new THREE.CircleGeometry(hub, 18).rotateY((x * Math.PI) / 2), 0xb4b4b4, [
@@ -175,7 +175,7 @@ export function createCatCars(places, boost, world) {
           0,
           0,
         ]),
-        // Each block reaching 0.01 into the tyre.
+        // Each block reaching 0.01 into the tire.
         ...[...Array(LUGS)].map((_, k) =>
           part(
             new THREE.BoxGeometry(width, LUG_HIGH + 0.01, 2 * radius * Math.sin(LUG / 2))
@@ -207,7 +207,7 @@ export function createCatCars(places, boost, world) {
     // Front left, front right, back left, back right.
     const wheels = [1, -1].flatMap((front) =>
       [1, -1].map((side) => {
-        const wheel = new THREE.Mesh(tyres[(side + 1) / 2], material);
+        const wheel = new THREE.Mesh(tires[(side + 1) / 2], material);
         wheel.position.set(side * WHEEL.x, radius, (front * AXLES) / 2);
         wheel.rotation.order = "YXZ"; // steered, then turning
         group.add(wheel);

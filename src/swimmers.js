@@ -3,13 +3,13 @@
 // into the bag, drifting down it upright, arms on the bag ahead, turning a little to each other as
 // they talk, and dressing again where it comes out. Every NAKED-th has no bag: in swimwear all the
 // way, it swims down crawling. Men swim in trunks, women in swimsuits. Some drift in groups of
-// friends side by side (on land in twos side by side, PAIR metres apart), one behind catching up.
+// friends side by side (on land in twos side by side, PAIR meters apart), one behind catching up.
 // They flee from traffic as all people do (src/people.js, dodge), in the water running up on it,
 // the bag held up over the head, and swimming back fast once calm.
-// In the water each keeps one of LANES lanes, LANE metres apart from the line towards the river; on
+// In the water each keeps one of LANES lanes, LANE meters apart from the line towards the river; on
 // land the passers-by keep a little left of the path's middle and the joggers a little right, so
 // joggers pass them; going in or out of the water they go in single file. None comes nearer than
-// GAP metres behind another in its lane. The ferries (src/ferries.js) keep off where they will
+// GAP meters behind another in its lane. The ferries (src/ferries.js) keep off where they will
 // be; none swims on with its hands against a hull.
 // Beside them families of swans swim down with the current and back up against it, further out
 // (SWAN), the ferries keeping off them as off the swimmers, fleeing from traffic as they do: up on
@@ -34,59 +34,59 @@ import { STEP as LEG_STEP, SWAN_LEG, SWING as LEG_SWING, swan, swanLeg } from ".
 const [WALKERS, JOGGERS] = [64, 40];
 const NAKED = 8;
 // The sizes of the groups, in turn, among those with a bag of a kind; one behind the first of its
-// group by more than BESIDE metres swims CATCH times as fast; side by side in lanes next to each
+// group by more than BESIDE meters swims CATCH times as fast; side by side in lanes next to each
 // other.
 const GROUPS = [1, 2, 3, 1, 2, 4];
 const [BESIDE, CATCH] = [0.3, 1.25];
-const PAIR = 0.8; // metres
-const ROOM = 0.3; // metres round one on land none else comes within (src/space.js)
-const SWIM = 1.7; // metres per second, with the current
-const [WALK, RUN] = [1.3, 2.8]; // metres per second
-const [STRIDE, RUN_STRIDE] = [4.5, 2.6]; // radians of the walk, of the run, per metre
-const [LANES, LANE] = [5, 1.5]; // lanes in the water, metres apart
-const SHORE = [0.45, -0.45]; // metres left of the path's middle: the passers-by's, the joggers'
-// Metres across within which two keep to one lane: in the water less than LANE, so a group stays
+const PAIR = 0.8; // meters
+const ROOM = 0.3; // meters round one on land none else comes within (src/space.js)
+const SWIM = 1.7; // meters per second, with the current
+const [WALK, RUN] = [1.3, 2.8]; // meters per second
+const [STRIDE, RUN_STRIDE] = [4.5, 2.6]; // radians of the walk, of the run, per meter
+const [LANES, LANE] = [5, 1.5]; // lanes in the water, meters apart
+const SHORE = [0.45, -0.45]; // meters left of the path's middle: the passers-by's, the joggers'
+// Meters across within which two keep to one lane: in the water less than LANE, so a group stays
 // side by side, more than its drift and its bag's swaying let others come; on land less than
 // between the passers-by's and the joggers' sides, so joggers pass them.
 const [APART, APART_LAND] = [1.3, 0.8];
-const GAP = 2.5; // metres
+const GAP = 2.5; // meters
 const DRESS = 6; // seconds changing clothes, standing on the way, those behind waiting
-// None swims on with its hands (or beak) within CLEAR metres of a hull: STERN to BOW metres along
-// its middle, HALF metres either side (src/ferries.js). The ferries keep KEEP metres off where one
-// in the water will be, from where it is on, every STEP metres of its way, as long as LOOK
-// metres ahead or beside a ferry's line, up to LONGEST.
+// None swims on with its hands (or beak) within CLEAR meters of a hull: STERN to BOW meters along
+// its middle, HALF meters either side (src/ferries.js). The ferries keep KEEP meters off where one
+// in the water will be, from where it is on, every STEP meters of its way, as long as LOOK
+// meters ahead or beside a ferry's line, up to LONGEST.
 const CLEAR = 2;
 const [STERN, BOW, HALF] = [-7, 8, 1.7];
 const [KEEP, STEP, LOOK, LONGEST] = [3, 2, 14, 60];
-// Drifting upright: FLOAT metres under the water's surface (its shoulders just out), its arms
-// stretched ahead lying on the bag, whose middle is HOLD metres ahead (0.11 beyond its hands,
-// src/people.js) and BAG metres over the surface, half in the water; turning up to SWAY radians
-// either way. Crawling: lying TILT radians forward, its feet SINK metres under, its hands REACH
-// metres from its feet.
+// Drifting upright: FLOAT meters under the water's surface (its shoulders just out), its arms
+// stretched ahead lying on the bag, whose middle is HOLD meters ahead (0.11 beyond its hands,
+// src/people.js) and BAG meters over the surface, half in the water; turning up to SWAY radians
+// either way. Crawling: lying TILT radians forward, its feet SINK meters under, its hands REACH
+// meters from its feet.
 const [FLOAT, BAG, SWAY] = [1.3, 0.08, 0.35];
 const HOLD = (PIVOTS[1] - HAND_Y) * REACH_ARMS + 0.11;
-const DRIFT = 0.3; // metres one drifts slowly left and right of its lane, with its group
+const DRIFT = 0.3; // meters one drifts slowly left and right of its lane, with its group
 const [TILT, SINK, REACH] = [1.4, 0.15, 2.3];
-// Metres the bag's middle is up and ahead of one fleeing on the water: 0.19 over its hands (lifted
+// Meters the bag's middle is up and ahead of one fleeing on the water: 0.19 over its hands (lifted
 // up over its head, src/people.js).
 const LIFT = (([y, z]) => [y + 0.19, z])(turnArm(-UP_ARM, HAND_Y));
 const LEAN = 0.12; // radians a jogger leans forward
-const CARRY = [1.2, 0.34]; // metres the bag's middle is up and behind one on land, leaning with it
-const SHALLOW = 0.6; // metres over the Rhine's surface the bank's lowest steps are swum from
+const CARRY = [1.2, 0.34]; // meters the bag's middle is up and behind one on land, leaning with it
+const SHALLOW = 0.6; // meters over the Rhine's surface the bank's lowest steps are swum from
 // Bright, to be seen on the Rhine: mostly red, orange and pink, some yellow, green, a dark blue.
 const BAGS = [0xff1744, 0xff6d00, 0xff00a8, 0x00e676, 0xff4081, 0xffea00, 0xff9100, 0x1a237e];
 const SKIN = [0xf1c7a5, 0xe8b996, 0xd9a27a, 0xc58c5c, 0x8a5634, 0x6b4128];
 const HAIR = [0x2a1d14, 0x111111, 0xe2c46e, 0x7a3a1a];
 const SWIMWEAR = [0xff1744, 0xff00a8, 0x00e5ff, 0x76ff03, 0xffea00, 0xff6d00, 0x2979ff, 0xd500f9];
-// Families of swans (sizes; under 1 a grey cygnet), one behind the other FILE metres apart, on a
-// round in the swum stretch, AWAY metres (at most a quarter of it) from its ends (off the steps
-// and the St. Johann ferry's line): down at SWIM in a lane SWAN[0] metres left of the loop, beside
+// Families of swans (sizes; under 1 a gray cygnet), one behind the other FILE meters apart, on a
+// round in the swum stretch, AWAY meters (at most a quarter of it) from its ends (off the steps
+// and the St. Johann ferry's line): down at SWIM in a lane SWAN[0] meters left of the loop, beside
 // the swimmers' lanes, in a half circle out to SWAN[1] and back up at UPSTREAM, as slow in the
 // turns (bridge piers and the ships' course well clear). Going down a family drifts beside the
-// first of a group of swimmers within JOIN metres of it, waiting for one at the top, at most CATCH
-// times as fast to keep up. One family for each SWAN_ROOM metres of the round's straights (at
-// least one). Each keeps SWAN_GAP behind the one ahead, its beak BILL metres ahead (before its
-// size); a family drifts SWAN_DRIFT metres left and right.
+// first of a group of swimmers within JOIN meters of it, waiting for one at the top, at most CATCH
+// times as fast to keep up. One family for each SWAN_ROOM meters of the round's straights (at
+// least one). Each keeps SWAN_GAP behind the one ahead, its beak BILL meters ahead (before its
+// size); a family drifts SWAN_DRIFT meters left and right.
 const FAMILIES = [
   [1.5, 1.4],
   [1.5, 0.8, 0.8, 1.4],
@@ -99,7 +99,7 @@ const [FILE, AWAY, SWAN, UPSTREAM] = [2.2, 60, [7.8, 9.8], 0.6];
 const [SWAN_GAP, BILL, SWAN_DRIFT] = [2, 0.6, 0.2];
 const [JOIN, SWAN_ROOM] = [5, 400];
 
-// Metres from x, z to a ferry's hull.
+// Meters from x, z to a ferry's hull.
 function fromHull({ position, rotation }, x, z) {
   const [fx, fz] = [Math.sin(rotation.y), Math.cos(rotation.y)];
   const [dx, dz] = [x - position.x, z - position.z];
@@ -109,8 +109,8 @@ function fromHull({ position, rotation }, x, z) {
 }
 
 // Looks for count of one kind, from lists per key (as people.js's mix), each [clothes, swimwear]:
-// barefoot in swimwear (swimwear(look) its colours), some with a bright swimming cap if caps (its
-// hat colour, which on the body "player" is also its sleeves' and socks').
+// barefoot in swimwear (swimwear(look) its colors), some with a bright swimming cap if caps (its
+// hat color, which on the body "player" is also its sleeves' and socks').
 function looks(lists, count, swimwear, caps = false) {
   return mix({ skin: SKIN, hair: HAIR, wear: SWIMWEAR, ...lists }, count).map((look, k) => [
     look,
@@ -162,10 +162,10 @@ export function createSwimmers(
     return low;
   };
 
-  // Whether one at x, z may swim on along ux, uz, its front reach metres ahead: not against a hull.
+  // Whether one at x, z may swim on along ux, uz, its front reach meters ahead: not against a hull.
   const clear = (x, z, ux, uz, reach) =>
     ferries.every(({ mesh }) => fromHull(mesh, x + ux * reach, z + uz * reach) >= CLEAR);
-  // The ferries keeping off where one will be, ahead(k) where it will be k metres on (null out of
+  // The ferries keeping off where one will be, ahead(k) where it will be k meters on (null out of
   // the water).
   function keepOff(ahead) {
     for (const ferry of ferries)
@@ -176,7 +176,7 @@ export function createSwimmers(
         if (k ? out && k >= LOOK : out > LOOK) break;
       }
   }
-  // At distance s along the loop, side metres left of it: its segment, the place, the loop's
+  // At distance s along the loop, side meters left of it: its segment, the place, the loop's
   // height there (where swum, the water's surface) and its heading.
   function at(s, side) {
     const j = segment(s);
@@ -273,9 +273,9 @@ export function createSwimmers(
     people.length,
   );
   bags.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  const colour = new THREE.Color();
+  const color = new THREE.Color();
   people.forEach((m, k) => {
-    bags.setColorAt(k, colour.set(BAGS[k % BAGS.length]));
+    bags.setColorAt(k, color.set(BAGS[k % BAGS.length]));
     m.bag = k % NAKED !== NAKED - 1;
     if (!m.bag) m.looks = [m.looks[1], m.looks[1]];
     [m.k, m.first, m.rank, m.partner] = [k, m, 0, null]; // alone: its own group's first
@@ -305,7 +305,7 @@ export function createSwimmers(
       bathing: null, // whether it was in swimwear
       dressing: 0, // seconds left changing clothes
       pose: "",
-      side: 0, // metres, its way's left of the loop where it is (offset)
+      side: 0, // meters, its way's left of the loop where it is (offset)
       held: 0, // seconds blocked on land on end (space)
       x: 0,
       z: 0,
@@ -316,7 +316,7 @@ export function createSwimmers(
   const leaning = new THREE.Matrix4();
   let clock = 0; // seconds, for the swaying
 
-  // The swans' round: two straights of reach metres, from away into the swum stretch (start),
+  // The swans' round: two straights of reach meters, from away into the swum stretch (start),
   // joined by half circles; the families evenly spaced round it, each with the first of the group
   // it drifts beside (with) and whether it waits for one.
   const begin = swum.findIndex((w, i) => w && !swum.at(i - 1));
@@ -341,9 +341,9 @@ export function createSwimmers(
       u: ((f * 2 * half) / families.length - k * FILE + 2 * half) % (2 * half),
     })),
   );
-  // Metres the first of a group in the water is down the round's straight from its top.
+  // Meters the first of a group in the water is down the round's straight from its top.
   const down = (m) => (m.s - start + total) % total;
-  // At u round the round: distance along the loop, metres left of it, its heading's turn from the
+  // At u round the round: distance along the loop, meters left of it, its heading's turn from the
   // loop's and its speed.
   function round(u) {
     const back = u >= half;
@@ -438,7 +438,7 @@ export function createSwimmers(
     legs.instanceMatrix.needsUpdate = true;
   }
 
-  // One's way at distance s, metres left of the loop: its lane in the water, its side of the path
+  // One's way at distance s, meters left of the loop: its lane in the water, its side of the path
   // on land, eased between them where it goes in and out.
   function offset(m, s) {
     const i = segment(s);

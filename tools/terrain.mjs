@@ -19,11 +19,11 @@ import { writeTiles } from "./tiles.mjs";
 import { Bytes } from "./pack.mjs";
 import { GRID, walk } from "../src/terrain.js";
 
-const CELL = 10; // metres between the points of the grid that fills where swissALTI3D has none
+const CELL = 10; // meters between the points of the grid that fills where swissALTI3D has none
 const ALTI_DIR = join(DATA, "swissalti3d");
 const OUT = join(PUBLIC, "terrain");
 
-// --- Terrain: newest swissALTI3D 2 m tile per square kilometre ("2612-1266") overlapping the area.
+// --- Terrain: newest swissALTI3D 2 m tile per square kilometer ("2612-1266") overlapping the area.
 async function altiUrls() {
   const newest = await newestTiles("ch.swisstopo.swissalti3d", "_2_2056_5728.tif", ALTI_DIR);
   return [...newest]
@@ -42,7 +42,7 @@ async function buildHeights() {
     if (await download(href, file)) files.push(file);
   });
 
-  // 2 m mosaic over whole kilometre tiles; NaN where swisstopo has no data (outside Switzerland).
+  // 2 m mosaic over whole kilometer tiles; NaN where swisstopo has no data (outside Switzerland).
   const RES = 2;
   const e0 = Math.floor(E_MIN / 1000) * 1000;
   const n1 = Math.ceil(N_MAX / 1000) * 1000;
@@ -68,7 +68,7 @@ async function buildHeights() {
       }
   }
 
-  // Bilinear samples on the CELL grid (pixel centres sit half a pixel inside each tile).
+  // Bilinear samples on the CELL grid (pixel centers sit half a pixel inside each tile).
   const nx = (E_MAX - E_MIN) / CELL + 1;
   const nz = (N_MAX - N_MIN) / CELL + 1;
   const heights = new Float32Array(nx * nz);
@@ -87,7 +87,7 @@ async function buildHeights() {
         Y0;
     }
   fillGaps(heights, nx, nz);
-  // The height (scene y) at LV95 e, n: swissALTI3D's, bilinear between pixel centres, else the
+  // The height (scene y) at LV95 e, n: swissALTI3D's, bilinear between pixel centers, else the
   // filled grid's.
   return (e, n) => {
     const [fx, fy] = [(e - e0) / RES - 0.5, (n1 - n) / RES - 0.5];
@@ -110,7 +110,7 @@ async function buildHeights() {
   };
 }
 
-// Fills NaN cells (no data) from their neighbours, growing inwards from the known edge.
+// Fills NaN cells (no data) from their neighbors, growing inwards from the known edge.
 function fillGaps(grid, nx, nz) {
   let missing = grid.reduce((n, v) => n + Number.isNaN(v), 0);
   while (missing > 0) {
@@ -163,7 +163,7 @@ async function buildPhotos() {
 
 // --- The terrain's meshes (src/terrain.js): per tile the heights on its grid, halved where the
 // mesh would be more than MAX_ERROR off them.
-const MAX_ERROR = 1; // metres
+const MAX_ERROR = 1; // meters
 const SIDE = GRID + 1;
 // Per triangle that can be halved, its corners a, b (the longest side) as [ax, ay, bx, by].
 const halvable = [];

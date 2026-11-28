@@ -1,18 +1,18 @@
 // Basel police vans, VW Transporters: white, with a fluorescent orange band and row of blocks along
 // each side (POLIZEI in white on the band), POLIZEI in black on the bonnet and the back and a light
-// bar whose blue lights flash in turn; or unmarked (place.unmarked): grey, with one blue beacon on
+// bar whose blue lights flash in turn; or unmarked (place.unmarked): gray, with one blue beacon on
 // the roof. Driven as in src/drive.js.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { glow, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
 
-const WIDTH = 1.9; // metres
-const AXLES = 3; // metres between them
-const WHEEL = 0.36; // radius in metres
-const ARCH = 0.41; // radius in metres of the wheel arches, around the axles 0.33 m up
-const BELT = 1.27; // metres up the windows' foot
-const ROOF = 1.98; // metres up
+const WIDTH = 1.9; // meters
+const AXLES = 3; // meters between them
+const WHEEL = 0.36; // radius in meters
+const ARCH = 0.41; // radius in meters of the wheel arches, around the axles 0.33 m up
+const BELT = 1.27; // meters up the windows' foot
+const ROOF = 1.98; // meters up
 const SPEC = {
   max: 35,
   back: 8,
@@ -27,9 +27,9 @@ const SPEC = {
   half: 2.45,
   width: WIDTH,
 };
-const FRONT = 2.45; // metres from the middle to the front
-const SIDE = 4.75; // metres the side markings are long, from the front
-const K = 1024 / SIDE; // their canvas pixels per metre
+const FRONT = 2.45; // meters from the middle to the front
+const SIDE = 4.75; // meters the side markings are long, from the front
+const K = 1024 / SIDE; // their canvas pixels per meter
 
 // Above the belt, narrowed to 0.86 of the width at the roof, as the windows lean in.
 function lean(geometry) {
@@ -47,7 +47,7 @@ function lean(geometry) {
 // (src/drive.js).
 export function createPolice(places, boost, world) {
   const WHITE = 0xf4f6f8;
-  const GREY = 0x55585d;
+  const GRAY = 0x55585d;
   const ORANGE = "#ff3a12";
   const GLASS = 0x141a22;
   const DARK = 0x24272c;
@@ -136,7 +136,7 @@ export function createPolice(places, boost, world) {
     part(new THREE.BoxGeometry(1.84, 0.06, 0.04), ORANGE, [0, 1.04, 2.35]), // under the bonnet
     part(new THREE.BoxGeometry(1.56, 0.06, 0.3), DARK, [0, ROOF + 0.03, 0.35]), // light bar
   ]);
-  const unmarked = shell(GREY, []);
+  const unmarked = shell(GRAY, []);
   // Head and tail lights, unlit so they glow.
   const lamps = mergeGeometries(
     [-1, 1].flatMap((side) => [
@@ -151,18 +151,18 @@ export function createPolice(places, boost, world) {
   // short ones, and over the long one 6 blocks, evenly spaced, rising to the back, their ends
   // leaning back, cut out over the wheel arches.
   const ROWS = 128;
-  const TOP = 1.16; // metres up the side markings' top
+  const TOP = 1.16; // meters up the side markings' top
   const canvas = Object.assign(document.createElement("canvas"), {
     width: 1024,
     height: 2 * ROWS + 64,
   });
   const brush = canvas.getContext("2d");
   // Every POLIZEI alike: bold, its capitals 0.19 m high, at most 1.1 m long.
-  const SIZE = 0.27; // metres, the font's
+  const SIZE = 0.27; // meters, the font's
   brush.font = `bold ${SIZE * K}px sans-serif`;
   brush.textAlign = "center";
   [false, true].forEach((flip, k) => {
-    // The pixel s metres from the front and h metres up the band's foot (0.63 m up at the front).
+    // The pixel s meters from the front and h meters up the band's foot (0.63 m up at the front).
     const x = (s) => (flip ? SIDE - s : s) * K;
     const at = (s, h) => [x(s), (TOP - 0.63 - (0.11 * s) / SIDE - h) * K + ROWS * k];
     const quad = ([s0, s1], h0, h1) => {
@@ -212,7 +212,7 @@ export function createPolice(places, boost, world) {
       uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
     return plane;
   };
-  const height = ROWS / K; // metres the side markings are high
+  const height = ROWS / K; // meters the side markings are high
   const row = ROWS / canvas.height; // of the canvas
   // POLIZEI in black, 1.2 m long, at the side markings' scale.
   const word = () =>
@@ -238,7 +238,7 @@ export function createPolice(places, boost, world) {
   const lens = new THREE.BoxGeometry(0.76, 0.1, 0.26);
   const beacon = new THREE.CylinderGeometry(0.08, 0.1, 0.14, 8);
   const glowMaterial = glow(0x1848ff);
-  const tyre = mergeGeometries([
+  const tire = mergeGeometries([
     part(new THREE.CylinderGeometry(WHEEL, WHEEL, 0.22, 10).rotateZ(Math.PI / 2), DARK, [0, 0, 0]),
     part(
       new THREE.CylinderGeometry(0.22, 0.22, 0.23, 10).rotateZ(Math.PI / 2),
@@ -269,14 +269,14 @@ export function createPolice(places, boost, world) {
       core.position.set(...at);
       const glow = new THREE.Sprite(glowMaterial);
       glow.position.copy(core.position);
-      glow.scale.setScalar(1.6); // metres across
+      glow.scale.setScalar(1.6); // meters across
       group.add(core, glow);
       return { core, glow };
     });
     // Front left, front right, back left, back right.
     const wheels = [1, -1].flatMap((end) =>
       [1, -1].map((side) => {
-        const wheel = new THREE.Mesh(tyre, material);
+        const wheel = new THREE.Mesh(tire, material);
         wheel.position.set(side * 0.87, WHEEL, (end * AXLES) / 2); // a little out of the body
         wheel.rotation.order = "YXZ"; // steered, then turning
         group.add(wheel);

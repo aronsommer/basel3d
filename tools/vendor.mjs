@@ -2,7 +2,7 @@
 // vendor/three-<version>/ and points index.html's import map there, so the page needs no CDN and
 // works offline, and a browser never mixes a cached old three with a new one: three's build, each
 // addon src/ imports and every file those import in turn, the KTX2 loader's Basis transcoder and
-// the licence; any other version in vendor/ removed. Rerun after changing three's version or the
+// the license; any other version in vendor/ removed. Rerun after changing three's version or the
 // addons imported (`npm run vendor`).
 import { cpSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";

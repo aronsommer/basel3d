@@ -1,15 +1,15 @@
 // Sport quads: black fenders and side panels, an orange nose with a black grille over LED
 // headlights, an orange tube frame, A-arms and front bumper, white coil shocks, a high handlebar
-// with black hand guards, fat balloon tyres on black rims with an orange beadlock ring; driven as
+// with black hand guards, fat balloon tires on black rims with an orange beadlock ring; driven as
 // in src/drive.js, the front wheels steering, the body rolling out of turns, a rider in a white
 // jersey, jeans and a poison green helmet.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { TYRE, part, profile } from "./parts.js";
+import { TIRE, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
 
-const AXLES = 1.25; // metres between them
-// Front, back: radius, width and x of the middle in metres.
+const AXLES = 1.25; // meters between them
+// Front, back: radius, width and x of the middle in meters.
 const WHEELS = [
   { radius: 0.3, width: 0.3, x: 0.48 },
   { radius: 0.32, width: 0.36, x: 0.5 },
@@ -18,9 +18,9 @@ const WHEELS = [
 // apart) would seem to stand or turn back, as wheels in films.
 const SPIN = 0.06;
 const ROLL = 0.06; // radians the body rolls out of a turn at most, steering fully at speed
-const FIRM = 8; // metres per second below which it rolls less, the slower the less
+const FIRM = 8; // meters per second below which it rolls less, the slower the less
 // Radians the front rises while speeding up: from WHEELIE at a standstill down to LIFT at
-// WHEELIE_UNTIL metres per second and beyond.
+// WHEELIE_UNTIL meters per second and beyond.
 const WHEELIE = 0.1;
 const LIFT = 0.02;
 const WHEELIE_UNTIL = 15;
@@ -183,17 +183,17 @@ export function createQuads(places, boost, world) {
     ]),
   );
   const lampMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
-  // Each a balloon tyre with stripes across its tread round a black rim with an orange beadlock
+  // Each a balloon tire with stripes across its tread round a black rim with an orange beadlock
   // ring. Its axis along x.
   const across = (g, color) => part(g.rotateZ(Math.PI / 2), color, [0, 0, 0]); // y axis to x
-  // On the side x (-1, 1) of a tyre width wide, facing out.
+  // On the side x (-1, 1) of a tire width wide, facing out.
   const flank = (g, color, x, width) =>
     part(g.rotateY((x * Math.PI) / 2), color, [(x * width) / 2, 0, 0]);
-  const tyres = WHEELS.map(({ radius, width }) => {
+  const tires = WHEELS.map(({ radius, width }) => {
     const rim = radius - 0.13;
     return mergeGeometries([
-      across(new THREE.CylinderGeometry(radius, radius, width, 20, 1, true), TYRE),
-      ...[-1, 1].map((x) => flank(new THREE.RingGeometry(rim, radius, 20), TYRE, x, width)),
+      across(new THREE.CylinderGeometry(radius, radius, width, 20, 1, true), TIRE),
+      ...[-1, 1].map((x) => flank(new THREE.RingGeometry(rim, radius, 20), TIRE, x, width)),
       ...[-1, 1].map((x) => flank(new THREE.CircleGeometry(rim, 12), BLACK, x, width * 0.8)),
       ...[-1, 1].map((x) =>
         flank(new THREE.RingGeometry(rim * 0.7, rim, 12), ORANGE, x, width * 0.8 + 0.01),
@@ -224,7 +224,7 @@ export function createQuads(places, boost, world) {
     // Front left, front right, back left, back right.
     const wheels = WHEELS.flatMap(({ radius, x }, k) =>
       [-1, 1].map((s) => {
-        const wheel = new THREE.Mesh(tyres[k], material);
+        const wheel = new THREE.Mesh(tires[k], material);
         wheel.position.set(s * x, radius, ((k ? -1 : 1) * AXLES) / 2);
         wheel.rotation.order = "YXZ"; // steered, then turning
         model.add(wheel);

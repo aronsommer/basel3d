@@ -1,12 +1,12 @@
 // Pedestrians on the loops of public/walks.bin (tools/walks.mjs), around the blocks and along the
 // footways of the inner city (or other loops as given): COUNT of them (unless given) within RADIUS
-// (unless given) of the view's centre, spread by length
+// (unless given) of the view's center, spread by length
 // (BUSY times as many on busy loops), none appearing within APART of another; each at its own
 // pace, its party all a little right of the loop, so those meeting pass each other; some in twos
 // or threes, with a child beside or on the shoulders, a pram, a buggy or a dog, in a wheelchair
 // (some pushed) or on crutches (PARTIES); none walks into a party ahead going its way (GAP). One
-// further than RADIUS reappears near that edge (in the whole circle after a jump of the centre);
-// all are hidden while the camera is further than SHOWN from the centre. They walk round the zones
+// further than RADIUS reappears near that edge (in the whole circle after a jump of the center);
+// all are hidden while the camera is further than SHOWN from the center. They walk round the zones
 // kept off (the Fasnacht clique's rows and members, the fire truck, the vehicles above) and the
 // obstacles (trees, fountains), stepping aside in a bow (BOW); where that is too far, as it
 // crosses their way, they stop before it, watching it pass, and turn back after BOW.back seconds.
@@ -15,41 +15,41 @@ import { PIVOTS, WHEEL, createCrowd } from "./people.js";
 import { PATIENCE } from "./space.js";
 
 const COUNT = 250;
-const RADIUS = 250; // metres
-const SHOWN = 700; // metres
+const RADIUS = 250; // meters
+const SHOWN = 700; // meters
 const BUSY = 3;
-const APART = 4; // metres
+const APART = 4; // meters
 const RETRY = 0.5; // seconds a party that found no place waits before looking again
-const PACE = [1.1, 1.6]; // metres per second, slowest and fastest
-const RIGHT = [0.45, 0.9]; // metres right of the loop, least and most, of a party's leftmost
-// Within GAP[1] metres ahead of a party's front, in its width and WIDE beside it, another party
+const PACE = [1.1, 1.6]; // meters per second, slowest and fastest
+const RIGHT = [0.45, 0.9]; // meters right of the loop, least and most, of a party's leftmost
+// Within GAP[1] meters ahead of a party's front, in its width and WIDE beside it, another party
 // going its way (turned at most SAME_WAY radians off it) slows it to its speed, within GAP[0] it
 // stops, but not for more than PATIENCE seconds on end (src/space.js); looked for within NEAR
-// metres.
+// meters.
 const GAP = [1, 2.5];
 const SAME_WAY = Math.PI / 4;
-const STANDS = 0.2; // metres a second, below which a party ahead is stepped round, not followed
+const STANDS = 0.2; // meters a second, below which a party ahead is stepped round, not followed
 const WIDE = 0.6;
 const NEAR = 8;
-const STRIDE = 4.5; // radians of the walk per metre
+const STRIDE = 4.5; // radians of the walk per meter
 const TURN = 6; // per second, how fast one turns to where it walks
-const CELL = 10; // metres per cell of the grid of the loops' stretches
-const SAMPLE = 5; // metres between the points of a stretch noted in the grid
+const CELL = 10; // meters per cell of the grid of the loops' stretches
+const SAMPLE = 5; // meters between the points of a stretch noted in the grid
 const CHILD = 0.6; // of an adult's size
 const SLOW = 0.6; // of the pace, on crutches
 // Who walks together, by kind, the first leading: per member its look (0: the walker's, 1 and 2:
 // the next ones, "dog": a dog's) with what it wears more, its body (its look's unless given), where
-// beside the first [metres right (none left of it), ahead], metres up, its size, its pace and
+// beside the first [meters right (none left of it), ahead], meters up, its size, its pace and
 // stride (times PACE and STRIDE), poses walking and standing and how far it roams round its place
-// [metres ahead and back, right and left] (dogs and children, roam); the SHARES of the walkers of
-// each kind, the rest alone. Side by side 0.9 metres apart, an adult with its arms 0.7 wide.
+// [meters ahead and back, right and left] (dogs and children, roam); the SHARES of the walkers of
+// each kind, the rest alone. Side by side 0.9 meters apart, an adult with its arms 0.7 wide.
 const ROLL = 1 / (WHEEL * STRIDE); // a wheelchair's stride: its wheels' radians per radian
 const PARTIES = {
   alone: [{}],
   two: [{}, { look: 1, at: [0.9, 0.3] }],
   three: [{}, { look: 1, at: [0.9, -0.2] }, { look: 2, at: [0.45, 1.1] }],
   child: [{}, { look: 1, at: [0.75, 0], size: CHILD, stride: 1 / CHILD, play: [0.5, 0.25] }],
-  // On the shoulders: its hips just over them (1.52 metres up), behind the head.
+  // On the shoulders: its hips just over them (1.52 meters up), behind the head.
   shoulders: [
     {},
     {
@@ -90,25 +90,25 @@ const SHARES = {
   pushed: 0.02,
   crutches: 0.03,
 };
-// Walking round zones: metres kept off them (a child or dog beside too), looked ahead, at most
-// stepped aside, per second stepped aside; metres from a zone's back beyond which it is not
+// Walking round zones: meters kept off them (a child or dog beside too), looked ahead, at most
+// stepped aside, per second stepped aside; meters from a zone's back beyond which it is not
 // looked at; seconds one waiting stands still before it looks again, and before it turns back.
 const BOW = { margin: 1.2, look: 4, most: 5, speed: 1.2, near: 40, hold: 2, back: 8 };
-// Metres kept off obstacles (trees, fountains), instead of BOW.margin.
+// Meters kept off obstacles (trees, fountains), instead of BOW.margin.
 const OBSTACLE = 0.4;
-// Metres round a body none else comes within (src/space.js), else ROOM.other times its size.
+// Meters round a body none else comes within (src/space.js), else ROOM.other times its size.
 const ROOM = { chair: 0.4, pram: 0.35, buggy: 0.35, other: 0.3 };
-// Each of a party steps aside on its own (shift: metres right of its place), so a party splits
-// round those it meets: the nearest within AHEAD metres ahead of it, coming the other way or
+// Each of a party steps aside on its own (shift: meters right of its place), so a party splits
+// round those it meets: the nearest within AHEAD meters ahead of it, coming the other way or
 // standing, not beside it by their rooms and CLEAR more, it passes on the side away from it (the
-// right if straight ahead), SIDESTEP metres a second, at most SHIFT; clear, it steps back.
+// right if straight ahead), SIDESTEP meters a second, at most SHIFT; clear, it steps back.
 const [AHEAD, CLEAR, SIDESTEP, SHIFT] = [4, 0.25, 1.2, 1.5];
-// Parties meeting (their first within MEET metres) stop and talk, facing each other, CHAT seconds,
+// Parties meeting (their first within MEET meters) stop and talk, facing each other, CHAT seconds,
 // with CHAT_CHANCE; one alone catching up with a party going its way (within SAME_WAY), all
 // walking as most do (free), joins it on its right with JOIN_CHANCE; either way they meet again
 // only after MET seconds. Each second, one of a party walking as most do leaves it with LEAVE
 // chance, walking on alone at its own pace, as SPARE walkers kept empty allow; MOST in a party.
-// One joining or leaving glides to its new place, DRIFT metres a second.
+// One joining or leaving glides to its new place, DRIFT meters a second.
 const MEET = 2.5;
 const [CHAT_CHANCE, JOIN_CHANCE, LEAVE] = [0.08, 0.3, 1 / 120];
 const CHAT = [8, 20];
@@ -157,7 +157,7 @@ export function createWalkers(
     }
     loops.push({ points, right, busy: data[i] >> 15 });
   }
-  // Cell → [loop, point] of the stretches passing it, about once per SAMPLE metres (BUSY times as
+  // Cell → [loop, point] of the stretches passing it, about once per SAMPLE meters (BUSY times as
   // often on busy loops), so one picked at random there is as likely as its length.
   const key = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL);
   const grid = new Map();
@@ -229,14 +229,14 @@ export function createWalkers(
           up,
           size,
           radius: ROOM[body] ?? ROOM.other * size,
-          shift: 0, // metres right of its place, stepping aside (aim)
+          shift: 0, // meters right of its place, stepping aside (aim)
           play,
-          roam: [0, 0], // metres ahead and right of its place, roaming now (roam)
+          roam: [0, 0], // meters ahead and right of its place, roaming now (roam)
           drift: [0, 0], // and gliding to it, after joining or leaving a party
           x: Infinity, // where it is
           z: 0,
           heading: 0,
-          speed: 0, // metres per second
+          speed: 0, // meters per second
           stride,
           poses,
           phase: 6.3 * Math.random(),
@@ -271,7 +271,7 @@ export function createWalkers(
       chat: 0, // seconds left talking with another party (talking)
       talking: null,
       met: Math.random() * MET, // seconds till it may meet another
-      speed: 0, // metres per second along its way, this frame
+      speed: 0, // meters per second along its way, this frame
     });
     for (const one of w.party) {
       dress(one, true);
@@ -281,7 +281,7 @@ export function createWalkers(
 
   const random = (a, b) => a + Math.random() * (b - a);
   const next = ({ loop, at, step }) => (at + 2 * step + loop.points.length) % loop.points.length;
-  // Where a walker is, right metres right of its loop and ahead metres on: x, z and the way on.
+  // Where a walker is, right meters right of its loop and ahead meters on: x, z and the way on.
   function spot(w, right, ahead) {
     const { points, right: out } = w.loop;
     const [a, b] = [w.at, next(w)];
@@ -355,7 +355,7 @@ export function createWalkers(
       back: Math.min(0, ...aheads),
     });
   }
-  // Metres right and ahead of a walker's place where one of its party (m) is: its place in the
+  // Meters right and ahead of a walker's place where one of its party (m) is: its place in the
   // party, roaming and gliding, and stepped aside by shift.
   const offsets = (m, shift = m.shift) => [
     m.right + m.roam[1] + m.drift[1] + shift,
@@ -511,19 +511,19 @@ export function createWalkers(
     meshes: [...crowds.values()].map((crowd) => crowd.mesh),
     stretches,
     members,
-    // dt seconds on, around the view's centre { x, z }, seen from the camera's position.
-    update(dt, centre, camera) {
-      const shown = camera.distanceTo(centre) < SHOWN;
+    // dt seconds on, around the view's center { x, z }, seen from the camera's position.
+    update(dt, center, camera) {
+      const shown = camera.distanceTo(center) < SHOWN;
       for (const crowd of crowds.values()) crowd.mesh.visible = shown;
       if (!shown) return;
       clock += dt;
       walkers.forEach((w) => {
         if (!w.party.length) return; // spare
-        const away = Math.hypot(w.x - centre.x, w.z - centre.z);
+        const away = Math.hypot(w.x - center.x, w.z - center.z);
         if (!w.loop || away > radius) {
           if (!w.loop && clock < w.retry) return; // found no place a moment ago
           const from = w.loop && away < 2 * radius ? 0.8 : 0; // near the edge, unless it jumped
-          if (!appear(w, centre.x, centre.z, from)) {
+          if (!appear(w, center.x, center.z, from)) {
             w.loop = null;
             w.retry = clock + RETRY;
             for (const one of w.party) hide(one);

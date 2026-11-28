@@ -7,18 +7,18 @@ import { PAVILION_BLACK, pavilionLights } from "./pavilion.js";
 import { fade, audio } from "./sound.js";
 
 export const PLACE = [-201.4, -1885.9]; // scene x, z of its place
-const ABOVE = 7; // metres between its underside and what is below its place
-const NEAR = 60; // metres from its place within which it is drawn life size
+const ABOVE = 7; // meters between its underside and what is below its place
+const NEAR = 60; // meters from its place within which it is drawn life size
 const GREEN = 0x39ff14; // neon green: the bolts, the guns' tips, strips and muzzle flashes
-const BOLT_SPEED = 900; // metres per second
+const BOLT_SPEED = 900; // meters per second
 const MAX_BOLTS = 128; // in flight at most, and as many flashes
 const FLASH = 0.25; // seconds a flash lasts where a bolt ends
 
 // boost(position): how much larger to draw it far away (src/main.js); roof(x, z): the scene y of
-// the top there; at: its place's scene x, z, unless PLACE. Its material has vertex colours, which riders (src/main.js) turn off to
+// the top there; at: its place's scene x, z, unless PLACE. Its material has vertex colors, which riders (src/main.js) turn off to
 // highlight it; then it shows no light show.
 export function createUfo(boost, roof, [cx, cz] = PLACE) {
-  // Its hull around y, in metres from its underside: flat and wide, a shallow cone below, a sharp
+  // Its hull around y, in meters from its underside: flat and wide, a shallow cone below, a sharp
   // rim at 2 m, a long slope up to the canopy.
   const hull = new THREE.LatheGeometry(
     [
@@ -39,7 +39,7 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
   const material = new THREE.MeshLambertMaterial({ color: 0xc4cad2, vertexColors: true });
   material.onBeforeCompile = (shader) => {
     pavilionLights(shader);
-    // vUfoOff: metres from its middle, x and z, unscaled but turned as in the scene, so the show
+    // vUfoOff: meters from its middle, x and z, unscaled but turned as in the scene, so the show
     // stays put while the hull turns, as on the Pavillon.
     const varyings = "varying vec3 vUfoLocal;\nvarying vec2 vUfoOff;";
     shader.vertexShader = shader.vertexShader
@@ -99,7 +99,7 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
     square(0.15, 0.33, 3, GUN[2] - 1.5),
     new THREE.MeshBasicMaterial({ color: GREEN, toneMapped: false }),
   );
-  // On the spike's top, which sinks 0.042 m per metre ahead and is 0.95 m above its axis 3 m back.
+  // On the spike's top, which sinks 0.042 m per meter ahead and is 0.95 m above its axis 3 m back.
   const strip = new THREE.BoxGeometry(0.4, 0.2, 10)
     .rotateX(0.042)
     .translate(GUN[0], GUN[1] + 1.05, -3);
@@ -207,13 +207,13 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
   return {
     group,
     shots: [bolts, flashes], // in the scene apart
-    // Flown at speed metres per second, turning up to turn radians per second (createFlight in
+    // Flown at speed meters per second, turning up to turn radians per second (createFlight in
     // src/main.js): far faster than the helicopter.
     speed: 220,
     turn: 1.8,
-    lift: 100, // metres it first rises straight up when boarded
-    low: 0, // metres from its origin down to its underside
-    nose: 18.6, // metres from its middle to its rim
+    lift: 100, // meters it first rises straight up when boarded
+    low: 0, // meters from its origin down to its underside
+    nose: 18.6, // meters from its middle to its rim
     dip: 0.14, // radians it fires below its tilt, so its crosshair shows just above its rim
     material,
     update,

@@ -3,8 +3,8 @@
 // deck, the tunnel between them open at the bow; green below, above sharp shards of lime, green,
 // blue, cyan, white and black, M41 WIDEBODY on the foredeck, TRAXXAS large on each side's edge,
 // cut away at 45° by the stern, a white rear deck with two vents, a grab handle and the DCB badge;
-// a smoked wraparound windscreen over the cockpit's low dash and black wheel, low dark grey seats
-// with blue and white backs on its grey floor, a woman in a bikini at the wheel (shown as
+// a smoked wraparound windscreen over the cockpit's low dash and black wheel, low dark gray seats
+// with blue and white backs on its gray floor, a woman in a bikini at the wheel (shown as
 // src/main.js says), three more on the rear deck, one raising champagne in each hand, two dancing;
 // at the stern a blue strut, a blue rudder turning as one steers, steel trim tabs and turn fins.
 // Driven as in src/drive.js on the water only, very fast: it rises and lifts its bow as it planes,
@@ -29,7 +29,7 @@ import {
 } from "./people.js";
 import { lettering } from "./xrt.js";
 
-// Built in metres of the real boat (twelve times the model), drawn SIZE times that: the transom
+// Built in meters of the real boat (twelve times the model), drawn SIZE times that: the transom
 // and the bow tips (z), the outer side (x), the tunnel's roof (y, the waterline at 0); the
 // sponsons' half width, keel and deck along z.
 const SIZE = 1.25;
@@ -41,14 +41,14 @@ const DEADRISE = Math.tan((14.5 * Math.PI) / 180);
 const half = (z) => (z <= 2 ? 0.5 : Math.max(0.05, 0.5 * Math.sqrt(1 - ((z - 2) / 4.25) ** 2)));
 const keel = (z) => (z <= 2 ? -0.35 : -0.35 + 0.65 * ((z - 2) / 4.2) ** 2);
 const deck = (z) => (z <= 2.5 ? 0.95 : 0.95 - 0.2 * ((z - 2.5) / 3.7) ** 2);
-// The sides' upper edge cut away at 45°, CUT metres down and in, from the stern to CUT_TO, there
+// The sides' upper edge cut away at 45°, CUT meters down and in, from the stern to CUT_TO, there
 // narrowing to nothing at CUT_END.
 const CUT = 0.4;
 const CUT_TO = -3;
 const CUT_END = -2.4;
 const cut = (z) => CUT * THREE.MathUtils.clamp((CUT_END - z) / (CUT_END - CUT_TO), 0, 1);
 const STATIONS = [-6.2, CUT_TO, CUT_END, -2, 1, 2, 2.8, 3.6, 4.3, 4.9, 5.4, 5.8, 6.05, 6.2];
-// The deck between the sponsons up to NOSE, crowned CROWN metres in the middle ahead of the
+// The deck between the sponsons up to NOSE, crowned CROWN meters in the middle ahead of the
 // windscreen.
 const NOSE = 4.6;
 const CROWN = 0.14;
@@ -73,7 +73,7 @@ const SPEC = {
   half: BOW * SIZE,
   width: 2 * BEAM * SIZE,
 };
-// Planing: from PLANE m/s on, RISE metres higher and its bow BOW_UP radians up; banking BANK
+// Planing: from PLANE m/s on, RISE meters higher and its bow BOW_UP radians up; banking BANK
 // radians into a turn at most, from FIRM m/s on; at rest rocking.
 const PLANE = 25;
 const RISE = 0.3;
@@ -102,8 +102,8 @@ const DANCERS = [
   [0.9, -4.5],
 ];
 // Her arms raised as src/people.js cheers (UP_ARM ahead, then opened CHEER[0] about shoulders
-// 0.2 m out; a bikini figure's arms 0.205 m out): their ends HAND metres up, ahead and out of her
-// feet; each bottle upright, from GRIP metres over an arm's end (clear of the arm, so no face of
+// 0.2 m out; a bikini figure's arms 0.205 m out): their ends HAND meters up, ahead and out of her
+// feet; each bottle upright, from GRIP meters over an arm's end (clear of the arm, so no face of
 // it lies on one of the arm's).
 const HAND = (() => {
   const [y, ahead] = turnArm(-UP_ARM, HAND_Y);
@@ -120,9 +120,9 @@ const HINGE = [-1.45, -6.375];
 const RUDDER = 0.5;
 // The spray: at most DROPS in the air, RATE a second at full strength (from STRONG m/s on, none
 // below SLOW), a share TAIL of them the rooster tail thrown up behind the strut, at most
-// TAIL_UP[0] + TAIL_UP[1] metres a second at full strength (about 4 m high, under the camera
-// riding it), fanning out at most TAIL_OUT metres a second to either side, from up to TAIL_WIDE
-// metres beside the middle; the rest sheets out of the sides; slowed by DRAG a second in the air.
+// TAIL_UP[0] + TAIL_UP[1] meters a second at full strength (about 4 m high, under the camera
+// riding it), fanning out at most TAIL_OUT meters a second to either side, from up to TAIL_WIDE
+// meters beside the middle; the rest sheets out of the sides; slowed by DRAG a second in the air.
 const DROPS = 1500;
 const RATE = 900;
 const STRONG = 40;
@@ -134,7 +134,7 @@ const TAIL_WIDE = 0.6;
 const DRAG = 0.8;
 const GRAVITY = 9.81;
 
-// The paint, drawn on a canvas K px a metre, from the stern Z0 to the bow Z1: the side at +x and
+// The paint, drawn on a canvas K px a meter, from the stern Z0 to the bow Z1: the side at +x and
 // the side at -x, each from LOW to HIGH (y), the view from above, SPAN to either side, then the
 // stern, as wide and as high; right of it, green (below and in the tunnel).
 const K = 100;
@@ -313,7 +313,7 @@ export function createM41s(places, boost, world) {
     trace(points);
     brush.stroke();
   };
-  // Words size metres high, squeezed into length, their middle at u, a, turned by axes.
+  // Words size meters high, squeezed into length, their middle at u, a, turned by axes.
   const text = (words, color, u, a, size, length, edge, axes = [1, 0, 0, 1]) => {
     brush.save();
     brush.translate(...pixel(band, u, a));
@@ -409,7 +409,7 @@ export function createM41s(places, boost, world) {
   }
 
   // From above: shards pointing ahead; M41 WIDEBODY on the foredeck, a grid of dots before it; the
-  // cockpit's grey floor in the white deck rounded at the windscreen's foot; the white rear deck
+  // cockpit's gray floor in the white deck rounded at the windscreen's foot; the white rear deck
   // with its hatch's seams and the DCB badge, read from behind.
   band = 2;
   rect("#3cc83c", Z0, Z1, -SPAN, SPAN);
@@ -478,10 +478,10 @@ export function createM41s(places, boost, world) {
   paint.anisotropy = 8; // sharp when seen at a slant
   const shellMaterial = new THREE.MeshLambertMaterial({ map: paint, flatShading: true });
 
-  // All else, in colours of its own.
+  // All else, in colors of its own.
   const GLASS = 0x161b22;
   const BLACK = 0x1b1e22;
-  const GREY = 0x40454c;
+  const GRAY = 0x40454c;
   const SEAT = 0x2747d8;
   const STEEL = 0xc9ced4;
   const ANODIZED = 0x1f5fd6;
@@ -495,10 +495,10 @@ export function createM41s(places, boost, world) {
       DEEP,
     );
   const seat = (x, z) => [
-    box([0.5, 0.5, 0.14], GREY, [x, top - 0.05, z]),
+    box([0.5, 0.5, 0.14], GRAY, [x, top - 0.05, z]),
     box([0.36, 0.16, 0.02], SEAT, [x, top + 0.1, z + 0.08]),
     ...[0.05, 0.15].map((y) => box([0.36, 0.04, 0.025], 0xf4f7f5, [x, top + y, z + 0.08])),
-    box([0.5, 0.05, 0.4], GREY, [x, top + 0.02, z + 0.27]),
+    box([0.5, 0.05, 0.4], GRAY, [x, top + 0.02, z + 0.27]),
   ];
   const fittings = mergeGeometries([
     ...sides.map((mirror) => part(screen(mirror), GLASS, [0, top + 0.25, SCREEN])),
@@ -534,7 +534,7 @@ export function createM41s(places, boost, world) {
   const blade = box([0.03, 1.3, 0.35], ANODIZED, [0, -0.05, -0.175]);
   // The champagne in her hands, swaying with them: per hand, about its shoulder (shoulder(s): x,
   // y over the deck, z; she faces aft, so her side s is at -s x), a dark green bottle, a white
-  // label, the neck in gold foil; each part metres up from the bottle's foot to its middle.
+  // label, the neck in gold foil; each part meters up from the bottle's foot to its middle.
   const shoulder = (s) => [DANCERS[0][0] - (s * 0.2) / SIZE, PIVOTS[1] / SIZE, DANCERS[0][1]];
   const bottles = sides.map((s) => {
     const [x, y, z] = shoulder(s);
@@ -594,7 +594,7 @@ export function createM41s(places, boost, world) {
       new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(drops, 3)),
       new THREE.PointsMaterial({
         color: 0xeef7ff,
-        size: 0.35, // metres
+        size: 0.35, // meters
         transparent: true,
         opacity: 0.85,
         depthWrite: false,
@@ -606,8 +606,8 @@ export function createM41s(places, boost, world) {
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
 
-    // A drop thrown from lx, ly, lz in the boat (metres, as drawn), with speed share carry along
-    // its heading, out metres a second to its side (lx's) and up.
+    // A drop thrown from lx, ly, lz in the boat (meters, as drawn), with speed share carry along
+    // its heading, out meters a second to its side (lx's) and up.
     function throwDrop(lx, ly, lz, carry, out, up) {
       const [sin, cos, k] = [Math.sin(s.heading), Math.cos(s.heading), group.scale.x * SIZE];
       const [side, ahead] = [Math.sign(lx) * out, s.speed * carry];

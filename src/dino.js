@@ -10,7 +10,7 @@ import { createFlight } from "./people.js";
 
 const SKIN = 0xa8a27e;
 const BELLY = 0xc4bd98;
-const STRIDE = 8; // metres walked per step cycle
+const STRIDE = 8; // meters walked per step cycle
 // Radians its legs swing at most while it walks, eased to it (or to straight, standing) EASE times
 // a second; fleeing, it goes FLEE times as fast as the animals.
 const [SWING, EASE, FLEE] = [0.45, 6, 2];
@@ -28,7 +28,7 @@ const SPEC = {
   half: 4.5,
   width: 3.2,
 };
-const NECK = [0, 6.5, 3.5]; // where neck, tail and legs turn, metres
+const NECK = [0, 6.5, 3.5]; // where neck, tail and legs turn, meters
 const TAIL = [0, 5.6, -4];
 const ROUND = 12; // sides round its neck, tail and legs
 // Its head's parts, merged, tilted nose down and moved to its place; where its jaw turns (at the
@@ -63,7 +63,7 @@ const TAIL_LINE = [
   [5.8, -17, 0.05],
   [7, -17.2, 0.04], // the whip
 ];
-const HIP = 4.6; // metres up where the legs turn
+const HIP = 4.6; // meters up where the legs turn
 // Front left, front right, back left, back right: [x, z, radius].
 const LEGS = [
   [1.2, 2.3, 0.65],
@@ -175,7 +175,7 @@ export function createDinos(places, boost, world, danger) {
     const columns = legs.map((leg, k) => at(leg, [LEGS[k][0], HIP, LEGS[k][1]]));
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
-    // Metres walked fleeing; as walked by the last frame; its legs' swing.
+    // Meters walked fleeing; as walked by the last frame; its legs' swing.
     let [fled, last, swing] = [0, 0, 0];
 
     // Driven by input (createDriving), else in its place, or off it while it flees, on the ground

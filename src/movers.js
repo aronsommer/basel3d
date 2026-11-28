@@ -4,10 +4,10 @@ import { night } from "./daylight.js";
 import { ROAD, trainCar, tramCar } from "./vehicles.js";
 import { checkLines } from "./lines.js";
 
-export const CELL = 20; // metres of the grids of the traffic's car points
+export const CELL = 20; // meters of the grids of the traffic's car points
 export const cell = (x, z) => (Math.floor(x / CELL) + 1000) * 4096 + Math.floor(z / CELL) + 1000;
 export const WARN = 1.2; // seconds of a vehicle's way ahead that people flee from (traffic, danger)
-export const STRETCH = 15; // metres, at most, of a stretch of the way ahead (traffic)
+export const STRETCH = 15; // meters, at most, of a stretch of the way ahead (traffic)
 export const CELLS = 512; // cells each way of the grid of the cars noted, the scene's origin in its middle
 export const carCell = (x, z) =>
   (Math.floor(x / CELL) + CELLS / 2) * CELLS + Math.floor(z / CELL) + CELLS / 2;
@@ -16,7 +16,7 @@ export const carCell = (x, z) =>
 // boost, camera, heightAt: src/main.js's.
 // A vehicle has CARS cars (one for road vehicles); each car follows the path on its
 // own, so long vehicles bend in curves. Its variant (say a goods train or a lorry) sets the model,
-// length, height and colour of its cars.
+// length, height and color of its cars.
 // Also returns the paths as lines to check them (checkLines), one per line named by its ref (a
 // loop of two lines has two), in a group hidden at first.
 // A vehicle waits while a car of another one is on its own path just ahead: within ALONG of any
@@ -26,20 +26,20 @@ export const carCell = (x, z) =>
 // Trams and trains go first: they wait only for each other, cars for all. Every path is a closed
 // loop that its vehicles run round forever, about SPACING apart (round trips of cars by their
 // share of the roads, so shared roads are not more crowded); on a route marked every, its VARIANTS
-// in turn (at least one of each: tram colours, kinds of train, models of ROAD), not by chance.
+// in turn (at least one of each: tram colors, kinds of train, models of ROAD), not by chance.
 export function createMovers({ routes }, points, kind, traffic, { boost, camera, heightAt }) {
   const pick = (r, list) => list[Math.floor(r * list.length) % list.length];
   const KINDS = {
     tram: {
       CARS: 4,
-      GAP: 0.6, // metres between cars
-      SPACING: 1500, // metres
-      SPEED: 10, // metres per second
-      LOOK: 25, // metres
-      ALONG: 8, // metres; at least half the distance between a car's front, centre and back
-      SIDE: 2, // metres; less than the distance to the track of the other direction (3.5 m)
-      HALF: 1.15, // metres, half the width (tramCar)
-      EYE: 2.4, // metres above the path, when riding
+      GAP: 0.6, // meters between cars
+      SPACING: 1500, // meters
+      SPEED: 10, // meters per second
+      LOOK: 25, // meters
+      ALONG: 8, // meters; at least half the distance between a car's front, center and back
+      SIDE: 2, // meters; less than the distance to the track of the other direction (3.5 m)
+      HALF: 1.15, // meters, half the width (tramCar)
+      EYE: 2.4, // meters above the path, when riding
       models: () => [tramCar()],
       // BLT yellow, BVB green (on a route marked every, in turn).
       VARIANTS: 2,
@@ -81,7 +81,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       models: () => ROAD.map(({ shape }) => shape()),
       VARIANTS: ROAD.length,
       // A model of ROAD by its share (on a route marked every, the k-th in turn), in one of its
-      // colours.
+      // colors.
       variant: ({ every }, r, k) => {
         let model = every ? k % ROAD.length : 0;
         for (let below = ROAD[0].share; !every && r >= below && model < ROAD.length - 1;)
@@ -93,7 +93,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   };
   const { CARS, GAP, SPACING, SPEED, LOOK, ALONG, SIDE, HALF, EYE, models, VARIANTS, variant } =
     KINDS[kind];
-  // Far away the cars grow higher, but at most this much wider, so that cars on neighbouring tracks
+  // Far away the cars grow higher, but at most this much wider, so that cars on neighboring tracks
   // and lanes never overlap.
   const MAX_WIDER = 1.4;
 
@@ -105,10 +105,10 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     ref,
     length,
     share: share ?? length,
-    step: length / count, // metres between points
+    step: length / count, // meters between points
     parts: parts ?? [{ ref, from: 0 }], // where each line runs (more than one: tools/paths.mjs)
   }));
-  // The point d metres along a line, round and round its loop.
+  // The point d meters along a line, round and round its loop.
   function at(line, d, out) {
     const f = (((d % line.length) + line.length) % line.length) / line.step;
     const k = Math.min(Math.floor(f), line.count - 1);
@@ -222,7 +222,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   });
 
   // The loops 3 m above the ground, one line segment per pair of points, each part of a loop on
-  // its own (part.lines), for trams in the line's colour.
+  // its own (part.lines), for trams in the line's color.
   const routeLines = new THREE.Group();
   for (const line of lines)
     line.parts.forEach((part, p) => {
@@ -232,7 +232,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       for (let k = Math.ceil(part.from / line.step); k < end; k++)
         for (const j of [line.start + k, line.start + ((k + 1) % line.count)])
           vertices.push(points[3 * j], points[3 * j + 1] + 3, points[3 * j + 2]);
-      const color = kind === "tram" ? part.colour : undefined;
+      const color = kind === "tram" ? part.color : undefined;
       part.lines = Object.assign(checkLines(vertices, color), { name: part.ref });
       routeLines.add(part.lines);
     });
@@ -262,7 +262,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   traffic.halves.push(...vehicles.map(() => HALF));
   const rail = kind === "car" ? 0 : 1;
   const stretches = Math.ceil((SPEED * WARN) / STRETCH);
-  const stretch = (SPEED * WARN) / stretches; // metres
+  const stretch = (SPEED * WARN) / stretches; // meters
   // Each vehicle's points among the traffic's, POINTS from base + v * POINTS on: its stretches'
   // ahead, then its cars'.
   const POINTS = 3 * (CARS + stretches);
@@ -308,7 +308,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     head[c] = q;
     cell[q] = c + 1;
   };
-  // The vehicle other than self with a car at the point d metres along line that this kind waits
+  // The vehicle other than self with a car at the point d meters along line that this kind waits
   // for, or -1.
   const occupied = (line, d, self) => {
     at(line, d, ahead);
@@ -319,10 +319,10 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     const { xz, of, head } = traffic;
     // The cell there and those round it: CELLS apart across (x), 1 along (z); first whether a
     // point counts at all (its rail, not self: most do not), then where it is.
-    const centre = carCell(ahead.x, ahead.z);
+    const center = carCell(ahead.x, ahead.z);
     for (let i = -1; i <= 1; i++)
       for (let j = -1; j <= 1; j++)
-        for (let q = head[centre + i * CELLS + j]; q >= 0; q = of[3 * q + 2]) {
+        for (let q = head[center + i * CELLS + j]; q >= 0; q = of[3 * q + 2]) {
           if (of[3 * q + 1] < rail || of[3 * q] === self) continue;
           const dx = xz[2 * q] - ahead.x;
           const dz = xz[2 * q + 1] - ahead.z;
@@ -334,7 +334,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   // Vehicles further than FAR from the camera (their first car's middle) look ahead only every
   // SLOW-th frame and move on their last result in between, and are placed only every other frame
   // (place), each on its own frame; from afar nobody sees the difference.
-  const FAR = 1500; // metres
+  const FAR = 1500; // meters
   const SLOW = 6;
   let frame = 0;
   // Notes the next point (n) of the vehicle being placed (marking).
@@ -376,10 +376,10 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
         up.crossVectors(forward, right);
         mark(front);
         mark(back);
-        const centre = front.add(back).multiplyScalar(0.5);
-        mark(centre);
-        if (c === 0) vehicle.far = camera.position.distanceTo(centre) > FAR;
-        const b = boost(centre);
+        const center = front.add(back).multiplyScalar(0.5);
+        mark(center);
+        if (c === 0) vehicle.far = camera.position.distanceTo(center) > FAR;
+        const b = boost(center);
         right.multiplyScalar(Math.min(b, MAX_WIDER));
         up.multiplyScalar(b * height);
         forward.multiplyScalar(length);
@@ -393,9 +393,9 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
         matrices[m + 8] = forward.x;
         matrices[m + 9] = forward.y;
         matrices[m + 10] = forward.z;
-        matrices[m + 12] = centre.x;
-        matrices[m + 13] = centre.y;
-        matrices[m + 14] = centre.z;
+        matrices[m + 12] = center.x;
+        matrices[m + 13] = center.y;
+        matrices[m + 14] = center.z;
       }
     });
     for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
@@ -438,7 +438,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   };
   // Marks the points of the loops that lie on deck (from deckOf) as a gap, but only where they
   // are at least ABOVE over the terrain, not where the bridge's ends lie on the ground.
-  const ABOVE = 2; // metres
+  const ABOVE = 2; // meters
   const cut = (deck) => {
     for (const line of lines)
       for (let k = 0; k < line.count; k++) {
@@ -467,7 +467,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   // number in it, 0 the first, and its side, 1 right of its way, -1 left); one mesh, its instances
   // these, in painted; returns that mesh.
   const BODY = [0.17, 1.03];
-  const OUT = 0.04; // metres off its side, beyond its windows
+  const OUT = 0.04; // meters off its side, beyond its windows
   const sides = [1, -1].map((side) =>
     new THREE.Matrix4()
       .makeBasis(new THREE.Vector3(0, 0, -side), yAxis, new THREE.Vector3(side, 0, 0))
@@ -509,7 +509,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     cars: CARS,
     // The vehicles on the museum's round (src/main.js).
     museum: vehicles.flatMap(({ line }, v) => (line.ref === "Museum" ? [v] : [])),
-    // A car's body of vehicle v: its length and height in metres.
+    // A car's body of vehicle v: its length and height in meters.
     side: (v) => [vehicles[v].length, vehicles[v].height * (BODY[1] - BODY[0])],
     coat,
     painted,

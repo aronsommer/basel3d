@@ -1,4 +1,4 @@
-// The terrain of public/terrain/terrain.bin (tools/terrain.mjs): per tile of chunk metres, in rows
+// The terrain of public/terrain/terrain.bin (tools/terrain.mjs): per tile of chunk meters, in rows
 // from north, a mesh over a grid of GRID + 1 points a side, its right-angled triangles halved
 // along their longest side only where the ground needs it. Stored as one bit per triangle that can
 // be halved, whether it is, and the height of each new point in cm as how it differs from the
@@ -31,7 +31,7 @@ export function walk(split, leaf) {
 }
 
 // The tiles and the height at a scene point, as the meshes have it. A tile: keys: its points
-// ascending; heights: theirs in metres above scene 0; index: its triangles over them; ring: those
+// ascending; heights: theirs in meters above scene 0; index: its triangles over them; ring: those
 // on its edge, from the north-west corner east, then south, west and north; has: one bit per key
 // whether it is a point.
 export function readTerrain(buffer, { x0, z0, chunk, columns, rows }) {

@@ -1,7 +1,7 @@
 // Closed loops from OpenStreetMap for what moves in the viewer: `node tools/paths.mjs <kind>`
 // writes public/<kind>s.json, listing the loops (start, count of points, length, for round trips
 // their share of the roads, for lines where each line runs), and public/<kind>s.bin, their points
-// (x, y, z about STEP metres apart, to a tenth of a metre, packed by tools/pack.mjs), for these kinds:
+// (x, y, z about STEP meters apart, to a tenth of a meter, packed by tools/pack.mjs), for these kinds:
 // - tram, train: the lines of the route=tram (train) relations, downloaded once into
 //   data/osm-<kind>s.json, there and back;
 // - car: round trips through the roads of data/osm.json (tools/osm.mjs), on the right of the
@@ -23,9 +23,9 @@ const osm = await osmElements();
 const KIND = process.argv[2];
 // Per kind: which OSM ways (railway=… or highway=…), the lane offset to the right of the way's
 // middle, the distance between points, the sharpest turn from one segment to the next (radians;
-// flat for the switches of tracks), how far a line may go to join its next stretch (metres), the
+// flat for the switches of tracks), how far a line may go to join its next stretch (meters), the
 // pairs of lines whose vehicles run on as the other one at their shared end and the lines'
-// colours where OSM's are not used.
+// colors where OSM's are not used.
 const KINDS = {
   tram: {
     railway: ["tram"],
@@ -38,7 +38,7 @@ const KINDS = {
       ["15", "16"], // at Bruderholz
     ],
     // From the TNW network map valid from 14.12.2025 (CMYK there, in RGB as macOS shows it).
-    colours: {
+    colors: {
       1: "#744C37",
       2: "#997A50",
       3: "#32468A",
@@ -76,14 +76,14 @@ const config = KINDS[KIND];
 if (!config) throw new Error(`Usage: node tools/paths.mjs ${Object.keys(KINDS).join("|")}`);
 const isWay = (tags = {}) =>
   config.railway ? config.railway.includes(tags.railway) : config.highway.includes(tags.highway);
-const STEP = config.step; // metres between points
-const ON_DECK = 3; // metres: a bridge deck this close to the vehicle's height carries it
-const NEAR_BRIDGE = 5; // metres: a track this close to an OSM bridge track is on it (twin tracks)
-const TUNNEL_DEPTH = 20; // metres below the terrain in tunnels, so the terrain hides the vehicles
-const SHORT_TUNNEL = 100; // metres: tunnels shorter than this stay on the terrain
+const STEP = config.step; // meters between points
+const ON_DECK = 3; // meters: a bridge deck this close to the vehicle's height carries it
+const NEAR_BRIDGE = 5; // meters: a track this close to an OSM bridge track is on it (twin tracks)
+const TUNNEL_DEPTH = 20; // meters below the terrain in tunnels, so the terrain hides the vehicles
+const SHORT_TUNNEL = 100; // meters: tunnels shorter than this stay on the terrain
 const SMOOTH = 3; // points averaged on each side, against jumps
-const TERMINUS = 100; // metres: the widest gap between stretches of a line joined straight across
-const SHORTEST_TRIP = 1500; // metres
+const TERMINUS = 100; // meters: the widest gap between stretches of a line joined straight across
+const SHORTEST_TRIP = 1500; // meters
 const COVER = 0.9; // share of the roads (by length) the round trips should drive
 const TRIES = 3000; // round trips tried at most
 
@@ -182,7 +182,7 @@ const onwards = (e) =>
   (edges.get(e.to) ?? []).filter((f) => f.to !== e.from && turn(e, f) <= config.turn);
 const edge = (from, to) => edges.get(from)?.find((e) => e.to === to);
 // The shortest way (node ids after e.to) from edge e to node target, arriving so that it may go
-// on to node then; null if there is none within config.reach metres.
+// on to node then; null if there is none within config.reach meters.
 function route(e, target, then) {
   const best = new Map([[e, 0]]);
   const before = new Map();
@@ -333,7 +333,7 @@ function trips() {
     const open = all.filter((e) => !driven.has(e));
     const trip = [open[Math.floor(random() * open.length)]];
     const at = new Map([[trip[0], 0]]); // edge -> its index in the trip
-    const along = [0]; // metres before each edge of the trip
+    const along = [0]; // meters before each edge of the trip
     for (let step = 0; step < 5000; step++) {
       const e = trip.at(-1);
       const length = along.at(-1) + e.length;
@@ -383,7 +383,7 @@ function sample(ring) {
     const tags = (i && edge(all[i - 1], id)?.tags) || {};
     return { ...nodes.get(id), bridge: onBridge(tags), tunnel: inTunnel(tags) };
   });
-  // The right of (fx, fz) is (-fz, fx); the neighbours go round the loop.
+  // The right of (fx, fz) is (-fz, fx); the neighbors go round the loop.
   const n = track.length - 1;
   const shifted = track.map((p, i) => {
     const [a, b] = [track[(i - 1 + n) % n], track[(i + 1) % n]];
@@ -490,18 +490,18 @@ for (const { tags, ring, share, parts } of KIND === "car" ? trips() : lines()) {
     const [a, b] = [closed[i], closed[i + 1]];
     out.push(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
   }
-  const round = (metres) => Math.round(metres * 10) / 10;
+  const round = (meters) => Math.round(meters * 10) / 10;
   routesOut.push({
     ref: tags?.ref ?? parts.map((p) => p.tags.ref).join("/"),
     operator: parts?.[0].tags.operator,
     start,
     count,
     length: round(length),
-    share: share && Math.round(share), // metres of roads that are its own (round trips)
-    // Lines: each one's colour and from how many metres along the loop on it runs.
+    share: share && Math.round(share), // meters of roads that are its own (round trips)
+    // Lines: each one's color and from how many meters along the loop on it runs.
     parts: parts?.map(({ tags, at }) => ({
       ref: tags.ref,
-      colour: config.colours?.[tags.ref] ?? tags.colour,
+      color: config.colors?.[tags.ref] ?? tags.colour,
       from: round(length * shareBefore(ring, at)),
     })),
   });

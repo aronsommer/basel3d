@@ -7,14 +7,14 @@ import * as THREE from "three";
 const SIZES = [256, 512, 1024, 2048]; // pixels across a tile; phones and tablets stop at 1024
 const SHARE = 0.5; // of the pixels a tile's nearest part takes on the screen, across
 const KEEP = 1.4; // a tile is drawn coarser again only this many times further away
-// Metres across the squares: three in a row, from the first up close, else from the second.
+// Meters across the squares: three in a row, from the first up close, else from the second.
 const SQUARES = [64, 128, 256, 512];
 const SETTLE = [300, 150, 0]; // ms a square must stay wanted before it is drawn, the finest first
 
 // files: { map, soft, city } (src/groundmap.js; map and soft are handed over); the terrain's
 // x0, z0, chunk, columns, rows; script: the worker's address; squares: { maps, rects, deckMaps,
 // deckRects }, three uniforms each for the squares' textures and where they lie (x, z of the
-// north-west corner, metres across, 1 if shown), the finest first, and the same for the decks.
+// north-west corner, meters across, 1 if shown), the finest first, and the same for the decks.
 // Gives { tiles, decks: the textures by tile name ("column_row"; decks only where there are
 // some), ready: a promise until every tile is drawn, changed: set it to be called with a tile's
 // name when its textures were replaced, update, hide, show }.
@@ -121,12 +121,12 @@ export function createGround(files, { x0, z0, chunk, columns, rows }, renderer, 
     next();
   };
 
-  // distance(name): metres from the camera to a tile; inView(name): whether it may be in view;
-  // focal: the pixels a metre takes on the screen a metre away; focus: the point looked at,
-  // range: metres from the camera to it; seen(x, z, extent): whether a square may be in view.
+  // distance(name): meters from the camera to a tile; inView(name): whether it may be in view;
+  // focal: the pixels a meter takes on the screen a meter away; focus: the point looked at,
+  // range: meters from the camera to it; seen(x, z, extent): whether a square may be in view.
   ground.update = (distance, inView, focal, focus, range, seen) => {
-    const level = (metres) => {
-      const px = (SHARE * chunk * focal) / Math.max(metres, 1);
+    const level = (meters) => {
+      const px = (SHARE * chunk * focal) / Math.max(meters, 1);
       let l = 0;
       while (l < finest && SIZES[l] < px) l++;
       return l;
@@ -138,7 +138,7 @@ export function createGround(files, { x0, z0, chunk, columns, rows }, renderer, 
       // Out of view, it is not drawn finer than it is.
       if (!inView(tile.name)) tile.want = Math.min(tile.want, Math.max(tile.level, 0));
     }
-    // Squares while a pixel at the focus spans less than a tile's finest (about half a metre),
+    // Squares while a pixel at the focus spans less than a tile's finest (about half a meter),
     // each on a grid of a quarter of its width.
     if (range / focal < 0.45)
       around.forEach((square, i) => {

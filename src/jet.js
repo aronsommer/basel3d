@@ -1,4 +1,4 @@
-// A low-poly fighter jet, twice life size: grey, with a pointed nose, a dark canopy, delta wings,
+// A low-poly fighter jet, twice life size: gray, with a pointed nose, a dark canopy, delta wings,
 // two canted fins, two engines and a dark rocket on each wing tip, standing on three wheels,
 // hidden in flight. Parked at its place; flown (createFlight in src/main.js), its engines glow and
 // flicker. It fires rockets and does not hover.
@@ -7,13 +7,13 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { glow, part, profile } from "./parts.js";
 
 const SCALE = 2;
-const GREY = 0x8a9199;
+const GRAY = 0x8a9199;
 const DARK = 0x3a4047;
 const GLASS = 0x141a22;
-const FLOOR = 1.5; // metres from its middle down to what it stands on, before scaling
+const FLOOR = 1.5; // meters from its middle down to what it stands on, before scaling
 // Along +z (the nose).
 const along = (g) => g.rotateX(Math.PI / 2);
-// A leg at x, z: a strut from top down to a black wheel of radius r with a grey hub, its bottom on
+// A leg at x, z: a strut from top down to a black wheel of radius r with a gray hub, its bottom on
 // what it stands on.
 function leg(x, z, r, top) {
   const axle = [x, r - FLOOR, z];
@@ -46,14 +46,14 @@ const plate = (half) =>
 // lift, low, dip (as createFlight, fly and shoot in src/main.js take them), plane }; boost as for
 // the vehicles; level: the nose angle of level flight.
 export function createJet({ x, y, z, heading }, boost, level) {
-  const TIP = 5.1; // metres from the middle to the rockets on the wing tips
+  const TIP = 5.1; // meters from the middle to the rockets on the wing tips
   // Below the wing tips, so the rockets fired do not start inside those on them.
   const launchers = [-1, 1].map((side) =>
     new THREE.Vector3(side * TIP, -0.8, -0.2).multiplyScalar(SCALE),
   );
   const body = mergeGeometries([
-    part(along(new THREE.CylinderGeometry(0.9, 0.7, 11, 8)), GREY, [0, 0, 0]),
-    part(along(new THREE.ConeGeometry(0.9, 4, 8)), GREY, [0, 0, 7.5]), // nose
+    part(along(new THREE.CylinderGeometry(0.9, 0.7, 11, 8)), GRAY, [0, 0, 0]),
+    part(along(new THREE.ConeGeometry(0.9, 4, 8)), GRAY, [0, 0, 7.5]), // nose
     part(new THREE.SphereGeometry(0.6, 8, 6).scale(0.9, 0.8, 2.4), GLASS, [0, 0.7, 3.2]), // canopy
     part(
       plate([
@@ -62,7 +62,7 @@ export function createJet({ x, y, z, heading }, boost, level) {
         [5, -3.8],
         [0, -3.2],
       ]),
-      GREY,
+      GRAY,
       [0, 0, 0],
     ), // wings
     part(
@@ -72,7 +72,7 @@ export function createJet({ x, y, z, heading }, boost, level) {
         [2.8, -6.4],
         [0, -5.8],
       ]),
-      GREY,
+      GRAY,
       [0, 0.1, 0],
     ), // tailplanes
     ...[-1, 1].flatMap((side) => [
@@ -86,10 +86,10 @@ export function createJet({ x, y, z, heading }, boost, level) {
           ],
           0.12,
         ).rotateZ(-side * 0.3),
-        GREY,
+        GRAY,
         [side * 0.8, 0.5, 0],
       ), // fin
-      part(new THREE.BoxGeometry(0.7, 0.8, 3.5), GREY, [side * 1.1, -0.1, 0.8]), // intake
+      part(new THREE.BoxGeometry(0.7, 0.8, 3.5), GRAY, [side * 1.1, -0.1, 0.8]), // intake
       part(along(new THREE.CylinderGeometry(0.55, 0.45, 1, 8)), DARK, [side * 0.5, 0, -5.9]), // nozzle
       part(along(new THREE.CylinderGeometry(0.25, 0.25, 3.6, 6)), DARK, [side * TIP, 0, -2.6]), // rocket
       part(along(new THREE.ConeGeometry(0.25, 0.8, 6)), DARK, [side * TIP, 0, -0.4]), // its tip
@@ -162,7 +162,7 @@ export function createJet({ x, y, z, heading }, boost, level) {
     turn: 1.2,
     lift: 40,
     low: FLOOR * SCALE,
-    nose: 9.5 * SCALE, // metres from its middle to its nose
+    nose: 9.5 * SCALE, // meters from its middle to its nose
     dip: 0.05, // radians it fires below its body, so its crosshair shows just above its nose
     plane: true,
   };

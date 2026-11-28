@@ -336,16 +336,16 @@
   "hash": "7953b93d"
  },
  "trains.json": {
-  "size": 2606,
-  "hash": "a97c6cfb"
+  "size": 2588,
+  "hash": "d15d2c8c"
  },
  "trams.bin": {
   "size": 141031,
   "hash": "f16b013e"
  },
  "trams.json": {
-  "size": 1469,
-  "hash": "32238b2b"
+  "size": 1456,
+  "hash": "0927df8a"
  },
  "trees.bin": {
   "size": 346144,

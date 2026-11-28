@@ -9,27 +9,27 @@ import { glow, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
 import { audio, fade } from "./sound.js";
 
-const TRACK = 1.45; // metres from the middle to each track's
-const GAP = 2 * TRACK - 0.62; // metres between the tracks (0.62 m wide), the hull's width
-const RADIUS = 0.34; // of a road wheel, metres
-// Each track's loop: two half circles of BEND metres round (0.45 m up, END metres before and
+const TRACK = 1.45; // meters from the middle to each track's
+const GAP = 2 * TRACK - 0.62; // meters between the tracks (0.62 m wide), the hull's width
+const RADIUS = 0.34; // of a road wheel, meters
+// Each track's loop: two half circles of BEND meters round (0.45 m up, END meters before and
 // behind the middle), LINKS links on it.
 const END = 3.35;
 const BEND = 0.4;
 const LINKS = 40;
-const LOOP = 4 * END + 2 * Math.PI * BEND; // metres round
-// Metres the links are shown moving per frame at most: moving faster, they (0.4 m apart) would
+const LOOP = 4 * END + 2 * Math.PI * BEND; // meters round
+// Meters the links are shown moving per frame at most: moving faster, they (0.4 m apart) would
 // seem to stand or run back, as wheels in films.
 const SLIDE = 0.12;
-const GUN = [0, 2.05, 2]; // where the gun turns (its mantlet), metres
+const GUN = [0, 2.05, 2]; // where the gun turns (its mantlet), meters
 const PIVOT = -0.4; // z the turret turns about
 const TURN = 3; // radians per second the turret turns
 const RAISE = 2; // radians per second the gun rises and sinks
 const SIDE = 1.2; // radians the turret turns from ahead at most, either way
 const UP = 0.35; // radians the gun rises above level at most
 const DOWN = 0.1; // and sinks below it
-const MUZZLE = 5.5; // metres along the gun from there
-const RECOIL = 0.45; // metres the gun slides back when it fires
+const MUZZLE = 5.5; // meters along the gun from there
+const RECOIL = 0.45; // meters the gun slides back when it fires
 const SPEC = {
   max: 20,
   back: 8,
@@ -45,7 +45,7 @@ const SPEC = {
   width: 3.6,
 };
 
-// Where the link at u metres round a track's loop is ([z, y]) and its angle about x (radians):
+// Where the link at u meters round a track's loop is ([z, y]) and its angle about x (radians):
 // from the front along the bottom to the back, round, along the top to the front, round.
 function link(u) {
   const turn = (u - 2 * END) / BEND; // radians round the back
@@ -179,7 +179,7 @@ export function createTanks(places, boost, world) {
     turret.position.z = PIVOT;
     const flash = new THREE.Sprite(flashMaterial);
     flash.position.z = MUZZLE + 0.6;
-    flash.scale.setScalar(3); // metres across
+    flash.scale.setScalar(3); // meters across
     barrel.add(new THREE.Mesh(gun, material), flash);
     // The links of both tracks: the left track's first.
     const links = new THREE.InstancedMesh(linkGeometry, material, 2 * LINKS);
@@ -195,8 +195,8 @@ export function createTanks(places, boost, world) {
     );
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
-    const shown = [0, 0]; // metres each track (left, right) is shown to have moved
-    let gone = [0, 0]; // metres each track has moved, at the last frame
+    const shown = [0, 0]; // meters each track (left, right) is shown to have moved
+    let gone = [0, 0]; // meters each track has moved, at the last frame
     let recoil = 0; // 1 when it fires, down to 0 in half a second
     const wanted = new THREE.Vector3(); // where the gun is to point (train)
     let trained = false; // whether train was called since the last frame

@@ -2,7 +2,7 @@
 // around (OSM place=suburb, town, village) and landmarks chosen by hand by their OSM element, all
 // inside the area. Downloaded once into data/osm-names.json (delete it after changing LANDMARKS);
 // writes public/names.json:
-// [{ name, kind ("place" or "landmark"), x, z }] in scene metres, a landmark at the centre of its
+// [{ name, kind ("place" or "landmark"), x, z }] in scene meters, a landmark at the center of its
 // element.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -44,7 +44,7 @@ const elements = await overpass(
   join(DATA, "osm-names.json"),
 );
 
-// In scene metres, or null outside the area.
+// In scene meters, or null outside the area.
 function place(element) {
   const [e, n] = toLV95(element.center ?? element);
   return e < E_MIN || e > E_MAX || n < N_MIN || n > N_MAX

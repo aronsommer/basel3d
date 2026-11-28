@@ -15,13 +15,13 @@ import {
 } from "./people.js";
 import { night } from "./daylight.js";
 
-const SPEED = 0.8; // metres per second
-const STRIDE = 4.5; // radians of the march per metre
-const WIDE = 4.5; // metres either side of the loop's middle line
-// Metres others keep off a row (zones): beyond its outer members, and ahead and behind it; and
+const SPEED = 0.8; // meters per second
+const STRIDE = 4.5; // radians of the march per meter
+const WIDE = 4.5; // meters either side of the loop's middle line
+// Meters others keep off a row (zones): beyond its outer members, and ahead and behind it; and
 // off a member away from its row, either way.
 const [KEEP, REACH, ALONE] = [2, 2.5, 1];
-// The rows from the front: their pose, metres behind the row before and metres apart across.
+// The rows from the front: their pose, meters behind the row before and meters apart across.
 const ROWS = [
   ["major", 0, 0, 1],
   ["pipe", 2.4, 1.1, 4],
@@ -56,7 +56,7 @@ const DRUM = mergeGeometries([
 ]);
 // The drumsticks, turning with the arms about the shoulders (PIVOTS[1] m up): each from the
 // hand to the spot on the drum's head it strikes with its arm lowest (STRIKE, by
-// side: the right -1, the left 1). HAND: per body the hand's metres out and up, the arm hanging.
+// side: the right -1, the left 1). HAND: per body the hand's meters out and up, the arm hanging.
 const STICK = part(rod(0.012, 1).translate(0, 0.5, 0), 0x4e342e, [0, 0, 0]);
 const STRIKE = { [-1]: [-0.078, 0.835, 0.33], 1: [0.082, 0.913, 0.33] };
 const HAND = { man: [0.28, 0.92], woman: [0.235, 0.92] };
@@ -118,8 +118,8 @@ export function createClique([a, b], ground) {
     ];
   }
 
-  // Its members, men and women in turn: per member its pose, metres behind the front and across;
-  // per row its metres behind the front and half width.
+  // Its members, men and women in turn: per member its pose, meters behind the front and across;
+  // per row its meters behind the front and half width.
   const [members, rows] = [[], []];
   let back = 0;
   for (const [pose, behind, apart, count] of ROWS) {

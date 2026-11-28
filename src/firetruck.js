@@ -10,14 +10,14 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { glow, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
 
-const WIDTH = 2.5; // metres
-const HALF = 5; // metres from the middle to the front
-const BACK = 4; // metres from the middle to the back
-const CAB = 2.35; // metres from the middle to the cab's back
-const CAB_TOP = 2.95; // metres up
-const BODY_TOP = 2.3; // metres up
-const WHEEL = 0.5; // radius in metres
-const AXLES = [3.6, -1]; // metres from the middle, front and back
+const WIDTH = 2.5; // meters
+const HALF = 5; // meters from the middle to the front
+const BACK = 4; // meters from the middle to the back
+const CAB = 2.35; // meters from the middle to the cab's back
+const CAB_TOP = 2.95; // meters up
+const BODY_TOP = 2.3; // meters up
+const WHEEL = 0.5; // radius in meters
+const AXLES = [3.6, -1]; // meters from the middle, front and back
 const SPEC = {
   max: 25,
   back: 6,
@@ -32,8 +32,8 @@ const SPEC = {
   half: HALF,
   width: WIDTH,
 };
-// The ladder: on the turntable at TURNTABLE (z), SECTIONS sections LENGTH metres long, each
-// reaching OVERLAP metres into the one below, from its heel at PIVOT ([y, z]) raised to ELEVATION,
+// The ladder: on the turntable at TURNTABLE (z), SECTIONS sections LENGTH meters long, each
+// reaching OVERLAP meters into the one below, from its heel at PIVOT ([y, z]) raised to ELEVATION,
 // out to START of all at first, then taken in or out by REACH of all a second, turned by TURN radians a
 // second; turned back HOME times as fast.
 const TURNTABLE = -2.9;
@@ -47,8 +47,8 @@ const [START, REACH, TURN, HOME] = [0.35, 0.25, 0.5, 10];
 const [UP, DOWN] = [1.5, 1];
 // The camera's eye and where it looks driving, in the truck's frame; with the ladder all up, it
 // looks at TARGET in the turntable's frame from ORBIT (turned from behind to its right, tilted
-// down, metres away; orbit, which the rider changes within TILTS and DISTANCES), taken back to
-// ORBIT at HOMING (radians, radians, metres a second) when the ladder comes in.
+// down, meters away; orbit, which the rider changes within TILTS and DISTANCES), taken back to
+// ORBIT at HOMING (radians, radians, meters a second) when the ladder comes in.
 const DRIVING = { eye: [0, 5, -14], ahead: [0, 2, 12] };
 const TARGET = [0, 12, 6];
 const ORBIT = { turn: 0.61, tilt: 0.25, distance: 30 }; // 35° to the right, 14° down
@@ -57,7 +57,7 @@ const [TILTS, DISTANCES] = [
   [15, 80],
 ];
 const HOMING = { turn: 3, tilt: 1, distance: 40 };
-// The water: at most DROPS drops in the air, RATE a second, leaving the nozzle at SPEED metres a
+// The water: at most DROPS drops in the air, RATE a second, leaving the nozzle at SPEED meters a
 // second.
 const [DROPS, RATE, SPEED] = [300, 150, 20];
 const HOLD = { climb: 0, turn: 0 }; // the input that keeps it still
@@ -75,7 +75,7 @@ const arch = (z, y, radius) =>
     z - radius * Math.cos((k * Math.PI) / 6),
     y + radius * Math.sin((k * Math.PI) / 6),
   ]);
-const ARCH = 0.62; // radius in metres
+const ARCH = 0.62; // radius in meters
 const box = (x, y, z, color, at) => part(new THREE.BoxGeometry(x, y, z), color, at);
 // A part on both sides, at side · x.
 const sides = (make) => mergeGeometries([-1, 1].map(make));
@@ -230,7 +230,7 @@ export function createFireTrucks(places, boost, world) {
     ),
   ]);
   // Each outrigger (front, back) at x = 0, retracted: its beam across, out at side, the leg and
-  // its pad at its end; slid out OUT metres and lowered DROP metres.
+  // its pad at its end; slid out OUT meters and lowered DROP meters.
   const [OUT, DROP] = [1, 0.5];
   const outrigger = (side) =>
     mergeGeometries([
@@ -252,12 +252,12 @@ export function createFireTrucks(places, boost, world) {
   // Single wheels front and back, the back ones doubled.
   const waterMaterial = new THREE.PointsMaterial({
     color: 0xd8ecff,
-    size: 0.4, // metres
+    size: 0.4, // meters
     transparent: true,
     opacity: 0.75,
     depthWrite: false,
   });
-  const tyres = [0.32, 0.55].map((width) =>
+  const tires = [0.32, 0.55].map((width) =>
     mergeGeometries([
       part(
         new THREE.CylinderGeometry(WHEEL, WHEEL, width, 12).rotateZ(Math.PI / 2),
@@ -287,14 +287,14 @@ export function createFireTrucks(places, boost, world) {
       core.position.set(...at);
       const glow = new THREE.Sprite(glowMaterial);
       glow.position.copy(core.position);
-      glow.scale.setScalar(1.8); // metres across
+      glow.scale.setScalar(1.8); // meters across
       group.add(core, glow);
       return { core, glow };
     });
     // Front left, front right, back left, back right.
     const wheels = AXLES.flatMap((z, end) =>
       [1, -1].map((side) => {
-        const wheel = new THREE.Mesh(tyres[end], material);
+        const wheel = new THREE.Mesh(tires[end], material);
         wheel.position.set(side * (end ? 0.95 : 1.05), WHEEL, z);
         wheel.rotation.order = "YXZ"; // steered, then turning
         group.add(wheel);

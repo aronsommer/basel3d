@@ -20,17 +20,17 @@ const MASTS = {
   "St. Alban-Fähre Wild Maa": [null, [47.556925, 7.602575]],
 };
 export const LANDINGS = FERRIES.map((ferry) => [...ferry, MASTS[ferry[0]]]);
-const UP = 20; // metres the cable runs upstream of the ferry's line
-const HIGH = 16; // metres the cable is above the water at its masts, at least
+const UP = 20; // meters the cable runs upstream of the ferry's line
+const HIGH = 16; // meters the cable is above the water at its masts, at least
 const ABOVE = 6; // and above the ground there
-const SAG = 2; // metres the cable hangs down in its middle
+const SAG = 2; // meters the cable hangs down in its middle
 const PIECES = 16; // straight pieces of a cable
-const OUT = 8; // metres the masts stand beyond the landings
-// Metres short of the landings (OSM's, at the water's edge) the ferry rests, at least, and further
+const OUT = 8; // meters the masts stand beyond the landings
+// Meters short of the landings (OSM's, at the water's edge) the ferry rests, at least, and further
 // out while the bank under its side there is more than HIDE above the water (it would hide it).
 const IN = 3;
 const HIDE = 0.3;
-// Metres per second crossing, making way; metres per second it speeds up or slows down by a second.
+// Meters per second crossing, making way; meters per second it speeds up or slows down by a second.
 const [FAST, MAKE_WAY, PUSH] = [3, 5, 3];
 const REST = 15; // seconds at each landing
 const TURN = 0.45; // radians the bow turns towards the other bank, at FAST and faster
@@ -50,11 +50,11 @@ const PLAN = [
   [-1.7, 2],
   [-1.7, -5],
 ];
-// Metres its hull reaches either side of where it is on its line at most, turned; up the river
+// Meters its hull reaches either side of where it is on its line at most, turned; up the river
 // from its line: its stern's, its bow's.
 const WIDE = PLAN[2][0] * Math.cos(TURN) + PLAN[4][1] * Math.sin(TURN);
 const HULL = [PLAN[0][1], PLAN[4][1]];
-// A flat shape of PLAN, laid down (extruded high metres up when high is given).
+// A flat shape of PLAN, laid down (extruded high meters up when high is given).
 const flat = (high) => {
   const shape = new THREE.Shape(PLAN.map(([x, z]) => new THREE.Vector2(x, -z)));
   const g = high
@@ -122,10 +122,10 @@ const PULLEY = mergeGeometries([
 
 // A ferry at each of landings (as LANDINGS); each { name, objects, mesh, material, a, r, length, p,
 // keep, keepOff, update }: objects its boat, pulley, masts, cable and rope; on the line from its
-// Grossbasel landing a (scene x, z) along r (towards Kleinbasel) length metres long, p metres
-// from a. This frame it keeps off from to metres from a (keepOff(from, to)), and keep(x, z, room)
-// keeps its hull room metres off x, z if it could come there, giving how many metres up or down
-// the river x, z is from that (room metres more than its hull reaches), else 0.
+// Grossbasel landing a (scene x, z) along r (towards Kleinbasel) length meters long, p meters
+// from a. This frame it keeps off from to meters from a (keepOff(from, to)), and keep(x, z, room)
+// keeps its hull room meters off x, z if it could come there, giving how many meters up or down
+// the river x, z is from that (room meters more than its hull reaches), else 0.
 // place(latitude, longitude): scene [x, z]; boost(position): how much wider and higher to draw it
 // far away.
 export function createFerries(place, heightAt, boost, landings) {
@@ -162,7 +162,7 @@ export function createFerries(place, heightAt, boost, landings) {
     const point = new THREE.Vector3();
     for (let k = 0; k < PIECES; k++)
       for (const j of [k, k + 1]) cables.push(...cable(j / PIECES, point).toArray());
-    // Where it rests, metres from each landing: its side over the water all along its length.
+    // Where it rests, meters from each landing: its side over the water all along its length.
     const [rest0, rest1] = [0, 1].map((k) => {
       const [lx, lz] = k ? [bx, bz] : [ax, az];
       const s = k ? -1 : 1; // from the landing out over the water
@@ -177,7 +177,7 @@ export function createFerries(place, heightAt, boost, landings) {
       return d;
     });
     // Resting at a landing (side: 0 Grossbasel's, 1 Kleinbasel's), then over to the other one;
-    // where it keeps off this frame ([from, to] metres from a).
+    // where it keeps off this frame ([from, to] meters from a).
     const [low, high] = [rest0, length - rest1];
     let [p, speed, side, resting] = [low, 0, 0, REST - ((i * LATE) % REST)];
     const off = [];

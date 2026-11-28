@@ -40,7 +40,7 @@ async function tiles() {
   return files;
 }
 
-// WGS84 earth-centred coordinates → scene [x, y, z] (latitude by Bowring's formula).
+// WGS84 earth-centered coordinates → scene [x, y, z] (latitude by Bowring's formula).
 function toScene(x, y, z) {
   const a = 6378137;
   const f = 1 / 298.257223563;
@@ -100,7 +100,7 @@ export async function bridgeTriangles() {
 
 // The height of the highest triangle above a scene point { x, z }, or -Infinity if none is.
 export function bridgeTop(triangles) {
-  const CELL = 20; // metres
+  const CELL = 20; // meters
   const grid = new Map();
   for (let t = 0; t < triangles.length; t += 9) {
     const xs = [triangles[t], triangles[t + 3], triangles[t + 6]];

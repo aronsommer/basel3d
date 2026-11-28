@@ -14,7 +14,7 @@ const [WHITE, BLACK] = [
   [21, 21, 21],
 ];
 // A slab behind (back), per px of the letters: how far it reaches beyond their outline and how
-// round it is (the widest gap or bay it fills); and how far its colours' border falls per px to
+// round it is (the widest gap or bay it fills); and how far its colors' border falls per px to
 // the right.
 const SLAB = { reach: 0.35, round: 0.6, fall: 0.12 };
 const cover = (d) => Math.min(Math.max(d + 0.5, 0), 1); // of a pixel d px inside an edge
@@ -56,7 +56,7 @@ function distances(w, h, is) {
 }
 // A word at size px on a canvas of its own: its letters, outlined black (closed), in a white cut
 // line (but with cut false), then the letters black and their white face up left of it (or face: a
-// colour, or colours from the top of an H down to the baseline, or { stripes: colours } as many
+// color, or colors from the top of an H down to the baseline, or { stripes: colors } as many
 // even stripes so, or per letter as face(k) says; with rim framed: framed), in font (a family);
 // with the baseline's height.
 function sheetOf(text, size, font, face, rim, cut = true) {
@@ -99,10 +99,8 @@ function sheetOf(text, size, font, face, rim, cut = true) {
       });
       return gradient;
     }
-    const colours = [face].flat();
-    colours.forEach((rgb, i) =>
-      gradient.addColorStop(i / Math.max(colours.length - 1, 1), hex(rgb)),
-    );
+    const colors = [face].flat();
+    colors.forEach((rgb, i) => gradient.addColorStop(i / Math.max(colors.length - 1, 1), hex(rgb)));
     return gradient;
   };
   // With face a function, the k-th letter's face is face(k): the word filled so, but only from
@@ -155,7 +153,7 @@ function paint(text, size, back, font = "Cherry Bomb One", face, rim, cut, faces
   }
   return back ? slab(canvas, size, back) : canvas;
 }
-// A canvas with what is on this one (letters size px) on a slab (SLAB) behind it all: the colour
+// A canvas with what is on this one (letters size px) on a slab (SLAB) behind it all: the color
 // top above a border falling to the right through its middle, bottom below.
 function slab(canvas, size, [top, bottom]) {
   const { reach, round, fall } = SLAB;
@@ -186,7 +184,7 @@ function slab(canvas, size, [top, bottom]) {
   cut.getContext("2d").drawImage(out, -margin, -margin);
   return cut;
 }
-// Honk's palettes (its CPAL), each: its shadow's and lines' colours (from the baseline up to half a
+// Honk's palettes (its CPAL), each: its shadow's and lines' colors (from the baseline up to half a
 // size above it), then its face's (from the top down to the baseline).
 const HONK = [
   [0x000000, 0x000000, 0xffffb2, 0xffff78, 0xffc753, 0xff755f, 0xff3caf, 0xff46af],
@@ -205,9 +203,9 @@ const layered = (text) =>
     String.fromCharCode(...[...text].map((ch) => ch.charCodeAt(0) + more)),
   );
 // A canvas just round text (capitals, digits, signs, Ä, Ö, Ü) in Honk at size px in palette (HONK),
-// with face its face all that colour, with ink its shadow and lines all that one, with rim framed
+// with face its face all that color, with ink its shadow and lines all that one, with rim framed
 // inside in white (as wide as the cut line, CUT) wherever it meets black (with rim "upLeft" only
-// where that is above or left of it): its file holds Honk's colour layers as plain letters, the
+// where that is above or left of it): its file holds Honk's color layers as plain letters, the
 // shadow at each character, the face at U+E000 more, the lines over it at U+E100 more; each filled
 // with its gradient.
 function honkArt(text, size, palette, face, ink, rim) {
@@ -222,14 +220,14 @@ function honkArt(text, size, palette, face, ink, rim) {
   );
   [canvas.width, canvas.height] = [left + right, up + down];
   c.font = font;
-  const colours = HONK[palette].map((rgb, i) => (i < 2 ? (ink ?? rgb) : (face ?? rgb)));
+  const colors = HONK[palette].map((rgb, i) => (i < 2 ? (ink ?? rgb) : (face ?? rgb)));
   [
     [0, 1],
     [7, 6, 5, 4, 3, 2],
     [0, 1],
   ].forEach((stops, k) => {
     const gradient = c.createLinearGradient(0, up, 0, up - size / 2);
-    stops.forEach((s, i) => gradient.addColorStop(i / (stops.length - 1), hex(colours[s])));
+    stops.forEach((s, i) => gradient.addColorStop(i / (stops.length - 1), hex(colors[s])));
     c.fillStyle = gradient;
     c.fillText(layers[k], left, up);
   });
@@ -284,9 +282,9 @@ function framed(c, shows, size, rim) {
       image.data[4 * i + k] += (WHITE[k] - image.data[4 * i + k]) * whites[i];
   c.putImageData(image, 0, 0);
 }
-// A canvas with what is on this one in a band width px wide of colour rgb ([r, g, b]), filling gaps
+// A canvas with what is on this one in a band width px wide of color rgb ([r, g, b]), filling gaps
 // up to 2 × close px wide, across px more room left and right of it and up px above and below;
-// then splash(c, edge, top) may paint more in that colour under it, put top px down: edge(y, d)
+// then splash(c, edge, top) may paint more in that color under it, put top px down: edge(y, d)
 // is the band's outermost px in row y on the left (d = -1) or right (1).
 function band(canvas, width, rgb, across = 0, splash, close = 0, up = 0) {
   const [padX, padY] = [across, up].map((more) => Math.ceil(width + close + more) + 1);
@@ -365,7 +363,7 @@ const SPLASH = {
 // same for the same text, at any size.
 const seedOf = (text) =>
   ([...text].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 2147483647, 7) % 2147483646) + 1;
-// A canvas with what is on this one (letters size px) in a band of colour rgb (0xrrggbb, LINE; or
+// A canvas with what is on this one (letters size px) in a band of color rgb (0xrrggbb, LINE; or
 // bands of a list of them, inside out), joined over gaps up to JOIN px per px of the letters wide,
 // unless splash is false splashed out at both ends (SPLASH) as seed (seedOf) says (the dots of
 // umlauts over px above them aside): each end made flush, and from it tongues fanning out, bent,
@@ -373,10 +371,10 @@ const seedOf = (text) =>
 function outlined(canvas, size, rgb, over, splash, seed, short = 1) {
   const { high, wall, lengths, start, end, fan, bend } = SPLASH;
   const reach = SPLASH.reach * short;
-  // With more colours (rgb a list), a THIN band of each round the one before.
-  const colours = [rgb].flat().map((rgb) => [rgb >> 16, (rgb >> 8) & 255, rgb & 255]);
-  const width = (colours.length > 1 ? THIN : LINE) * size;
-  for (const inner of colours.slice(0, -1))
+  // With more colors (rgb a list), a THIN band of each round the one before.
+  const colors = [rgb].flat().map((rgb) => [rgb >> 16, (rgb >> 8) & 255, rgb & 255]);
+  const width = (colors.length > 1 ? THIN : LINE) * size;
+  for (const inner of colors.slice(0, -1))
     canvas = band(canvas, width, inner, 0, undefined, (JOIN * size) / 2);
   canvas = trim(canvas);
   const h = canvas.height - over; // its letters', without the dots over px above them
@@ -426,17 +424,17 @@ function outlined(canvas, size, rgb, over, splash, seed, short = 1) {
   const across = splash ? (1.1 * reach + start) * h : 0;
   const spread = high + bend / 2 + Math.sin(fan / 2 + 0.1) * 1.1 * reach; // from the middle
   const up = splash ? Math.max(0, (spread - 0.5) * h) : 0;
-  const last = colours.at(-1);
+  const last = colors.at(-1);
   return band(canvas, width, last, across, splash ? splashed : undefined, (JOIN * size) / 2, up);
 }
 // Px high of a whole car's side, and of its margin round the letters in Honk and in the other font.
 const [CAR, MARGIN, CHERRY_MARGIN] = [160, 5, 3];
 const PAINT = 120; // px of a whole car's letters when painted: about as big as they end up
-// Of a car's length, kept free at each end: in curves its neighbour's covers it.
+// Of a car's length, kept free at each end: in curves its neighbor's covers it.
 const END = 0.028;
 // A canvas with a piece in look at size px (with slab, back as a slab behind it: slab), in Honk's
 // palette honk or else as the graffiti in font (Cherry Bomb One if none), with face, faces,
-// letters, ink, rim and cut as src/graffiti.js's STYLES says, or with plain all that colour
+// letters, ink, rim and cut as src/graffiti.js's STYLES says, or with plain all that color
 // (plainOf, thick), outlined (outline, splash, short); and in px how far the dots of its umlauts
 // stand above its letters (over), and those of its font's (lift).
 function pieceOf(
@@ -475,9 +473,9 @@ function pieceOf(
   return { art, over, lift };
 }
 // A canvas with text at size px in font (a family, Cherry Bomb One if none), its letters all in
-// colour (0xrrggbb), with thick thickened by that much of size all round, nothing round them; each
+// color (0xrrggbb), with thick thickened by that much of size all round, nothing round them; each
 // line of it (\n) size px below the one before, all in the middle.
-function plainOf(text, size, font = "Cherry Bomb One", colour, thick = 0) {
+function plainOf(text, size, font = "Cherry Bomb One", color, thick = 0) {
   const canvas = sheet();
   const c = canvas.getContext("2d");
   const lines = text.split("\n");
@@ -491,7 +489,7 @@ function plainOf(text, size, font = "Cherry Bomb One", colour, thick = 0) {
   canvas.height =
     Math.ceil(top + (lines.length - 1) * size + m.at(-1).actualBoundingBoxDescent) + 2 * pad;
   c.font = `${size}px "${font}"`;
-  const ink = hex(colour);
+  const ink = hex(color);
   Object.assign(c, { fillStyle: ink, strokeStyle: ink, lineWidth: 2 * grown, lineJoin: "round" });
   lines.forEach((line, k) => {
     const [x, y] = [
@@ -505,8 +503,8 @@ function plainOf(text, size, font = "Cherry Bomb One", colour, thick = 0) {
 }
 // A canvas with look at size px (pieceOf; with back, a slab behind it).
 export const art = ({ back, ...look }, size) => pieceOf(look, size, back).art;
-// A whole car's side (src/graffiti.js, WHOLE_CARS), width by height metres: with back, its top
-// colour above a border falling to the right through the middle, its bottom one below; over it its
+// A whole car's side (src/graffiti.js, WHOLE_CARS), width by height meters: with back, its top
+// color above a border falling to the right through the middle, its bottom one below; over it its
 // piece (pieceOf) as big as fits, but drawn at most at scale most. Returns [its canvas, the scale
 // drawn at].
 export function carSide(look, width, height, most = Infinity) {

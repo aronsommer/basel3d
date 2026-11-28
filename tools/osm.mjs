@@ -48,7 +48,7 @@ export function toLV95({ lat, lon }) {
   ];
 }
 
-// Carriageway width in metres per highway type; links are narrower.
+// Carriageway width in meters per highway type; links are narrower.
 const ROAD_WIDTH = {
   motorway: 22,
   trunk: 18,
@@ -70,7 +70,7 @@ const ROAD_WIDTH = {
 };
 export const roadWidth = (highway = "") =>
   ROAD_WIDTH[highway.replace("_link", "")] * (highway.endsWith("_link") ? 0.6 : 1) || 0;
-export const SIDEWALK_WIDTH = 3; // metres added to roads at least 4 m wide
+export const SIDEWALK_WIDTH = 3; // meters added to roads at least 4 m wide
 
 export const onBridge = (tags) => Boolean(tags.bridge) && tags.bridge !== "no";
 

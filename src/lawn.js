@@ -2,7 +2,7 @@
 // child (tilted, sized and shifted a little each), a lighter green over the ground.
 import * as THREE from "three";
 
-const MOWER = 1.6; // metres wide, a lane
+const MOWER = 1.6; // meters wide, a lane
 const [WIDTH, HEIGHT] = [1024, 448]; // pixels of the drawing; its height across, to scale
 // The letters' lanes, each through points [x, y] in a box 1 wide and high, y down.
 const LETTERS = {
@@ -112,7 +112,7 @@ export function createLawn(word, [from, to], ground) {
   brush.clearRect(0, 0, EDGE, HEIGHT);
   brush.clearRect(WIDTH - EDGE, 0, EDGE, HEIGHT);
 
-  // A grid of points CELL metres apart on the ground under it, each where it is on the drawing.
+  // A grid of points CELL meters apart on the ground under it, each where it is on the drawing.
   const CELL = 2;
   const [ax, az] = [dx / length, dz / length]; // along; the top is towards az, -ax
   const [mx, mz] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];

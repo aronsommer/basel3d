@@ -6,7 +6,7 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 // The magenta of the check lines, their boxes in the menu and the museum's pins (style.css's
 // --magenta, src/main.js).
 export const MAGENTA = 0xff00ff;
-// Lines to check the ways of what moves (ticked in the menu): MAGENTA unless given a colour,
+// Lines to check the ways of what moves (ticked in the menu): MAGENTA unless given a color,
 // shown exactly (no tone mapping, as the trams' badges), 4 px wide, drawn over everything, with
 // fewer segments where straight (simplify). vertices: flat x, y, z of each segment's two ends.
 export function checkLines(vertices, color = MAGENTA) {
@@ -29,7 +29,7 @@ export function frameLines(geometry) {
   return lines;
 }
 
-const TOLERANCE = 0.3; // metres a simplified line strays at most from the points it leaves out
+const TOLERANCE = 0.3; // meters a simplified line strays at most from the points it leaves out
 
 // The segments (as for checkLines) with, along each run of them joined end to start, only the
 // points that lie further than TOLERANCE from the straight line between those kept

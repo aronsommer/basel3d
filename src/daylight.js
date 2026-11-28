@@ -1,5 +1,5 @@
 // Day or night, switched (set) and eased over FADE seconds: the sun's light (none at night) and the sky
-// light, the sky's and water's colours. The night is a mild dusk, blue, with stars, lit
+// light, the sky's and water's colors. The night is a mild dusk, blue, with stars, lit
 // windows and lamps; by day all is as it was before there were nights.
 import * as THREE from "three";
 
@@ -9,8 +9,8 @@ export const night = { value: 0 };
 // How bright what no light shines on is (the rails, the clouds), 1 by day.
 export const daylight = { value: 1 };
 
-// Day and night: the light's colour, strength and direction (towards it); the sky light's colours
-// from above and below and its strength; the sky's colours at the horizon and
+// Day and night: the light's color, strength and direction (towards it); the sky light's colors
+// from above and below and its strength; the sky's colors at the horizon and
 // overhead; daylight. The day's are those of old.
 const DAY = {
   light: [0xffdfb4, 2.7, [-1, 1, 1]],
@@ -26,11 +26,11 @@ const NIGHT = {
 };
 
 // sun, hemisphere: the lights; sky: its mesh (src/sky.js); water: the terrain's
-// water colours (its uniforms waterDark and waterLight); dim: unlit materials with a colour,
+// water colors (its uniforms waterDark and waterLight); dim: unlit materials with a color,
 // darkened with daylight; on: night from the start. { set(on): to night or day, update(dt) }.
 export function createDaylight({ sun, hemisphere, sky, water, dim = [], on = false }) {
   const dimmed = [water.waterDark.value, water.waterLight.value, ...dim.map((m) => m.color)].map(
-    (colour) => [colour, colour.clone()],
+    (color) => [color, color.clone()],
   );
   const [a, b] = [new THREE.Color(), new THREE.Color()];
   const [dayWay, nightWay] = [DAY, NIGHT].map(({ light }) => new THREE.Vector3(...light[2]));
@@ -49,7 +49,7 @@ export function createDaylight({ sun, hemisphere, sky, water, dim = [], on = fal
     mix(DAY.heaven[1], NIGHT.heaven[1], uniforms.zenith.value);
     uniforms.sun.value.copy(sun.position);
     daylight.value = number(DAY.daylight, NIGHT.daylight);
-    for (const [colour, day] of dimmed) colour.copy(day).multiplyScalar(daylight.value);
+    for (const [color, day] of dimmed) color.copy(day).multiplyScalar(daylight.value);
   }
   apply();
   return {

@@ -1,18 +1,18 @@
 // Water splashing up round the wheels of what drives on the Rhine: from under each of the four
 // wheels of each vehicle (RIM of its half length and width out from its middle) while it is on the
-// water and between SLOW and JUMP, RATE drops a second per wheel per metre a second, each from up
-// to SCATTER metres around it, flying on with part of its speed, out or in and up, each its own way
+// water and between SLOW and JUMP, RATE drops a second per wheel per meter a second, each from up
+// to SCATTER meters around it, flying on with part of its speed, out or in and up, each its own way
 // (LEAVE), so they fan out behind the wheel; falling back into the water. At most DROPS in the air,
 // one draw call.
 import * as THREE from "three";
 
-// SLOW, JUMP: metres per second; faster than JUMP it was put somewhere else, not driven there.
+// SLOW, JUMP: meters per second; faster than JUMP it was put somewhere else, not driven there.
 const [DROPS, RATE, SLOW, JUMP] = [800, 3, 1, 100];
 const RIM = [0.6, 0.85]; // of the half length, of the half width
-const SCATTER = 0.2; // metres
+const SCATTER = 0.2; // meters
 // How each drop leaves, at random between each pair: on with this share of the vehicle's speed
-// (what it does not take leaves it behind the wheel), metres a second out of the vehicle's side
-// (less than 0: in), and up per metre a second of up (the least, and more per metre a second of
+// (what it does not take leaves it behind the wheel), meters a second out of the vehicle's side
+// (less than 0: in), and up per meter a second of up (the least, and more per meter a second of
 // speed).
 const LEAVE = { carry: [0.3, 0.8], out: [-0.5, 1.2], up: [0.4, 1.6], least: 1.1, fast: 0.05 };
 
@@ -26,7 +26,7 @@ export function createSplash(vehicles, onWater, level) {
     new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(drops, 3)),
     new THREE.PointsMaterial({
       color: 0xd8ecff, // as the fire truck's water (src/firetruck.js)
-      size: 0.15, // metres
+      size: 0.15, // meters
       transparent: true,
       opacity: 0.8,
       depthWrite: false,

@@ -478,7 +478,7 @@ p {
   border: 0;
   border-top: 1px solid rgba(255, 255, 255, 0.3);
 }
-/* Neutral but the boxes of the magenta check lines (each tram line's box takes its colour). */
+/* Neutral but the boxes of the magenta check lines (each tram line's box takes its color). */
 #menu input[data-kind] {
   accent-color: var(--magenta);
 }
@@ -828,7 +828,7 @@ p {
 }
 /* How many buildings and bridges are still standing (showCount in src/main.js), a line each:
    an icon, then the number with all digits equally wide, so they stay in place. Bold and white
-   in a soft shadow of the buttons' glass colour, without a background; both lines about as tall
+   in a soft shadow of the buttons' glass color, without a background; both lines about as tall
    as the menu (36px), the line so low that the roof's tip is the top. 14px, the only size
    besides 10, 12 and 18px: 12px reads too small here, 18px too big. */
 #counter {

@@ -54,7 +54,7 @@ const ORANGE = 0xf08a1c;
 const PINK = 0xf28fb0;
 const GIRAFFE = 0xd9a441;
 const PATCH = 0x8a5a2b;
-const GREY = 0x8c8c8c;
+const GRAY = 0x8c8c8c;
 const HIPPO = 0x7d6a72;
 const SEAL = 0x6b6560;
 const RHINO = 0x8a8178;
@@ -79,8 +79,8 @@ const eyes = (w, d, x, y, z, color = BLACK) =>
   [-1, 1].map((s) => part(box(w, w, d), color, [s * x, y, z]));
 
 // The kinds, facing +z: body, what stays still; swing, what turns about x (or axis) at pivot (rest + amount ·
-// sin(speed · seconds) radians); ring: metres round their place they go on at pace metres a second,
-// waddling on land or bobbing in water; hop: metres it hops up, twice a second; lift: metres
+// sin(speed · seconds) radians); ring: meters round their place they go on at pace meters a second,
+// waddling on land or bobbing in water; hop: meters it hops up, twice a second; lift: meters
 // raised, so more shows above the water (or
 // lowered, to stand in it).
 // A flamingo on two legs, or on one, the other tucked up till it flees.
@@ -133,13 +133,13 @@ const wolfHead = mergeGeometries([
   ...eyes(0.03, 0.02, 0.07, 0.25, 0.26, 0xd8b030),
 ]);
 // A swan's body and its neck with the head (both facing +z): white with an orange beak, or young,
-// grey with a dark one. Its legs (SWAN_LEG: thick, long, either side, from y up to their hips)
+// gray with a dark one. Its legs (SWAN_LEG: thick, long, either side, from y up to their hips)
 // hang from under its body, tucked up in the water. The same swans everywhere: here, by the old
 // man (createSwans) and on the Rhine (src/swimmers.js).
 export const SWAN_LEG = [0.05, 0.3, 0.1, -0.375];
-const swanColours = (young) => (young ? [0x8a8278, 0x4a4545] : [WHITE, ORANGE]);
+const swanColors = (young) => (young ? [0x8a8278, 0x4a4545] : [WHITE, ORANGE]);
 const swanBody = (young) => {
-  const [color] = swanColours(young);
+  const [color] = swanColors(young);
   return [
     part(box(0.45, 0.35, 0.9), color, [0, 0.1, 0]),
     part(box(0.25, 0.15, 0.25).rotateX(0.5), color, [0, 0.3, -0.45]), // tail
@@ -147,7 +147,7 @@ const swanBody = (young) => {
   ];
 };
 const swanNeck = (young) => {
-  const [color, beak] = swanColours(young);
+  const [color, beak] = swanColors(young);
   return [
     part(box(0.08, 0.5, 0.08).rotateX(-0.2), color, [0, 0.45, 0.35]), // neck
     part(box(0.1, 0.1, 0.2), color, [0, 0.72, 0.42]), // head
@@ -356,18 +356,18 @@ export const KINDS = {
   },
   elephant: {
     body: [
-      part(box(1.8, 1.8, 3), GREY, [0, 2, 0]),
-      ...legs(0.55, 1.3, 0.6, 1, GREY),
-      part(box(1.2, 1.2, 1), GREY, [0, 2.5, 1.9]), // head
+      part(box(1.8, 1.8, 3), GRAY, [0, 2, 0]),
+      ...legs(0.55, 1.3, 0.6, 1, GRAY),
+      part(box(1.2, 1.2, 1), GRAY, [0, 2.5, 1.9]), // head
       ...[-1, 1].map((x) =>
         part(box(0.1, 1.3, 1.1).rotateY(x * 0.6), 0x7a7a7a, [x * 0.9, 2.5, 1.6]),
       ), // ears
       ...[-1, 1].map((x) => part(box(0.12, 0.12, 0.7).rotateX(0.5), WHITE, [x * 0.35, 1.9, 2.5])), // tusks
       ...eyes(0.12, 0.12, 0.55, 2.75, 2.4),
-      ...tail([2.35, -1.55], [1.45, -1.55], part(box(0.1, 0.9, 0.1), GREY, [0, 1.9, -1.55])),
+      ...tail([2.35, -1.55], [1.45, -1.55], part(box(0.1, 0.9, 0.1), GRAY, [0, 1.9, -1.55])),
     ],
     swing: {
-      geometry: part(new THREE.CylinderGeometry(0.12, 0.2, 1.7, 6), GREY, [0, -0.85, 0]), // trunk
+      geometry: part(new THREE.CylinderGeometry(0.12, 0.2, 1.7, 6), GRAY, [0, -0.85, 0]), // trunk
       pivot: [0, 2.3, 2.35],
       amount: 0.35,
       speed: 1.2,
@@ -662,7 +662,7 @@ const [SWING, SPEED, STEP, EASE] = [0.5, 0.5, 6, 8];
 export { STEP, SWING }; // as a swan's legs swing (src/swimmers.js)
 const [TAIL, WAG, FAST] = [0.3, 2, 10];
 
-// Metres round each kind (before BIG and its size), kept clear of trees and of traffic as it flees.
+// Meters round each kind (before BIG and its size), kept clear of trees and of traffic as it flees.
 const REACH = {
   giraffe: 1.6,
   elephant: 2.2,
@@ -695,7 +695,7 @@ const REACH = {
   wisent: 1.5,
 };
 
-// Each group: its animals as [kind, x, z (metres from its place, facing along its heading, before
+// Each group: its animals as [kind, x, z (meters from its place, facing along its heading, before
 // BIG), radians turned from it (on a ring: where on it), size].
 const ring = (kind, count, big) =>
   [...Array(count)].map((_, k) => [kind, 0, 0, (-k * 2 * Math.PI) / count, k ? 1 : big]);
@@ -832,7 +832,7 @@ const GROUPS = {
 };
 
 // The groups at their places ({ group, x, z, heading }); ground(x, z): the height there; clear(x,
-// z, r): whether no tree reaches within r metres; danger: what they flee from (createFlight). Each
+// z, r): whether no tree reaches within r meters; danger: what they flee from (createFlight). Each
 // animal stands at the nearest spot clear of trees (a ring's middle so the whole ring is); returns
 // { meshes, update(seconds, dt) }: per place, per body and per neck geometry one mesh, its
 // instances the animals with it, in one draw call. Fleeing, one stands on its legs (those in the
@@ -1029,16 +1029,16 @@ export function createZoo(places, ground, clear, danger) {
   };
 }
 
-// Where a swan's neck turns: at its base; radians it dips, its beak then on the water BEAK metres
+// Where a swan's neck turns: at its base; radians it dips, its beak then on the water BEAK meters
 // ahead of the swan (before its size).
 const NECK = [0, 0.2, 0.38];
 const DIP = 1.6;
 const BEAK = 0.87;
-// Seconds a piece of bread flies, metres it rises in its arc, seconds a peck takes.
+// Seconds a piece of bread flies, meters it rises in its arc, seconds a peck takes.
 const FLY = 1;
 const ARC = 1.5;
 const PECK = 1;
-// Swans at places ({ x, y, z, heading, size, young: grey }), fed bread tossed from a point (a
+// Swans at places ({ x, y, z, heading, size, young: gray }), fed bread tossed from a point (a
 // Vector3) every period seconds from first on, to each in turn, while feeding() (none tossed
 // else); each pecks its piece where it lands, ahead of it. Fleeing from danger (createFlight), off
 // its place on its legs on ground(x, z), facing its way, they swinging as it goes. Returns

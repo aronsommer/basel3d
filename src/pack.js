@@ -21,8 +21,8 @@ export class Packed {
   }
 }
 
-// The points of public/<kind>s.bin (tools/paths.mjs) as Float32 x, y, z in metres: stored in
-// tenths of a metre, each as how its step from the point before changed.
+// The points of public/<kind>s.bin (tools/paths.mjs) as Float32 x, y, z in meters: stored in
+// tenths of a meter, each as how its step from the point before changed.
 export function unpackPoints(buffer) {
   const packed = new Packed(new Uint8Array(buffer));
   const points = new Float32Array(packed.number() * 3);

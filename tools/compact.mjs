@@ -17,7 +17,7 @@ const doc = await io.read(join(PUBLIC, "basel.glb"));
 
 // Per mesh { scale, shift, normalized, buildings: Map from a building number to { roof, wall:
 // [x, y, z, …] as stored, three corners per triangle; range: per wall triangle its wall's bottom
-// and top and the building's foot (_WALL); colour: { roof, wall: RGBA } } }.
+// and top and the building's foot (_WALL); color: { roof, wall: RGBA } } }.
 const meshes = [];
 for (const node of doc.getRoot().listNodes()) {
   const mesh = node.getMesh();
@@ -30,17 +30,17 @@ for (const node of doc.getRoot().listNodes()) {
     normalized = position.getNormalized();
     const positions = position.getArray();
     const numbers = primitive.getAttribute("_BUILDING").getArray();
-    const colours = primitive.getAttribute("COLOR_0").getArray();
+    const colors = primitive.getAttribute("COLOR_0").getArray();
     const ranges = primitive.getAttribute("_WALL")?.getArray();
     primitive
       .getIndices()
       .getArray()
       .forEach((i, corner) => {
         if (!buildings.has(numbers[i]))
-          buildings.set(numbers[i], { roof: [], wall: [], range: [], colour: {} });
+          buildings.set(numbers[i], { roof: [], wall: [], range: [], color: {} });
         const b = buildings.get(numbers[i]);
         b[kind].push(...positions.subarray(i * 3, i * 3 + 3));
-        b.colour[kind] ??= colours.slice(i * 4, i * 4 + 4);
+        b.color[kind] ??= colors.slice(i * 4, i * 4 + 4);
         if (ranges && corner % 3 === 0) b.range.push(...ranges.slice(i * 4, i * 4 + 3));
       });
   }
@@ -49,7 +49,7 @@ for (const node of doc.getRoot().listNodes()) {
 
 // Per mesh its buildings: { x, z, foot, vertices: [[x, y, z], …] in order of x, z, y, roof: its
 // triangles (vertex numbers), walls: [{ bottom, top, triangles }] per bottom and top (_WALL),
-// base: its foot there, colour }.
+// base: its foot there, color }.
 for (const mesh of meshes) {
   const records = [];
   for (const b of mesh.buildings.values()) {
@@ -105,17 +105,17 @@ for (const mesh of meshes) {
         .sort((p, q) => p.bottom - q.bottom || p.top - q.top)
         .map((w) => ({ ...w, triangles: order(w.triangles) })),
       base: b.range[2] ?? 0,
-      colour: [...(b.colour.roof ?? [0, 0, 0]).slice(0, 3), ...(b.colour.wall ?? [0, 0, 0, 0])],
+      color: [...(b.color.roof ?? [0, 0, 0]).slice(0, 3), ...(b.color.wall ?? [0, 0, 0, 0])],
     });
   }
-  // Neighbours after each other (rows of 3000 steps, each from west to east), so their distances
+  // Neighbors after each other (rows of 3000 steps, each from west to east), so their distances
   // are small. The meshes one after the other, this is the buildings' numbering in the viewer.
   const row = (r) => Math.floor(r.z / 3000);
   mesh.records = records.sort((p, q) => row(p) - row(q) || p.x - q.x || p.z - q.z);
 }
 
 const streams = [...Array(9)].map(() => new Bytes());
-const [head, xs, zs, columns, heights, ranks, walls, triangles, colours] = streams;
+const [head, xs, zs, columns, heights, ranks, walls, triangles, colors] = streams;
 for (const { records } of meshes) {
   let [lastX, lastZ, lastFoot] = [0, 0, 0];
   for (const r of records) encode(r);
@@ -168,7 +168,7 @@ for (const { records } of meshes) {
         triangles.number(list[i + 2] - list[i]);
         last = list[i];
       }
-    colours.list.push(...r.colour);
+    colors.list.push(...r.color);
   }
 }
 
@@ -186,18 +186,9 @@ writeFileSync(join(PUBLIC, "basel.bin"), file);
 const mb = (n) => `${(n / 1e6).toFixed(2)} MB`;
 const zipped = (bytes) => mb(gzipSync(bytes, { level: 9 }).length);
 console.log(`${meshes.reduce((sum, m) => sum + m.records.length, 0)} buildings`);
-[
-  "meshes",
-  "head",
-  "x",
-  "z",
-  "columns",
-  "heights",
-  "ranks",
-  "walls",
-  "triangles",
-  "colours",
-].forEach((name, i) => console.log(name.padEnd(10), mb(parts[i].length), "gzip", zipped(parts[i])));
+["meshes", "head", "x", "z", "columns", "heights", "ranks", "walls", "triangles", "colors"].forEach(
+  (name, i) => console.log(name.padEnd(10), mb(parts[i].length), "gzip", zipped(parts[i])),
+);
 console.log(`basel.bin ${mb(file.length)}, gzip ${zipped(file)}`);
 const old = readFileSync(join(PUBLIC, "basel.glb"));
 console.log(`basel.glb ${mb(old.length)}, gzip ${zipped(old)}`);

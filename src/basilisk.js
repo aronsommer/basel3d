@@ -1,4 +1,4 @@
-// The basilisk, standing or flown, hovering when stopped (src/main.js). Facing +z, in metres.
+// The basilisk, standing or flown, hovering when stopped (src/main.js). Facing +z, in meters.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { part, profile } from "./parts.js";
@@ -732,10 +732,10 @@ export function createBasilisk(x, y, z, heading, size, level) {
     ride,
     speed: 50,
     turn: 1,
-    lift: 25, // metres
+    lift: 25, // meters
     climb: 0.35,
     low: 0,
-    nose: 60, // metres
+    nose: 60, // meters
     breathe: () => (breathed = last),
     launchers: [mouth, mouth],
     fireballs: true,

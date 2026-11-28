@@ -5,12 +5,12 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export const peopleTime = { value: 0 }; // seconds
 
-// The colours of a look ({ skin, hair, top, bottom, shoes, hat }, as 0xrrggbb), by slot, then
-// white, black and grey, the same for all (eyes, metal); a dog's fur is its skin, its ears, eyes
+// The colors of a look ({ skin, hair, top, bottom, shoes, hat }, as 0xrrggbb), by slot, then
+// white, black and gray, the same for all (eyes, metal); a dog's fur is its skin, its ears, eyes
 // and nose its hair.
-const SLOTS = ["skin", "hair", "top", "bottom", "shoes", "hat", "white", "black", "grey"];
+const SLOTS = ["skin", "hair", "top", "bottom", "shoes", "hat", "white", "black", "gray"];
 // What a look may have: its head (short hair, long hair, a cap with its peak ahead or back, or a
-// beanie, all of hat colour), a long dress (of bottom colour) and its face (glasses or
+// beanie, all of hat color), a long dress (of bottom color) and its face (glasses or
 // sunglasses, black) and forearm crutches with a plaster cast on the right lower leg.
 const OPTIONS = [
   "hair",
@@ -28,7 +28,7 @@ const OPTIONS = [
 const LEG = 0.45;
 const ARM = 0.35;
 // Radians running: the legs swing by RUN_LEG each way, the arms by RUN_ARM around RUN_FORWARD
-// ahead; metres it bounces up each step.
+// ahead; meters it bounces up each step.
 const [RUN_LEG, RUN_ARM, RUN_FORWARD, BOUNCE] = [0.75, 0.7, 0.3, 0.06];
 // Radians fleeing: the arms UP_ARM ahead (up over the head), flailing by FLAIL each way.
 export const UP_ARM = 2.7;
@@ -100,29 +100,29 @@ const POSES = [
 const SHOULDERS = [0.6, 1.2, 0.6];
 const CRUTCH = [0.2, 0.3];
 const CAST = 0.3;
-// Lying on the back: tilted about its own x after the heading, its back on the ground (LIE metres
+// Lying on the back: tilted about its own x after the heading, its back on the ground (LIE meters
 // up), turned round, so it lies from its place along the heading, the head furthest.
 const LYING = new Set(["lie", "up", "angel"]);
 const LIE = 0.12;
-// Metres up where they turn, by limb: legs, arms, a dog's legs, a wheelchair's wheels (by its phase,
+// Meters up where they turn, by limb: legs, arms, a dog's legs, a wheelchair's wheels (by its phase,
 // rolling), the arms of one sitting in it (walking, pushing the rims: ROW radians ahead, either way,
 // strokes per turn of the wheels).
 export const PIVOTS = [0.9, 1.41, 0.34, 0.34, 1.15];
-// Metres up the hanging arms end, at the hands (every body's but night's).
+// Meters up the hanging arms end, at the hands (every body's but night's).
 export const HAND_Y = 0.87;
-// Where a point of an arm, y metres up and z ahead as built, is with the arm turned a radians
+// Where a point of an arm, y meters up and z ahead as built, is with the arm turned a radians
 // about the shoulders as the shader turns it (negative: ahead): [y, z].
 export function turnArm(a, y, z = 0) {
   const [py, pz] = [y - PIVOTS[1], z];
   return [PIVOTS[1] + py * Math.cos(a) - pz * Math.sin(a), py * Math.sin(a) + pz * Math.cos(a)];
 }
-// Metres up the handles of a pram, a buggy and a wheelchair; pushing, the arms PUSH radians ahead
+// Meters up the handles of a pram, a buggy and a wheelchair; pushing, the arms PUSH radians ahead
 // to them.
 const HANDLES = 1.02;
 const PUSH = Math.acos((PIVOTS[1] - HANDLES) / (PIVOTS[1] - HAND_Y));
 const ROW = [0.35, 0.45, 2];
-export const WHEEL = 0.33; // metres, a wheelchair's wheels' radius
-// Metres a body sits lower than it stands: its legs, turned ahead, on the ground.
+export const WHEEL = 0.33; // meters, a wheelchair's wheels' radius
+// Meters a body sits lower than it stands: its legs, turned ahead, on the ground.
 const SEAT = 0.81;
 const LEAN = 0.45;
 // Tossing, sitting: the right arm's radians ahead, swinging either way.
@@ -139,8 +139,8 @@ export const TOSS_HAND = (() => {
 })();
 // How much longer the arms reach while swimming upright (pose swim), to the bag ahead.
 export const REACH_ARMS = 1.4;
-// Piping (pose pipe): the piccolo's middle (y, z) under the mouth (src/fasnacht.js); metres up
-// where the arms bend (the elbow), the forearms' radians up there, and per metre of forearm metres
+// Piping (pose pipe): the piccolo's middle (y, z) under the mouth (src/fasnacht.js); meters up
+// where the arms bend (the elbow), the forearms' radians up there, and per meter of forearm meters
 // to the right, the left arm's and the right's, onto the piccolo; the arms' radians ahead
 // (PIPE_ARM). The bend and PIPE_ARM bring the hands' ends to the piccolo.
 export const PICCOLO = [1.57, 0.25];
@@ -168,7 +168,7 @@ export const TOSS = 1.5;
 export const TWIST = 0.4;
 
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-// A part at [x, y, z] in a colour slot; limb: ±1 a leg, ±2 an arm (±2.5 its forearm, which piping
+// A part at [x, y, z] in a color slot; limb: ±1 a leg, ±2 an arm (±2.5 its forearm, which piping
 // bends up), ±3 a dog's leg, 4 a wheelchair's wheel, 5 an arm in a wheelchair, the sign its side (or for a dog's leg its
 // pair, the diagonal ones moving together); shown only with one of these options, if any given.
 function piece(geometry, slot, [x, y, z], limb = 0, options = []) {
@@ -191,7 +191,7 @@ const heads = (y) => [
   piece(box(0.2, 0.02, 0.12), "hat", [0, y - 0.01, -0.19], 0, ["backcap"]),
   piece(box(0.25, 0.14, 0.27), "hat", [0, y + 0.03, -0.01], 0, ["beanie"]),
 ];
-// A person's face on a head w metres wide whose front is at z: eyes at y, white with black pupils,
+// A person's face on a head w meters wide whose front is at z: eyes at y, white with black pupils,
 // a smiling mouth below them; over the eyes glasses or sunglasses: thick frames round them,
 // meeting between them, or dark lenses over them, both with temples along the head's sides and a
 // top bar on to them.
@@ -227,15 +227,15 @@ function face(y, z, w) {
   ];
 }
 
-// Forearm crutches on arms x metres out, their forearms fore wide: one pole from the ground up
+// Forearm crutches on arms x meters out, their forearms fore wide: one pole from the ground up
 // behind the forearm to a cuff open ahead (behind it as deep as the pole, on its sides), a grip
 // ahead from the pole just under the hand; and a plaster cast on the right lower leg (and foot), x
-// metres out and w wide: with the option "crutches".
+// meters out and w wide: with the option "crutches".
 const crutches = (arm, fore, leg, w) => [
   piece(box(w + 0.04, 0.42, w + 0.06), "white", [leg, 0.3, 0], 1, ["crutches"]),
   piece(box(w + 0.01, 0.1, 0.3), "white", [leg, 0.05, 0.03], 1, ["crutches"]),
   ...[-1, 1].flatMap((s) => [
-    piece(box(0.035, 1.125, 0.035), "grey", [s * arm, 0.5325, -0.08], 2 * s, ["crutches"]), // pole
+    piece(box(0.035, 1.125, 0.035), "gray", [s * arm, 0.5325, -0.08], 2 * s, ["crutches"]), // pole
     piece(box(0.03, 0.03, 0.1125), "black", [s * arm, 0.855, -0.00625], 2 * s, ["crutches"]), // grip
     piece(box(fore + 0.024, 0.05, 0.035), "black", [s * arm, 1.12, -0.08], 2 * s, ["crutches"]),
     ...[-1, 1].map((t) =>
@@ -261,7 +261,7 @@ const stroller = (parts) =>
           f * 0.25,
         ]),
       ),
-      piece(box(0.03, 0.03, 0.6), "grey", [s * 0.22, 0.3, 0]),
+      piece(box(0.03, 0.03, 0.6), "gray", [s * 0.22, 0.3, 0]),
     ]),
     piece(box(0.46, 0.04, 0.04), "black", [0, HANDLES, -0.38]),
     ...parts,
@@ -324,11 +324,11 @@ const BODIES = {
         [s * 0.34, PIVOTS[3], 0],
         4,
       ),
-      piece(box(0.02, 0.56, 0.04), "grey", [s * 0.365, PIVOTS[3], 0], 4), // spokes
-      piece(box(0.02, 0.04, 0.56), "grey", [s * 0.365, PIVOTS[3], 0], 4),
+      piece(box(0.02, 0.56, 0.04), "gray", [s * 0.365, PIVOTS[3], 0], 4), // spokes
+      piece(box(0.02, 0.04, 0.56), "gray", [s * 0.365, PIVOTS[3], 0], 4),
       piece(box(0.04, 0.12, 0.12), "black", [s * 0.21, 0.06, 0.45]), // caster
-      piece(box(0.03, 0.45, 0.03), "grey", [s * 0.21, 0.3, 0.38]),
-      piece(box(0.03, 0.5, 0.03), "grey", [s * 0.21, 0.78, -0.15]),
+      piece(box(0.03, 0.45, 0.03), "gray", [s * 0.21, 0.3, 0.38]),
+      piece(box(0.03, 0.5, 0.03), "gray", [s * 0.21, 0.78, -0.15]),
       piece(box(0.05, 0.035, 0.14), "black", [s * 0.22, HANDLES, -0.2]), // handle
       piece(box(0.15, 0.16, 0.47), "bottom", [s * 0.1, 0.6, 0.18]), // thigh
       piece(box(0.14, 0.4, 0.15), "bottom", [s * 0.1, 0.4, 0.42]),
@@ -336,32 +336,32 @@ const BODIES = {
       piece(box(0.13, 0.2, 0.15), "top", [s * 0.28, 1.05, 0], 5),
       piece(box(0.1, 0.42, 0.12), "skin", [s * 0.28, 0.74, 0.02], 5),
     ]),
-    piece(box(0.44, 0.04, 0.44), "grey", [0, 0.5, 0.1]), // seat
+    piece(box(0.44, 0.04, 0.44), "gray", [0, 0.5, 0.1]), // seat
     piece(box(0.42, 0.45, 0.03), "black", [0, 0.8, -0.14]), // back
-    piece(box(0.34, 0.03, 0.16), "grey", [0, 0.1, 0.48]), // footrest
+    piece(box(0.34, 0.03, 0.16), "gray", [0, 0.1, 0.48]), // footrest
     piece(box(0.42, 0.6, 0.24), "top", [0, 0.87, 0]),
     piece(box(0.1, 0.08, 0.1), "skin", [0, 1.22, 0]),
     piece(box(0.22, 0.26, 0.24), "skin", [0, 1.38, 0]),
     ...face(1.41, 0.12, 0.22),
     ...heads(1.51),
   ]),
-  // A pram of hat colour, open behind to the one pushing it: the baby lying under its hood ahead,
+  // A pram of hat color, open behind to the one pushing it: the baby lying under its hood ahead,
   // a white blanket over it.
   pram: stroller([
     piece(box(0.42, 0.32, 0.62), "hat", [0, 0.6, 0.02]),
     piece(box(0.42, 0.3, 0.25), "hat", [0, 0.9, 0.21]), // hood
     piece(box(0.36, 0.02, 0.36), "white", [0, 0.77, -0.08]),
     piece(box(0.12, 0.1, 0.1), "skin", [0, 0.8, 0.12]),
-    ...[-1, 1].map((s) => piece(box(0.03, 0.27, 0.03), "grey", [s * 0.2, 0.9, -0.36])),
+    ...[-1, 1].map((s) => piece(box(0.03, 0.27, 0.03), "gray", [s * 0.2, 0.9, -0.36])),
   ]),
-  // A buggy of hat colour, its child sitting in it facing ahead under its hood, its feet on a rest.
+  // A buggy of hat color, its child sitting in it facing ahead under its hood, its feet on a rest.
   buggy: stroller([
     piece(box(0.34, 0.04, 0.3), "hat", [0, 0.45, 0.02]), // seat
     piece(box(0.34, 0.5, 0.04), "hat", [0, 0.7, -0.15]),
     piece(box(0.38, 0.04, 0.34), "hat", [0, 1.08, -0.04]), // hood
-    piece(box(0.3, 0.02, 0.1), "grey", [0, 0.27, 0.24]),
+    piece(box(0.3, 0.02, 0.1), "gray", [0, 0.27, 0.24]),
     ...[-1, 1].flatMap((s) => [
-      piece(box(0.03, 0.74, 0.03), "grey", [s * 0.2, 0.65, -0.36]),
+      piece(box(0.03, 0.74, 0.03), "gray", [s * 0.2, 0.65, -0.36]),
       piece(box(0.08, 0.08, 0.22), "bottom", [s * 0.06, 0.51, 0.08]), // thigh
       piece(box(0.07, 0.2, 0.08), "bottom", [s * 0.06, 0.4, 0.19]),
       piece(box(0.08, 0.05, 0.12), "shoes", [s * 0.06, 0.3, 0.22]),
@@ -372,7 +372,7 @@ const BODIES = {
     piece(box(0.17, 0.05, 0.17), "hair", [0, 0.96, -0.05]),
     ...face(0.88, 0.04, 0.16),
   ]),
-  // A football kit: a shirt (top) with sleeves of the socks' colour (hat), shorts (bottom), socks
+  // A football kit: a shirt (top) with sleeves of the socks' color (hat), shorts (bottom), socks
   // and boots (shoes).
   player: mergeGeometries([
     ...[-1, 1].flatMap((s) => [
@@ -448,7 +448,7 @@ export const mix = (lists, n) =>
     Object.fromEntries(Object.entries(lists).map(([key, list]) => [key, list[k % list.length]])),
   );
 
-// Per instance: colours (0xrrggbb, exact in a float) look = skin, hair, top, bottom and more =
+// Per instance: colors (0xrrggbb, exact in a float) look = skin, hair, top, bottom and more =
 // shoes, hat, the bits of its OPTIONS, the index of its pose (POSES); phase, radians of the walk,
 // or the arms' own phase while standing. Parts shown only with options it lacks collapse to a point.
 const material = new THREE.MeshLambertMaterial({ flatShading: true });
@@ -588,11 +588,11 @@ material.onBeforeCompile = (shader) => {
 
 // The crowds whose figures flee from traffic (dodge).
 const fleeing = [];
-// Fleeing: running RUN metres per second, at most REACH metres from its place (or, loose, from
-// where it is; on a roof, round it ROOF metres out), back after CALM
-// seconds calm at its way's end, at BACK metres per second; radians of the run, of the walk per
-// metre (STRIDE); standing, it turns SPIN radians per second to face its place.
-// Each figure has its own pace (RUN and BACK times 0.6 to 1.4), CALM times 0.4 to 1.6, metres
+// Fleeing: running RUN meters per second, at most REACH meters from its place (or, loose, from
+// where it is; on a roof, round it ROOF meters out), back after CALM
+// seconds calm at its way's end, at BACK meters per second; radians of the run, of the walk per
+// meter (STRIDE); standing, it turns SPIN radians per second to face its place.
+// Each figure has its own pace (RUN and BACK times 0.6 to 1.4), CALM times 0.4 to 1.6, meters
 // beyond a danger (0 to AHEAD more) and radians its way out turns (up to TURN either way), so they
 // do not move as one.
 const RUN = 7;
@@ -606,7 +606,7 @@ const AHEAD = 4;
 const TURN = 0.6;
 const SPIN = 6;
 // The loose (flight) go back HOMEWARD times as fast, after a HOMEWARD-th of the wait, but stay
-// where they are while danger is within WARY metres more than their room.
+// where they are while danger is within WARY meters more than their room.
 const [HOMEWARD, WARY] = [3, 10];
 // Radians the loose flee off straight across a danger towards where it goes, each 0.8 to 1.2 times
 // this, so they run away from what chases them rather than round it.
@@ -649,7 +649,7 @@ export function createCrowd(body, count, flee = true) {
   };
   // Per figure: as placed, x, y, z, heading, phase, size, tilt and its pose; fleeing, how far it
   // is off that place (x, z), its heading, its phase beyond the placed one, the seconds it has
-  // been calm (0 while fleeing) and where off that place it goes (x, z); its pace, calm, metres
+  // been calm (0 while fleeing) and where off that place it goes (x, z); its pace, calm, meters
   // beyond a danger and turn, each 0 to 1.
   const home = new Float32Array(8 * count);
   const off = new Float32Array(7 * count);
@@ -696,18 +696,18 @@ export function createCrowd(body, count, flee = true) {
   };
 }
 
-// One fleeing dt seconds on, its place at x, y, z (off: at o, metres off it x, z, heading, phase
+// One fleeing dt seconds on, its place at x, y, z (off: at o, meters off it x, z, heading, phase
 // beyond the placed one, seconds calm, where off it it goes x, z; own: at f, its pace, calm, clear
-// and turn, each 0 to 1), speed times as fast (back times going back), taking up room metres round
+// and turn, each 0 to 1), speed times as fast (back times going back), taking up room meters round
 // it: in danger
 // (danger(x, y, z, reach, march, clear, turn, room, onward): null if none, else its way out
-// [x, z] within reach metres, [0, 0] if none, so always for reach 0; march: whether only vehicles
-// count; clear: extra metres beyond the danger; turn: radians the way turns off straight across
-// it, onward: towards where the danger goes) it runs that way out (within REACH and room metres of
+// [x, z] within reach meters, [0, 0] if none, so always for reach 0; march: whether only vehicles
+// count; clear: extra meters beyond the danger; turn: radians the way turns off straight across
+// it, onward: towards where the danger goes) it runs that way out (within REACH and room meters of
 // its place; loose, of where it is, and onward), sought anew once there or when its end is in
 // danger too; calm again, it walks back (loose, after a HOMEWARD-th of the wait, HOMEWARD times as
 // fast, and not while danger is within WARY); off its place but still, it turns to face it. The
-// metres it moved, -1 if it is at its place and calm.
+// meters it moved, -1 if it is at its place and calm.
 function flight(off, o, own, f, x, y, z, dt, danger, march, speed, back, room = 0, loose = false) {
   const homeward = loose ? HOMEWARD : 1;
   const pace = 0.6 + 0.8 * own[f];
@@ -747,9 +747,9 @@ function flight(off, o, own, f, x, y, z, dt, danger, march, speed, back, room = 
 }
 
 // One on a roof dt seconds on, as flight has it (off, own, its place, danger): in danger it runs
-// round its place ROOF metres out, ROUND times as fast as running, its own way round (by its
+// round its place ROOF meters out, ROUND times as fast as running, its own way round (by its
 // turn), from where it is (from its place, setting out its own way, by its clear); calm again for
-// its wait (CALM, by its calm), it walks back. The metres it moved, -1 if it is at its place and
+// its wait (CALM, by its calm), it walks back. The meters it moved, -1 if it is at its place and
 // calm.
 function circling(off, o, own, f, x, y, z, dt, danger) {
   const [ox, oz] = [off[o], off[o + 1]];
@@ -782,7 +782,7 @@ function circling(off, o, own, f, x, y, z, dt, danger) {
 
 // count things that flee as the figures do (flight), speed times as fast, from danger (as dodge
 // has it), loose (flight): as far as they are chased, waiting less and going back faster. (i, x,
-// y, z, dt, room) moves the i-th, its place at x, y, z, taking up room metres round it, dt seconds
+// y, z, dt, room) moves the i-th, its place at x, y, z, taking up room meters round it, dt seconds
 // on and gives its state as flight has it (x, z off its place, its heading, ...,
 // where off it it goes: x, z at 5, 6), null if at its place.
 export function createFlight(count, danger, speed = 1) {

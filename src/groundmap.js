@@ -5,13 +5,13 @@ import { Packed } from "./pack.js";
 import { readCity } from "./cityfile.js";
 
 const BRIGHTEST = 1.35; // the largest factor of the patches, as in tools/map.mjs
-// The shadows round the buildings: their roofs seen from above, blurred by this many metres,
+// The shadows round the buildings: their roofs seen from above, blurred by this many meters,
 // darken the ground by this share.
 const SHADOWS = [
   [1.5, 0.42],
   [5, 0.5],
 ];
-const MARGIN = 16; // metres round a tile whose roofs still shade it
+const MARGIN = 16; // meters round a tile whose roofs still shade it
 
 // The size × size values blurred by sigma pixels, nearly as a Gaussian blur does: three running
 // means each way, the edge's values repeated beyond it.
@@ -44,7 +44,7 @@ function blur(values, size, sigma) {
   return from;
 }
 
-// Sets covered to 1 for each of its size × size pixels (`pixel` metres wide, the first at x0, y0)
+// Sets covered to 1 for each of its size × size pixels (`pixel` meters wide, the first at x0, y0)
 // whose middle lies in one of the triangles [x, y, x, y, x, y, …].
 function cover(covered, triangles, size, pixel, x0, y0) {
   for (let t = 0; t < triangles.length; t += 6) {
@@ -75,7 +75,7 @@ function cover(covered, triangles, size, pixel, x0, y0) {
 // files: { map, soft, city } as ArrayBuffers (city may be missing: no shadows);
 // origin: the scene's x and z at the map's north-west corner; make: { canvas(width, height),
 // image(bytes): a promise of a drawable WebP image, Path2D, ImageData }.
-// Gives { chunk: metres across a tile, decks: the names ("column_row") of the tiles with bridge
+// Gives { chunk: meters across a tile, decks: the names ("column_row") of the tiles with bridge
 // decks, draw }.
 export function createGroundMap({ map, soft, city }, origin, make) {
   const length = new Uint32Array(map, 0, 1)[0];
@@ -90,7 +90,7 @@ export function createGroundMap({ map, soft, city }, origin, make) {
       style.paint = `rgb(${[1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(style.fill.slice(i, i + 2), 16) * BRIGHTEST)))})`;
   }
 
-  // Per geometry its path and box [x0, y0, x1, y1], in metres from the north-west corner.
+  // Per geometry its path and box [x0, y0, x1, y1], in meters from the north-west corner.
   const geometries = [];
   let [x, y] = [0, 0];
   for (let left = packed.number(); left > 0; left--) {
@@ -173,7 +173,7 @@ export function createGroundMap({ map, soft, city }, origin, make) {
     for (const [name, list] of roofs) roofs.set(name, Float32Array.from(list));
   }
 
-  // The square of `extent` metres with its north-west corner x0, y0 metres from the map's, as
+  // The square of `extent` meters with its north-west corner x0, y0 meters from the map's, as
   // { ground, deck }: canvases px wide, south up as the terrain's textures are; deck: the decks'
   // roads there if it is a tile with decks or a smaller square with a deck's road, else null.
   async function draw(x0, y0, extent, px) {
@@ -191,8 +191,8 @@ export function createGroundMap({ map, soft, city }, origin, make) {
       return [...all.values()].sort((a, b) => a.order - b.order);
     };
     const layer = (width = px) => make.canvas(width, width).getContext("2d");
-    // Metres from the north-west corner → pixels of a canvas `size` wide showing the square and
-    // `margin` metres round it, `pixel` metres per pixel.
+    // Meters from the north-west corner → pixels of a canvas `size` wide showing the square and
+    // `margin` meters round it, `pixel` meters per pixel.
     const view = (context, pixel = 1 / scale, margin = 0, size = px) => {
       context.setTransform(
         1 / pixel,
@@ -214,7 +214,7 @@ export function createGroundMap({ map, soft, city }, origin, make) {
         }
       }
     };
-    const colours = (context, style) => (context.fillStyle = context.strokeStyle = style.paint);
+    const colors = (context, style) => (context.fillStyle = context.strokeStyle = style.paint);
 
     // The land's lawn, tile by tile (left halves of the soft images), the shapes on it.
     const shapes = shapesOf(ground);
@@ -228,7 +228,7 @@ export function createGroundMap({ map, soft, city }, origin, make) {
       if (bytes) photos.push([await make.image(bytes), column * chunk, row * chunk]);
     }
     // A half (0 or 1) of each tile's soft image on its tile: the half's outer pixels are its
-    // neighbours', so they lie round the tile and only join it smoothly to them.
+    // neighbors', so they lie round the tile and only join it smoothly to them.
     const soften = (target, half) => {
       for (const [photo, x, y] of photos) {
         const side = photo.height;
@@ -252,7 +252,7 @@ export function createGroundMap({ map, soft, city }, origin, make) {
       }
     };
     soften(context, 0);
-    paintShapes(context, shapes, colours);
+    paintShapes(context, shapes, colors);
     // The patches (right halves), where a green area shows: the others cut their shapes out of
     // the green ones.
     if (photos.length && shapes.some(({ style }) => style.green)) {
@@ -275,7 +275,7 @@ export function createGroundMap({ map, soft, city }, origin, make) {
     }
     for (const [photo] of photos) photo.close?.();
     // The shadows round the buildings: their roofs seen from above, with pixels of a quarter of
-    // a metre or more (at most 1024 across) and those of MARGIN round the square, blurred, as
+    // a meter or more (at most 1024 across) and those of MARGIN round the square, blurred, as
     // black the more opaque the darker.
     const lists = names.map(([name]) => roofs.get(name)).filter(Boolean);
     if (lists.length) {
@@ -286,8 +286,8 @@ export function createGroundMap({ map, soft, city }, origin, make) {
       for (const list of lists)
         cover(covered, list, size, pixel, x0 - margin * pixel, y0 - margin * pixel);
       const light = new Float32Array(size * size).fill(1);
-      for (const [metres, dark] of SHADOWS) {
-        const blurred = blur(covered, size, metres / pixel);
+      for (const [meters, dark] of SHADOWS) {
+        const blurred = blur(covered, size, meters / pixel);
         for (let i = 0; i < light.length; i++) light[i] *= 1 - dark * blurred[i];
       }
       const shade = new make.ImageData(size, size); // south up
@@ -318,7 +318,7 @@ export function createGroundMap({ map, soft, city }, origin, make) {
     view(top);
     top.fillStyle = sidewalk;
     top.fillRect(x0, y0, extent, extent);
-    paintShapes(top, roads, colours);
+    paintShapes(top, roads, colors);
     return { ground: context.canvas, deck: top.canvas };
   }
   return { chunk, decks, draw };

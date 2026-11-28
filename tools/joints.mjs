@@ -3,7 +3,7 @@
 import * as THREE from "three";
 
 const { KINDS } = await import("../src/zoo.js");
-const GAP = 0.001; // metres apart two parts may be and still count as joined
+const GAP = 0.001; // meters apart two parts may be and still count as joined
 
 const problems = [];
 for (const [name, { body }] of Object.entries(KINDS)) {

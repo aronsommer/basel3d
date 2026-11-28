@@ -6,20 +6,20 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { audio, fade, play } from "./sound.js";
 
-// Metres per second each kind starts at, the metres per second² it speeds up by and the speed it
+// Meters per second each kind starts at, the meters per second² it speeds up by and the speed it
 // reaches: a rocket; a shell, fast from the gun; a plane's, from the speed it drops at; a fireball.
 const ROCKET = [350, 400, 700];
 const FIREBALL = [1000, 0, 1000];
-const BURST = 40; // metres to a fire shot's full size
-const STREAK = 90; // metres of flame behind it at most
-const COOL = 500; // metres from yellow to orange
+const BURST = 40; // meters to a fire shot's full size
+const STREAK = 90; // meters of flame behind it at most
+const COOL = 500; // meters from yellow to orange
 const SHELL_FLIGHT = [1000, 0, 1000];
 const DROPPED = [0, 2000, 1000];
-const ACROSS = 12000; // metres a shell flies at most: further than across the terrain's area
-const PAST = 20; // metres a rocket flies on past where it was aimed at nothing
+const ACROSS = 12000; // meters a shell flies at most: further than across the terrain's area
+const PAST = 20; // meters a rocket flies on past where it was aimed at nothing
 const DROP = 0.25; // seconds
-const FALL = 12; // metres per second while dropping
-// Metres between the points tested along the line of fire, and how fast they grow with the
+const FALL = 12; // meters per second while dropping
+// Meters between the points tested along the line of fire, and how fast they grow with the
 // distance: further apart far away, where it need not be as fine.
 const AIM_STEP = 10;
 const AIM_GROWTH = 1 / 50;
@@ -29,7 +29,7 @@ const SHELL = 0.35; // a shell's size, of a rocket's
 // structures: from buildings.js; heightAt(x, z): the terrain height; camera: where the whoosh is
 // heard; fireSound: a promise of the fire shot's sound file (its bytes).
 export function createRockets(scene, structures, heightAt, camera, onHit, fireSound) {
-  // A dark body with a glowing tail, and a fading smoke trail behind, the nose along +z; metres.
+  // A dark body with a glowing tail, and a fading smoke trail behind, the nose along +z; meters.
   // All rockets are instances of these two, in two draw calls.
   const colored = (geometry, color) => {
     const colors = new Float32Array(geometry.attributes.position.count * 3);
@@ -57,7 +57,7 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
     }),
     MAX,
   );
-  // Fire shots: a core and a flame behind it, additive, coloured per instance.
+  // Fire shots: a core and a flame behind it, additive, colored per instance.
   const flame = () =>
     new THREE.MeshBasicMaterial({
       transparent: true,
@@ -77,7 +77,7 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
   );
   const [HOT, BURNING] = [0xfff0a0, 0xff7a18].map((c) => new THREE.Color(c));
   const glow = new THREE.Color();
-  // Colours set from the start, so the first shot does not compile new shaders.
+  // Colors set from the start, so the first shot does not compile new shaders.
   for (const mesh of [balls, tails]) mesh.setColorAt(0, HOT);
   const spin = new THREE.Quaternion();
   const meshes = [bodies, trails, balls, tails];
@@ -86,7 +86,7 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
     mesh.frustumCulled = false; // they fly all over
     scene.add(mesh);
   }
-  // { position, direction (unit), speed, thrust, top, turn (from +z), size, travelled, range, to
+  // { position, direction (unit), speed, thrust, top, turn (from +z), size, traveled, range, to
   // (where it is aimed at), met (what is aimed at there), ball (a fireball) }; a plane's also
   // { wait (seconds it still drops), carried (the plane's velocity) }.
   const flying = new Set();
@@ -133,7 +133,7 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
   return {
     // The first point on the line from origin along direction (unit) that meets a building or
     // bridge, or the ground to within AIM_STEP / 64 by halving the step there, so it does not
-    // jump; else the point range metres along it. With what it met: the number of the building
+    // jump; else the point range meters along it. With what it met: the number of the building
     // or bridge, "ground" or null.
     aim(origin, direction, range) {
       const from = origin.clone();
@@ -182,7 +182,7 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
         top,
         turn: new THREE.Quaternion().setFromUnitVectors(FORWARD, direction),
         size: shell ? SHELL : 1,
-        travelled: 0,
+        traveled: 0,
         range: met !== null ? from.distanceTo(to) : shell ? ACROSS : from.distanceTo(to) + PAST,
         to: to.clone(),
         met,
@@ -212,17 +212,17 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
         } else {
           rocket.speed = Math.min(rocket.speed + rocket.thrust * dt, rocket.top);
           position.addScaledVector(rocket.direction, rocket.speed * dt);
-          rocket.travelled += rocket.speed * dt;
+          rocket.traveled += rocket.speed * dt;
         }
-        if (rocket.travelled < rocket.range) {
+        if (rocket.traveled < rocket.range) {
           if (rocket.ball) {
             // Growing out of the mouth and cooling as it goes, flickering.
-            const age = Math.min(1, rocket.travelled / COOL);
-            const out = Math.min(1, 0.15 + rocket.travelled / BURST);
+            const age = Math.min(1, rocket.traveled / COOL);
+            const out = Math.min(1, 0.15 + rocket.traveled / BURST);
             const size = out * (1 + 0.5 * age) * (0.8 + 0.4 * Math.random());
             spin.setFromAxisAngle(FORWARD, Math.random() * 7).premultiply(rocket.turn);
             balls.setMatrixAt(b, matrix.compose(position, spin, scale.setScalar(size)));
-            const back = Math.min(rocket.travelled, STREAK * (0.8 + 0.4 * Math.random()));
+            const back = Math.min(rocket.traveled, STREAK * (0.8 + 0.4 * Math.random()));
             tails.setMatrixAt(
               b,
               matrix.compose(position, rocket.turn, scale.set(2 * size, 2 * size, back)),
@@ -247,7 +247,7 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
           [mesh.instanceMatrix, 16],
           [mesh.instanceColor, 3],
         ]) {
-          if (!attribute) continue; // the rockets' have no colours
+          if (!attribute) continue; // the rockets' have no colors
           attribute.clearUpdateRanges();
           attribute.addUpdateRange(0, size * count);
           attribute.needsUpdate = true;

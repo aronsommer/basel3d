@@ -10,11 +10,11 @@ import { createCrowd, mix } from "./people.js";
 import { PATIENCE } from "./space.js";
 
 const TURN = 3; // radians a second they turn at most
-const SIDE = 1.5; // metres a second they move across, to keep right or to pass
-// Metres apart across the path they keep at least (SLACK more, and as far ahead as when moving
-// out, to move back in after passing, so one at the edge does not make them sway), metres further
-// left they pass on, metres ahead they look (and a second's way more), metres behind one ahead
-// they stay (nearer, at half its speed); metres a second they slow down and speed up by each
+const SIDE = 1.5; // meters a second they move across, to keep right or to pass
+// Meters apart across the path they keep at least (SLACK more, and as far ahead as when moving
+// out, to move back in after passing, so one at the edge does not make them sway), meters further
+// left they pass on, meters ahead they look (and a second's way more), meters behind one ahead
+// they stay (nearer, at half its speed); meters a second they slow down and speed up by each
 // second.
 const WIDTH = 0.9;
 const SLACK = 0.5;
@@ -22,16 +22,16 @@ const PASS = 1.4;
 const LOOK = 4;
 const KEEP = 3.5;
 const [BRAKE, START] = [5, 1.5];
-// Out of traffic's way: metres across at most, metres a second they move across, seconds calm till
+// Out of traffic's way: meters across at most, meters a second they move across, seconds calm till
 // they move back.
 const [DODGE, DASH, CALM] = [6, 4, 2];
-// Of the scooters, every TWOS-th pair rides side by side, the second TOGETHER metres left of the
+// Of the scooters, every TWOS-th pair rides side by side, the second TOGETHER meters left of the
 // first.
 const [TWOS, TOGETHER] = [3, 1];
-// Metres around within which they look at people.
+// Meters around within which they look at people.
 const NEAR = 15;
-const APART = 6; // metres along the way, at least, between riders where they appear
-// Metres round its rear and front wheel none else comes within (src/space.js); metres a second
+const APART = 6; // meters along the way, at least, between riders where they appear
+// Meters round its rear and front wheel none else comes within (src/space.js); meters a second
 // below which one held behind another waits (update).
 const ROOM = 0.35;
 const HELD = 0.1;
@@ -43,8 +43,8 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const SKIN = [0xf1c7a5, 0xe8b996, 0xd9a27a, 0xc58c5c, 0x8a5634, 0x6b4128, 0x4a2c1a];
 const HAIR = [0x2a1d14, 0x111111, 0xe2c46e, 0x7a3a1a, 0x8a8a8a];
 // An e-scooter, facing +z, its rear on the ground at the origin: a deck, two small wheels, a stem
-// with a handlebar; white where it takes its colour.
-const DECK = 0.14; // metres, the deck's top
+// with a handlebar; white where it takes its color.
+const DECK = 0.14; // meters, the deck's top
 const scooter = mergeGeometries([
   part(new THREE.BoxGeometry(0.16, 0.06, 0.6), 0x2a2a2a, [0, DECK - 0.03, 0.32]), // deck
   ...[0, 0.68].map((z) =>
@@ -60,8 +60,8 @@ const scooter = mergeGeometries([
     part(new THREE.BoxGeometry(0.06, 0.04, 0.04), 0x111111, [s * 0.2, 1.06, 0.66]),
   ), // grips
 ]);
-// The vehicles: how many (unless given, even), metres a second, metres right of the path's middle, the frame, its
-// colours and size, metres to its front wheel, where its rider stands ([y, z] in the frame, were
+// The vehicles: how many (unless given, even), meters a second, meters right of the path's middle, the frame, its
+// colors and size, meters to its front wheel, where its rider stands ([y, z] in the frame, were
 // they standing), the rider's size and lean forward (radians) and pose.
 const RIDES = {
   bike: {
@@ -69,7 +69,7 @@ const RIDES = {
     speed: [4.5, 7],
     lane: [1.6, 2.6],
     frame: bikeFrame(0xffffff, false),
-    colours: [0x111111, 0x1e3a8a, 0xc0392b, 0xb8b8b8, 0x2e7d32, 0xf5f5f5],
+    colors: [0x111111, 0x1e3a8a, 0xc0392b, 0xb8b8b8, 0x2e7d32, 0xf5f5f5],
     size: SCALE,
     base: BIKE.wheels[1][2][2],
     seat: BIKE.seat,
@@ -82,7 +82,7 @@ const RIDES = {
     speed: [3.5, 5.5],
     lane: [1.2, 2.2],
     frame: scooter,
-    colours: [0xd0d0d0, 0x111111, 0x2e7d32, 0xff6f00, 0x1e88e5],
+    colors: [0xd0d0d0, 0x111111, 0x2e7d32, 0xff6f00, 0x1e88e5],
     size: 1,
     base: 0.68,
     seat: [DECK, 0.3],
@@ -92,7 +92,7 @@ const RIDES = {
   },
 };
 
-// A stretch of path through these points ([x, z] each): { points: [x, z, …], at: metres to each
+// A stretch of path through these points ([x, z] each): { points: [x, z, …], at: meters to each
 // point, length }.
 function stretchOf(route) {
   const at = route.map(() => 0);
@@ -101,7 +101,7 @@ function stretchOf(route) {
   return { points: route.flat(), at, length: at.at(-1) };
 }
 
-// Where on a stretch s metres along it is: x, z.
+// Where on a stretch s meters along it is: x, z.
 function spot({ points, at }, s) {
   let [lo, hi] = [0, at.length - 1];
   while (hi - lo > 1) {
@@ -118,17 +118,17 @@ function spot({ points, at }, s) {
   ];
 }
 
-// Where a mover is: right metres right of its stretch's middle (along it), s metres along it;
+// Where a mover is: right meters right of its stretch's middle (along it), s meters along it;
 // x, z and the stretch's way there.
 function locate({ stretch, s, right }) {
   const [x, z, dx, dz] = spot(stretch, s);
   const length = Math.hypot(dx, dz) || 1;
   return [x - (dz / length) * right, z + (dx / length) * right, dx, dz];
 }
-// A mover on a stretch: { stretch, s, way: ±1 along it, top: metres a second it would go, pace:
-// as it goes, keep: metres right of the middle as it goes, pass: metres further left while
+// A mover on a stretch: { stretch, s, way: ±1 along it, top: meters a second it would go, pace:
+// as it goes, keep: meters right of the middle as it goes, pass: meters further left while
 // passing, right: as now, along the stretch, dodge: where right it goes out of traffic's way (null
-// if not), calm: seconds since, rolled: metres it went, held: seconds blocked on end (move),
+// if not), calm: seconds since, rolled: meters it went, held: seconds blocked on end (move),
 // waited: seconds held behind someone on end, x, y, z, heading; for space its rear wheel's room
 // (radius, group: itself) and front: its front wheel's }, facing on.
 function mover(stretch, s, way, top, keep, ground) {
@@ -144,9 +144,9 @@ function mover(stretch, s, way, top, keep, ground) {
   });
   return Object.assign(m, { x, y: ground(x, z), z, heading: Math.atan2(way * dx, way * dz) });
 }
-// Metres o is ahead of m along m's way.
+// Meters o is ahead of m along m's way.
 const ahead = (m, o) => (o.s - m.s) * m.way;
-// Metres one of people (p: x, z) is ahead of m along its way on the stretch (not its heading,
+// Meters one of people (p: x, z) is ahead of m along its way on the stretch (not its heading,
 // which turns as it moves across), and right of it; null if far.
 function near(m, p) {
   const [dx, dz] = [p.x - m.x, p.z - m.z];
@@ -157,7 +157,7 @@ function near(m, p) {
   return [dx * hx + dz * hz, dz * hx - dx * hz];
 }
 // Whether none of others but m, nor of people, is within wide (WIDTH unless given) of right across
-// and from to to metres ahead of m.
+// and from to to meters ahead of m.
 const clear = (m, others, people, right, from, to, wide = WIDTH) =>
   !others.some(
     (o) =>
@@ -173,13 +173,13 @@ const clear = (m, others, people, right, from, to, wide = WIDTH) =>
       return at && Math.abs(at[1] - (right - m.right) * m.way) < wide && at[0] > from && at[0] < to;
     }),
   );
-// The metres a second m goes at most, wanting speed, among others and people (lists of { x, z,
+// The meters a second m goes at most, wanting speed, among others and people (lists of { x, z,
 // heading, speed, gone }; the gone not counted): behind the nearest in its way ahead and slower it
 // moves out to pass when that is clear ahead, else keeps to its speed; it moves back in once clear
 // there, or at once if that one comes the other way (and waits; but out round one walking).
 function among(m, others, people, speed) {
   const look = LOOK + m.pace;
-  // Metres to the nearest ahead, its speed along m's way, whether it is one of people.
+  // Meters to the nearest ahead, its speed along m's way, whether it is one of people.
   let [front, theirs, person] = [Infinity, 0, false];
   for (const o of others) {
     if (o === m || o.stretch !== m.stretch || Math.abs(o.right - m.right) >= WIDTH) continue;
@@ -203,9 +203,9 @@ function among(m, others, people, speed) {
   if (m.pass && clear(m, others, people, m.way * m.keep, -3, 2 * look, WIDTH + SLACK)) m.pass = 0;
   return speed;
 }
-// On dt seconds towards wanted metres a second, round at the ends, moving across to keep right
+// On dt seconds towards wanted meters a second, round at the ends, moving across to keep right
 // after turning round and to pass, or fast out of traffic's way; not where its rear or front wheel
-// (reach metres ahead) would come into another (space): stopping instead, but squeezing past after
+// (reach meters ahead) would come into another (space): stopping instead, but squeezing past after
 // PATIENCE seconds so.
 function move(m, wanted, dt, ground, space, reach) {
   const { stretch } = m;
@@ -242,13 +242,13 @@ function move(m, wanted, dt, ground, space, reach) {
 
 // The cyclists and e-scooter riders on these routes (each [x, z] points); ground(x, z):
 // the height there; danger(x, y, z, reach): null if no traffic is there, else the shortest way out
-// of it ([x, z]) within reach metres (src/main.js); space: src/space.js's; counts: how many of a
+// of it ([x, z]) within reach meters (src/main.js); space: src/space.js's; counts: how many of a
 // kind ({ bike, scooter }, each even), if not as in RIDES. { meshes, update(dt, people) }: people as
 // for among.
 export function createRunners(routes, ground, danger, space, counts = {}) {
   const stretches = routes.map(stretchOf);
   const total = stretches.reduce((sum, { length }) => sum + length, 0);
-  // A stretch, the longer the likelier, and a spot on it not within APART metres of one placed
+  // A stretch, the longer the likelier, and a spot on it not within APART meters of one placed
   // (if one is found).
   const placed = [];
   const somewhere = () => {
@@ -266,7 +266,7 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const color = new THREE.Color();
   const kinds = Object.entries(RIDES).map(([name, ride]) => {
-    const { speed, lane, frame, colours, pose } = ride;
+    const { speed, lane, frame, colors, pose } = ride;
     const count = counts[name] ?? ride.count;
     const frames = new THREE.InstancedMesh(frame, material, count);
     const crowds = { man: createCrowd("man", count / 2, false) };
@@ -297,7 +297,7 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
         { crowd: crowds[k % 2 ? "woman" : "man"], index: k >> 1 },
       );
       rider.crowd.dress(rider.index, looks[k], pose);
-      frames.setColorAt(k, color.set(colours[k % colours.length]));
+      frames.setColorAt(k, color.set(colors[k % colors.length]));
       riders.push(rider);
     }
     const wheels =

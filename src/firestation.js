@@ -4,20 +4,20 @@
 // Basel-Stadt" in fluorescent red-orange. Drawn here, so nothing is loaded.
 import * as THREE from "three";
 
-export const GREY = "#c3c4c0"; // the walls'
-const K = 36; // pixels a metre
-const GATE = 5; // metres wide
+export const GRAY = "#c3c4c0"; // the walls'
+const K = 36; // pixels a meter
+const GATE = 5; // meters wide
 const LEAVES = 5; // per gate
-const POST = 0.35; // metres wide, between the gates; at the corners as wide as is left, at least
-const HIGH = 4.5; // metres, the gates above the street
-const LINTEL = 0.3; // metres high, over the gates
+const POST = 0.35; // meters wide, between the gates; at the corners as wide as is left, at least
+const HIGH = 4.5; // meters, the gates above the street
+const LINTEL = 0.3; // meters high, over the gates
 
 // One front, one mesh: corners, its bottom ones as seen from the street, left then right (scene x,
-// z); foot, its scene y; street, metres from it up to the street; band, metres from it up to the
+// z); foot, its scene y; street, meters from it up to the street; band, meters from it up to the
 // band's top.
 export function createFireStation({ corners: [[lx, lz], [rx, rz]], foot, street, band }) {
   const width = Math.hypot(rx - lx, rz - lz);
-  // As many gates as fit, in the middle: where each begins, metres along.
+  // As many gates as fit, in the middle: where each begins, meters along.
   const count = Math.floor((width - POST) / (GATE + POST));
   const corner = (width - count * GATE - (count - 1) * POST) / 2;
   const gates = Array.from({ length: count }, (_, k) => corner + k * (GATE + POST));
@@ -27,15 +27,15 @@ export function createFireStation({ corners: [[lx, lz], [rx, rz]], foot, street,
     height: Math.ceil(band * K),
   });
   const brush = canvas.getContext("2d");
-  // Metres along and up from the bottom left.
+  // Meters along and up from the bottom left.
   brush.setTransform(K, 0, 0, -K, 0, canvas.height);
-  const rect = (colour, u0, h0, u1, h1) => {
-    brush.fillStyle = colour;
+  const rect = (color, u0, h0, u1, h1) => {
+    brush.fillStyle = color;
     brush.fillRect(u0, h0, u1 - u0, h1 - h0);
   };
-  rect(GREY, 0, top, width, band);
+  rect(GRAY, 0, top, width, band);
   rect("#d9d8d2", 0, top, width, top + LINTEL);
-  // Aluminium frames, the posts and the leaves' feet; dark glass, lighter towards the top.
+  // Aluminum frames, the posts and the leaves' feet; dark glass, lighter towards the top.
   rect("#b4b8b9", 0, 0, width, top);
   const glass = brush.createLinearGradient(0, street, 0, top);
   glass.addColorStop(0, "#2f3539");

@@ -18,7 +18,7 @@ export const FLOCKS = [
 ];
 export function createBirds(boost, heightAt, flocks = FLOCKS) {
   const BIRDS = 50; // per flock
-  const SIZE = 2.5; // metres of wingspan, about three times life size so they can be seen
+  const SIZE = 2.5; // meters of wingspan, about three times life size so they can be seen
   // Two wings meeting at the body, along +z.
   const v = new THREE.BufferGeometry();
   v.setAttribute(
@@ -34,7 +34,7 @@ export function createBirds(boost, heightAt, flocks = FLOCKS) {
     mesh.frustumCulled = false; // they fly around
     return mesh;
   });
-  // Each bird: its flock's centre, a radius, a height, a speed and a phase, from a stable hash.
+  // Each bird: its flock's center, a radius, a height, a speed and a phase, from a stable hash.
   const random = (i, k) => (Math.abs(Math.sin(i * 12.9898 + k * 78.233)) * 43758.5453) % 1;
   const birds = flocks.flatMap(([x, z], f) =>
     [...Array(BIRDS)].map((_, b) => {

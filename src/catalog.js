@@ -50,7 +50,7 @@ const middleOf = (points) => ({
 const moved = (points, dx, dz) => points.map((p) => ({ ...p, x: p.x + dx, z: p.z + dz }));
 
 // The old man in a cap sitting on a cloth (S1), tilted forward with the slope, tossing bread to
-// a swan family that looks at him: a cygnet among its parents. Each swan metres east and south of
+// a swan family that looks at him: a cygnet among its parents. Each swan meters east and south of
 // him, as on the Rhine's bank in St. Johann, and its size; elsewhere turned by turn radians about
 // him.
 const FEEDER = at(47.565768, 7.583695);
@@ -114,8 +114,8 @@ function feeder({ x, z, turn = 0 }, { heightAt, towel, TOWEL, danger }) {
 // (towel, 0.9 by 2 m), one sunbathing, her head to the south, on a blue towel, one making a snow
 // angel, her head to the north, on a red one; their friends: three doing yoga in a row facing
 // west, one lying on her back on a pink towel, her head to the east, spreading her arms and legs
-// up, SLIDE metres back on it from its foot, two dancing facing each other. Each [LV95 east,
-// north, heading, pose, look, its towel's colour if on one], made metres east and south of their
+// up, SLIDE meters back on it from its foot, two dancing facing each other. Each [LV95 east,
+// north, heading, pose, look, its towel's color if on one], made meters east and south of their
 // middle (PARK); elsewhere all turned by turn radians about it. The friends' looks (FRIENDS) are
 // those of the women dancing on the Roche towers too (S5).
 const BIKINI = {
@@ -182,8 +182,8 @@ function park({ x, z, turn = 0 }, { parked, towel, TOWEL }) {
       pose,
     })),
   );
-  const towels = PARK.women.flatMap(([, , , , , colour], k) =>
-    colour === undefined ? [] : [towel(places[k], colour)],
+  const towels = PARK.women.flatMap(([, , , , , color], k) =>
+    color === undefined ? [] : [towel(places[k], color)],
   );
   // On a towel, raised onto it; legs up, slid back on it.
   const lying = places.map((p, k) => {
@@ -288,8 +288,8 @@ const WOMEN_LOOKS = [
 ].map(([skin, hair, top, bottom, shoes]) => ({ body: "night", skin, hair, top, bottom, shoes }));
 // People standing at LV95 points (S3, S4), with these looks in turn, each facing its own point (a
 // third entry), else toward a point (turned up to SPREAD radians away, each a little otherwise) or
-// else the others within NEAR metres, or alone k radians from south; in the museum, spread over
-// too long a way, in a row across its place, ROW metres apart, facing as it (its heading). A kind
+// else the others within NEAR meters, or alone k radians from south; in the museum, spread over
+// too long a way, in a row across its place, ROW meters apart, facing as it (its heading). A kind
 // of the catalog, its place their middle.
 const [SPREAD, NEAR, ROW] = [0.5, 10, 1.2];
 function standing(points, looks, toward) {
@@ -409,7 +409,7 @@ const MARCH = [at(47.558424, 7.58759), at(47.557929, 7.58797)];
 // (flamingos beside the hippos and amid the seals), a crocodile in the Merian Gärten, and wild
 // boars, foxes, a wildcat, red deer, chamois, swans, goats (twice), small monkeys, ducks, geese, a
 // lynx, donkeys, wolves (twice), a howling wolf and wisents (twice) in the Lange Erlen; clear(x, z,
-// r): whether no tree reaches within r metres there. In the museum one of each group, named after
+// r): whether no tree reaches within r meters there. In the museum one of each group, named after
 // it and numbered in this order (src/museum.js, ZOO).
 const ANIMALS = [
   ["elephants", 2610681.3, 1266433.3, -1],
@@ -445,7 +445,7 @@ const ANIMALS = [
 // The Rega's helipads: the H's upright about from LV95 2610964.8, 1267835.8 towards 2610973.9,
 // 1267829.9.
 const HELIPADS_FACE = Math.atan2(2610973.9 - 2610964.8, 1267835.8 - 1267829.9);
-const [CIRCLE, HELICOPTER] = [150, 6]; // the attack helicopter's: metres round, times life size
+const [CIRCLE, HELICOPTER] = [150, 6]; // the attack helicopter's: meters round, times life size
 
 // The maker of what one drives, by its create (src/police.js and the like), on the ground or bridge
 // at its places.
@@ -744,8 +744,8 @@ export const CATALOG = {
     },
   },
   V14: {
-    // Circling round the taller Roche tower (Bau 2, TOWERS[0]), CIRCLE metres round, HELICOPTER
-    // times life size. At 300 m ± 25 m its lowest point (about 12 m below its centre when banking)
+    // Circling round the taller Roche tower (Bau 2, TOWERS[0]), CIRCLE meters round, HELICOPTER
+    // times life size. At 300 m ± 25 m its lowest point (about 12 m below its center when banking)
     // stays 50 m above that tower (213 m). In the museum as wide, 300 m over the ground there.
     name: "Attack helicopter",
     places: [lv95(TOWERS[0])],
@@ -791,7 +791,7 @@ export const CATALOG = {
   // Kinds src/main.js makes itself, as parts of what the city and the museum share (the traffic,
   // the ways on foot and the Rhine): without make, only their plates in the museum (platesOf), a
   // plate each for what takes its turn there, in that order (src/movers.js: ROAD of
-  // src/vehicles.js, tram colours, kinds of train; src/ships.js's types; src/runners.js's RIDES).
+  // src/vehicles.js, tram colors, kinds of train; src/ships.js's types; src/runners.js's RIDES).
   T1: { name: ["Car", "SUV", "Sports car", "Van", "Lorry", "Tipper", "Bus"], places: [] },
   T2: { name: ["Tram, BVB green", "Tram, BLT yellow"], places: [] },
   T3: { name: ["Passenger train", "Goods train"], places: [] },

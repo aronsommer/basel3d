@@ -10,11 +10,11 @@ const WATER = 0x9cc8e0;
 const BRASS = 0xc9a23a;
 const BLACK = 0x111111;
 // Measured on a photo of one straight from the front, scaled so its rim is at drinking height.
-const SLAB = 0.12; // metres the stone slab is high
-const RIM = SLAB + 0.937; // metres up the basin's rim
+const SLAB = 0.12; // meters the stone slab is high
+const RIM = SLAB + 0.937; // meters up the basin's rim
 const LEVEL = SLAB + 0.9; // and its water
-const H = 0.51; // metres the basilisk is high, its wings' tips
-export const BASIN = 0.462; // metres, the basin's radius
+const H = 0.51; // meters the basilisk is high, its wings' tips
+export const BASIN = 0.462; // meters, the basin's radius
 const AT = new THREE.Vector3(0, RIM + 0.05, -0.37); // the middle of its foot, on its plinth
 const TURN = -0.6; // radians its head is turned to its right
 // The basilisk's parts are given in H from the middle of its foot, its head's turned by TURN.
@@ -69,7 +69,7 @@ const SPOUT_END = SPOUT_START.clone()
   .applyAxisAngle(UP, TURN)
   .multiplyScalar(H)
   .add(AT);
-const FALL = SPOUT_END.y - LEVEL; // metres down to the water
+const FALL = SPOUT_END.y - LEVEL; // meters down to the water
 // One fountain, facing +z, about 1.6 m high, as on photos of them: on a stone slab a cast-iron
 // foot with steps, a stem, a vase and a cup carry a wide round basin, white inside, with a dog's
 // bowl low at the side; on a plinth on the back of its rim stands the basilisk (after a scan of
@@ -81,7 +81,7 @@ const FALL = SPOUT_END.y - LEVEL; // metres down to the water
 const FOUNTAIN = mergeGeometries([
   part(new THREE.BoxGeometry(0.6, SLAB, 0.6), 0xb9b5ab, [0, SLAB / 2, 0]), // stone slab
   part(new THREE.BoxGeometry(0.35, 0.063, 0.35), GREEN, [0, SLAB + 0.032, 0]), // iron foot
-  // Its steps, stem, vase, cup and the basin, round, from [radius, metres above the slab].
+  // Its steps, stem, vase, cup and the basin, round, from [radius, meters above the slab].
   part(
     new THREE.LatheGeometry(
       [

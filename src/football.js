@@ -7,38 +7,38 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { createCrowd, createPeople } from "./people.js";
 
-const AREA = [8, 30]; // metres the field players keep within: short of the goal lines, across
-const POSTS = 3.66; // metres either side of a goal's middle
-const BAR = 2.44; // metres up
-const PASS = 14; // metres per second the ball is passed
+const AREA = [8, 30]; // meters the field players keep within: short of the goal lines, across
+const POSTS = 3.66; // meters either side of a goal's middle
+const BAR = 2.44; // meters up
+const PASS = 14; // meters per second the ball is passed
 const SHOT = 22; // and shot
-const JOG = 3.5; // metres per second, the players running to new spots
+const JOG = 3.5; // meters per second, the players running to new spots
 const SPRINT = 6; // to the ball, with it and the goalkeepers
-const STRIDE = 3; // radians of the walk per metre
+const STRIDE = 3; // radians of the walk per meter
 const TURN = 8; // per second, how fast one turns to where one goes
-const BALL = 0.11; // metres round
-const AHEAD = 0.5; // metres ahead of the feet where one keeps the ball
-const SHOOT = 25; // metres from the other goal within which one may shoot
-// Seconds of the drill: thrown, held, rolled back, held; how high the throw goes, metres.
+const BALL = 0.11; // meters round
+const AHEAD = 0.5; // meters ahead of the feet where one keeps the ball
+const SHOOT = 25; // meters from the other goal within which one may shoot
+// Seconds of the drill: thrown, held, rolled back, held; how high the throw goes, meters.
 const DRILL = [1.2, 1, 2, 1];
 const ARC = 2;
-const HANDS = [0.4, 1.1]; // metres ahead of one and up, where one holds a ball
+const HANDS = [0.4, 1.1]; // meters ahead of one and up, where one holds a ball
 
 // ends: the middles of the two goal lines ({ x, y, z }, level); looks: the goalkeepers' (of team 0,
 // at the first goal, and of team 1), then the field players' (body "player"), in teams 0, 1, 0, …;
-// aside: those standing aside, each { u, v: metres along from the middle towards the second goal
+// aside: those standing aside, each { u, v: meters along from the middle towards the second goal
 // and across, face: radians from along towards across, look }; drill: the two of them (indices)
 // throwing the second ball, the thrower first. { objects, update(dt) }.
 export function createTraining([first, second], looks, aside, [thrower, catcher]) {
   // Pitch [along, from the first goal's middle to the second's; across] → scene x, z.
   const [cx, cy, cz] = [(first.x + second.x) / 2, first.y, (first.z + second.z) / 2];
-  const goalLine = Math.hypot(second.x - first.x, second.z - first.z) / 2; // metres to each goal line
+  const goalLine = Math.hypot(second.x - first.x, second.z - first.z) / 2; // meters to each goal line
   const heading = Math.atan2(second.x - first.x, second.z - first.z);
   const [ax, az] = [Math.sin(heading), Math.cos(heading)];
   const at = (u, v) => [cx + ax * u + az * v, cz + az * u - ax * v];
   const random = (a, b) => a + Math.random() * (b - a);
   const clamp = (a, b) => Math.max(-b, Math.min(b, a));
-  const reach = goalLine - AREA[0]; // metres along the field players keep within
+  const reach = goalLine - AREA[0]; // meters along the field players keep within
   const spot = () => [random(-reach, reach), random(-AREA[1], AREA[1])];
 
   const crowd = createCrowd("player", looks.length);

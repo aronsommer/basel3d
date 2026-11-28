@@ -6,7 +6,7 @@
 // side seen of what is there, a wall, roof, bridge or the ground (lay): upright on a wall,
 // elsewhere keeping the way it pointed, at first the screen's top (surfaceAt), so moving it turns
 // it not; let go, it stands before the highest of what is behind it (settle). Its panel sets the
-// one picked's text (a line each), its style (STYLES, as tiles; a tag's colour too) and its size (a
+// one picked's text (a line each), its style (STYLES, as tiles; a tag's color too) and its size (a
 // slider in the middle, up to SCALE times either way); Delete (or Del) takes it away. The arrows or
 // WASD move it sideways and up as it lies, not turned, as far as NUDGE px of the screen there, Q/E
 // turn it a degree to the left or right, SHIFT times as far with Shift, Escape, Enter or a click
@@ -49,7 +49,7 @@ const WALL = 0.3; // of a face's normal's height: below that, a wall, a graffito
 const GRAB = 14; // px from a corner's dot, pressing turns the one picked
 // Its plane's corners (lay), where the dots are.
 const CORNERS = [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0];
-const NEW = 0.15; // a new one's width per metre from the camera
+const NEW = 0.15; // a new one's width per meter from the camera
 const AHEAD = 0.9; // of the way to what is in the middle of the view, a new one floats
 const SCALE = 10; // the size slider's ends: so many times smaller or bigger than at its middle
 // The fields of a graffito's entry (src/graffiti-data.js) that are not its look.
@@ -57,25 +57,23 @@ const OTHER = new Set(["text", "style", "location", "facing", "lean", "width", "
 // The head of src/graffiti-data.js, as Save writes it.
 const HEAD = `// Every graffito placed with the graffiti editor (src/sprayer.js), which saves this file whole: per
 // graffito its text, style (its number in src/graffiti.js, STYLES), location (latitude, longitude,
-// metres above sea of its middle), facing (compass degrees it faces, 0 north), lean (degrees its
-// face looks up: 0 on a wall, 90 lying flat), width (metres), tilt (degrees turned to the left) and
+// meters above sea of its middle), facing (compass degrees it faces, 0 north), lean (degrees its
+// face looks up: 0 on a wall, 90 lying flat), width (meters), tilt (degrees turned to the left) and
 // any of its look it has other than its style's.
 `;
-// The look's fields holding colours (0xrrggbb), written so.
-const COLOURS = new Set(["plain", "outline", "face", "faces", "letters", "ink", "back", "stripes"]);
+// The look's fields holding colors (0xrrggbb), written so.
+const COLORS = new Set(["plain", "outline", "face", "faces", "letters", "ink", "back", "stripes"]);
 const WIDTH = 100; // .prettierrc's printWidth
 
-// A value as JavaScript on one line, as Prettier writes it: numbers under a colour's name as
+// A value as JavaScript on one line, as Prettier writes it: numbers under a color's name as
 // 0xrrggbb, a string in the quotes needing fewer escapes (double if as few).
-function js(value, colour = false) {
-  if (Array.isArray(value)) return `[${value.map((v) => js(v, colour)).join(", ")}]`;
+function js(value, color = false) {
+  if (Array.isArray(value)) return `[${value.map((v) => js(v, color)).join(", ")}]`;
   if (value && typeof value === "object") {
-    const fields = Object.entries(value).map(
-      ([k, v]) => `${k}: ${js(v, colour || COLOURS.has(k))}`,
-    );
+    const fields = Object.entries(value).map(([k, v]) => `${k}: ${js(v, color || COLORS.has(k))}`);
     return fields.length ? `{ ${fields.join(", ")} }` : "{}";
   }
-  if (typeof value === "number" && colour) return `0x${value.toString(16).padStart(6, "0")}`;
+  if (typeof value === "number" && color) return `0x${value.toString(16).padStart(6, "0")}`;
   // In single quotes if it holds more double ones than single ones.
   const count = (mark) => (typeof value === "string" ? value.split(mark).length - 1 : 0);
   if (count('"') > count("'")) {
@@ -99,24 +97,24 @@ const matrix = (value) =>
 // head, value and end on one line at indent spaces as Prettier lays them out: so if it fits in
 // WIDTH (and is no matrix), else value broken, an array of numbers filled line by line, any other
 // an item or field a line.
-function laid(head, value, indent, colour, end) {
+function laid(head, value, indent, color, end) {
   const pad = " ".repeat(indent);
-  const line = `${pad}${head}${js(value, colour)}${end}`;
+  const line = `${pad}${head}${js(value, color)}${end}`;
   if ((line.length <= WIDTH && !matrix(value)) || !value || typeof value !== "object") return line;
   const inner = " ".repeat(indent + 2);
   let items;
   if (Array.isArray(value) && value.every((v) => typeof v === "number")) {
     items = [""];
-    for (const item of value.map((v) => js(v, colour))) {
+    for (const item of value.map((v) => js(v, color))) {
       const next = items.at(-1) ? `${items.at(-1)}, ${item}` : item;
       if (items.at(-1) && `${inner}${next},`.length > WIDTH) items.push(item);
       else items[items.length - 1] = next;
     }
     items = items.map((item) => `${inner}${item},`);
-  } else if (Array.isArray(value)) items = value.map((v) => laid("", v, indent + 2, colour, ","));
+  } else if (Array.isArray(value)) items = value.map((v) => laid("", v, indent + 2, color, ","));
   else
     items = Object.entries(value).map(([k, v]) =>
-      laid(`${k}: `, v, indent + 2, colour || COLOURS.has(k), ","),
+      laid(`${k}: `, v, indent + 2, color || COLORS.has(k), ","),
     );
   const [open, close] = Array.isArray(value) ? "[]" : "{}";
   return `${pad}${head}${open}\n${items.join("\n")}\n${pad}${close}${end}`;
@@ -243,7 +241,7 @@ export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes
     top.copy(up).applyAxisAngle(n, turn);
     back.copy(n).negate();
     const high = width / picked.userData.aspect;
-    let out = -Infinity; // the highest under it, metres out of it
+    let out = -Infinity; // the highest under it, meters out of it
     for (let i = 0; i < SETTLE; i++)
       for (let j = 0; j < SETTLE; j++) {
         const [a, b] = [(i / (SETTLE - 1) - 0.5) * width, (j / (SETTLE - 1) - 0.5) * high];
@@ -259,7 +257,7 @@ export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes
     at.addScaledVector(n, out);
     relay();
   }
-  // A new tag, picked, in the middle of the view, as far as the view's centre (orbit.target) but
+  // A new tag, picked, in the middle of the view, as far as the view's center (orbit.target) but
   // before anything nearer there (AHEAD of the way to it), facing the camera upright on the
   // screen, NEW as wide as it is far; it lies on nothing, drawn over all (floating), till it is
   // dragged (follow).
@@ -327,7 +325,7 @@ export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes
   }
 
   // The panel, always alike: New and Delete, text, the styles as tiles (each SAMPLE painted at
-  // TILE px by the painter, its number left of it), a tag's colour and size; what changes the one
+  // TILE px by the painter, its number left of it), a tag's color and size; what changes the one
   // picked off while none is.
   const TILE = 40;
   function makePanel(box) {
@@ -357,7 +355,7 @@ export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes
     })();
     const tag = make(box, "div", { className: "row" });
     tag.append("Tag color");
-    const colour = make(tag, "input", { type: "color" });
+    const color = make(tag, "input", { type: "color" });
     const size = make(box, "div", { className: "row" });
     size.append("Size");
     const sizer = make(size, "input", { type: "range", min: 0, max: 1, step: 0.001, value: 0.5 });
@@ -375,8 +373,8 @@ export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes
         repaint();
       }),
     );
-    colour.addEventListener("input", () => {
-      editOf(state.picked).own.plain = parseInt(colour.value.slice(1), 16);
+    color.addEventListener("input", () => {
+      editOf(state.picked).own.plain = parseInt(color.value.slice(1), 16);
       repaint();
     });
     // From its middle, as wide as when the slider was taken (from) times up to SCALE either way;
@@ -399,13 +397,13 @@ export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes
     reset.addEventListener("click", () => {
       if (confirm("Discard all unsaved changes?")) location.reload();
     });
-    return { text, tiles, colour, sizer, drop };
+    return { text, tiles, color, sizer, drop };
   }
   // The panel as for the one picked, if any.
   function show() {
     const { picked, place } = state;
-    const { text, tiles, colour, sizer, drop } = ui;
-    for (const field of [text, ...tiles, colour, sizer, drop]) field.disabled = !picked;
+    const { text, tiles, color, sizer, drop } = ui;
+    for (const field of [text, ...tiles, color, sizer, drop]) field.disabled = !picked;
     if (!picked) {
       text.value = "";
       for (const tile of tiles) tile.classList.remove("on");
@@ -413,11 +411,11 @@ export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes
     }
     const edit = editOf(picked);
     if (document.activeElement !== text) text.value = edit.text;
-    // Its style framed; a tag's colour its own, else its style's.
+    // Its style framed; a tag's color its own, else its style's.
     const { look } = STYLES[edit.style - 1];
     tiles.forEach((tile, k) => tile.classList.toggle("on", k === edit.style - 1));
-    colour.disabled = look.plain === undefined;
-    colour.value = `#${(edit.own.plain ?? look.plain ?? 0).toString(16).padStart(6, "0")}`;
+    color.disabled = look.plain === undefined;
+    color.value = `#${(edit.own.plain ?? look.plain ?? 0).toString(16).padStart(6, "0")}`;
   }
 
   // Turns and sizes the one picked as its corner grabbed (turn) is dragged round its middle, in its

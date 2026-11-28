@@ -5,12 +5,12 @@ import * as THREE from "three";
 import { daylight } from "./daylight.js";
 import { Packed } from "./pack.js";
 
-const STEP = 2; // metres between a strip's points at most, so it follows the ground's grid
-const LIFT = 0.04; // metres above the ground
-// Per kind (tram, railway): metres from a track's middle to a rail's and to the strip's edge.
+const STEP = 2; // meters between a strip's points at most, so it follows the ground's grid
+const LIFT = 0.04; // meters above the ground
+// Per kind (tram, railway): meters from a track's middle to a rail's and to the strip's edge.
 const GAUGE = [0.5, 0.7175];
 const EDGE = [0.75, 0.95];
-const HEAD = 0.12; // metres a rail is wide, wider than a real one, to show from further
+const HEAD = 0.12; // meters a rail is wide, wider than a real one, to show from further
 
 // buffer: the file; the terrain's x0, z0 and chunk; ground(x, z): the terrain's height as its
 // mesh has it; deck(x, z): the height of the highest bridge deck there, -Infinity if none.
@@ -18,7 +18,7 @@ const HEAD = 0.12; // metres a rail is wide, wider than a real one, to show from
 // cut(deck): takes the rails off a bridge's deck (deckOf in src/main.js) for good.
 export function createRails(buffer, { x0, z0, chunk }, ground, deck) {
   const packed = new Packed(new Uint8Array(buffer));
-  // Per tile: position; track: per vertex the metres across from the track's middle and its
+  // Per tile: position; track: per vertex the meters across from the track's middle and its
   // kind; index.
   const tiles = new Map();
   let [x, y] = [0, 0];
@@ -57,7 +57,7 @@ export function createRails(buffer, { x0, z0, chunk }, ground, deck) {
       if (i) index.push(v - 4, v - 3, v - 2, v - 3, v - 1, v - 2);
     });
   }
-  // All colours are linear.
+  // All colors are linear.
   const material = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -78,7 +78,7 @@ export function createRails(buffer, { x0, z0, chunk }, ground, deck) {
       varying vec2 vTrack;
       uniform float daylight;
       void main() {
-        float pixel = fwidth(vTrack.x); // metres a pixel spans across the track
+        float pixel = fwidth(vTrack.x); // meters a pixel spans across the track
         // The share of the pixel a rail covers.
         float from = abs(vTrack.x) - (vTrack.y > 0.5 ? ${GAUGE[1]} : ${GAUGE[0]});
         float alpha = clamp((min(${HEAD / 2}, from + 0.5 * pixel) - max(-${HEAD / 2}, from - 0.5 * pixel)) / pixel, 0.0, 1.0)

@@ -1,4 +1,4 @@
-// Download helpers for swisstopo's STAC catalogue (data.geo.admin.ch).
+// Download helpers for swisstopo's STAC catalog (data.geo.admin.ch).
 import {
   createWriteStream,
   existsSync,
@@ -36,7 +36,7 @@ export function photoTiles() {
   return tiles;
 }
 
-// The downloaded tiles as one 1 m RGB mosaic of the area, north-west corner first; grey-green
+// The downloaded tiles as one 1 m RGB mosaic of the area, north-west corner first; gray-green
 // where there is no photo.
 export async function photoMosaic() {
   const w = E_MAX - E_MIN;
@@ -58,7 +58,7 @@ export async function photoMosaic() {
 }
 
 // Newest asset per tile: Map tile → { year, href }. Taken from the files already in dir, so the
-// data stays fixed; only if there are none, from the catalogue (item ids end in _<year>_<tile>).
+// data stays fixed; only if there are none, from the catalog (item ids end in _<year>_<tile>).
 // Delete dir to fetch the newest data again.
 export async function newestTiles(collection, assetSuffix, dir) {
   const newest = new Map();

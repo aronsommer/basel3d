@@ -7,7 +7,7 @@ const [a, b] = passageEnds.map(toLV95);
 export const passageLength = Math.hypot(b[0] - a[0], b[1] - a[1]);
 const [ue, un] = [(b[0] - a[0]) / passageLength, (b[1] - a[1]) / passageLength];
 
-// An LV95 point's [along, across]: metres from its first end along its middle and towards the
+// An LV95 point's [along, across]: meters from its first end along its middle and towards the
 // Rhine.
 export const passageLocal = (e, n) => [
   (e - a[0]) * ue + (n - a[1]) * un,

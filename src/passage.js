@@ -8,7 +8,7 @@ export const PASSAGE = {
     [47.56097, 7.590474],
     [47.560366, 7.591132],
   ], // WGS84, of its middle
-  width: 8, // metres
+  width: 8, // meters
   // The bank's edge on the Rhine side (WGS84), from north to south.
   bank: [
     [47.560951, 7.590442],
@@ -17,11 +17,11 @@ export const PASSAGE = {
     [47.560483, 7.59087],
     [47.560275, 7.591162],
   ],
-  water: 15, // metres from the middle to the Rhine's edge (swissALTI3D), where the bank ends
-  reach: 20, // metres from the middle towards the Rhine that the ground spans, into the water
-  blend: 5, // metres from its ends and its edge in the water over which it meets the terrain
+  water: 15, // meters from the middle to the Rhine's edge (swissALTI3D), where the bank ends
+  reach: 20, // meters from the middle towards the Rhine that the ground spans, into the water
+  blend: 5, // meters from its ends and its edge in the water over which it meets the terrain
   // Above it, the bridge's sidewalks at its end (WGS84, from the street onto the bridge): there
-  // the pedestrians walk only these and the passage (tools/walks.mjs), from STREET metres beside
+  // the pedestrians walk only these and the passage (tools/walks.mjs), from STREET meters beside
   // it on the street's side to reach on the Rhine's.
   sidewalks: [
     [

@@ -1,5 +1,5 @@
 // Draws squares of the map for src/ground.js off the page's thread. First message: { files,
-// origin } (src/groundmap.js); then { id, x, y, extent, px } each (metres from the map's
+// origin } (src/groundmap.js); then { id, x, y, extent, px } each (meters from the map's
 // north-west corner), answered by { id, ground, deck } (deck: null but for a tile with decks) as
 // ImageBitmaps.
 import { createGroundMap } from "./groundmap.js";

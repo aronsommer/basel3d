@@ -1,24 +1,24 @@
-// Sport motorcycles: a front fairing, tank and raised tail in their colour (red unless told), a
-// dark engine and frame between the wheels, flat wide tyres on gold five-spoke rims, a silver
+// Sport motorcycles: a front fairing, tank and raised tail in their color (red unless told), a
+// dark engine and frame between the wheels, flat wide tires on gold five-spoke rims, a silver
 // exhaust; driven as in src/drive.js, leaning into turns; a crouched rider in black leathers.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { TYRE, part, profile } from "./parts.js";
+import { TIRE, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
 
-// Front, back: radius, width and z of the axle in metres; the front one at the fork's foot.
+// Front, back: radius, width and z of the axle in meters; the front one at the fork's foot.
 const WHEELS = [
   { radius: 0.33, width: 0.13, z: 0.766 },
   { radius: 0.36, width: 0.24, z: -0.7 },
 ];
-const AXLES = WHEELS[0].z - WHEELS[1].z; // metres between them
+const AXLES = WHEELS[0].z - WHEELS[1].z; // meters between them
 // Radians a wheel is shown turning per frame at most: turning faster, its tread stripes (15°
 // apart) would seem to stand or turn back, as wheels in films.
 const SPIN = 0.06;
 const LEAN = 0.3; // radians it leans at most, steering fully at speed
-const UPRIGHT = 8; // metres per second below which it leans less, the slower the less
+const UPRIGHT = 8; // meters per second below which it leans less, the slower the less
 // Radians the front rises while speeding up: from WHEELIE at a standstill down to LIFT at
-// WHEELIE_UNTIL metres per second and beyond.
+// WHEELIE_UNTIL meters per second and beyond.
 const WHEELIE = 0.15;
 const LIFT = 0.04;
 const WHEELIE_UNTIL = 20;
@@ -39,7 +39,7 @@ const SPEC = {
 
 // One per place ({ x, y, z, heading, color? }), each { group, material, update, half, width,
 // driver (the rider's mesh, hidden; src/main.js shows it) };
-// those of a colour share their geometries, all share the materials but their own (so one is
+// those of a color share their geometries, all share the materials but their own (so one is
 // highlighted alone). boost(position): how much larger to draw one far away; world: as for
 // createDriving (src/drive.js).
 export function createMotorcycles(places, boost, world) {
@@ -103,7 +103,7 @@ export function createMotorcycles(places, boost, world) {
       ...[-1, 1].flatMap((x) => [
         // The fork, its top at y 0.982, z 0.494, its foot at the front wheel's axle.
         box([0.04, 0.7, 0.05], METAL, [x * 0.09, 0.66, 0.63], -0.4),
-        box([0.04, 0.06, 0.64], DARK, [x * 0.15, 0.41, -0.4], -0.23), // swingarm, outside the back tyre
+        box([0.04, 0.06, 0.64], DARK, [x * 0.15, 0.41, -0.4], -0.23), // swingarm, outside the back tire
         box([0.22, 0.03, 0.03], METAL, [x * 0.2, 0.99, 0.5]), // handlebar, out from the fork's top
         box([0.09, 0.045, 0.045], DARK, [x * 0.26, 0.99, 0.5]), // grip
         box([0.06, 0.04, 0.1], METAL, [x * 0.2, 0.42, -0.22]), // foot peg
@@ -136,7 +136,7 @@ export function createMotorcycles(places, boost, world) {
         box([0.1, 0.08, 0.2], DARK, [x * 0.2, 0.47, -0.16]), // boot
       ]),
     ]);
-  // Per colour, the bike and its rider (whose hips are in it), made when first needed.
+  // Per color, the bike and its rider (whose hips are in it), made when first needed.
   const shapes = new Map();
   const shapesOf = (paint) => {
     if (!shapes.has(paint)) shapes.set(paint, [bike(paint), rider(paint)]);
@@ -148,18 +148,18 @@ export function createMotorcycles(places, boost, world) {
     box([0.16, 0.04, 0.02], 0xff1a1a, [0, 0.99, -1.025]),
   ]);
   const lampMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
-  // Each a tyre with a flat tread and straight sidewalls round a gold rim with five spokes; stripes
+  // Each a tire with a flat tread and straight sidewalls round a gold rim with five spokes; stripes
   // across the tread show it turn. Its axis along x.
   const TREAD = 0x50545b;
   const across = (g, color) => part(g.rotateZ(Math.PI / 2), color, [0, 0, 0]); // y axis to x
-  // On the side x (-1, 1) of a tyre width wide, facing out.
+  // On the side x (-1, 1) of a tire width wide, facing out.
   const flank = (g, color, x, width) =>
     part(g.rotateY((x * Math.PI) / 2), color, [(x * width) / 2, 0, 0]);
-  const tyres = WHEELS.map(({ radius, width }) => {
+  const tires = WHEELS.map(({ radius, width }) => {
     const rim = radius - 0.09;
     return mergeGeometries([
-      across(new THREE.CylinderGeometry(radius, radius, width, 24, 1, true), TYRE),
-      ...[-1, 1].map((x) => flank(new THREE.RingGeometry(rim, radius, 24), TYRE, x, width)),
+      across(new THREE.CylinderGeometry(radius, radius, width, 24, 1, true), TIRE),
+      ...[-1, 1].map((x) => flank(new THREE.RingGeometry(rim, radius, 24), TIRE, x, width)),
       part(new THREE.TorusGeometry(rim, 0.015, 4, 24).rotateY(Math.PI / 2), GOLD, [0, 0, 0]),
       across(new THREE.CylinderGeometry(0.045, 0.045, width, 8), METAL),
       ...[...Array(24)].map((_, k) =>
@@ -195,8 +195,8 @@ export function createMotorcycles(places, boost, world) {
     model.add(new THREE.Mesh(body, material), new THREE.Mesh(lamps, lampMaterial), driver);
     group.add(model);
     // Front, back.
-    const wheels = tyres.map((tyre, k) => {
-      const wheel = new THREE.Mesh(tyre, material);
+    const wheels = tires.map((tire, k) => {
+      const wheel = new THREE.Mesh(tire, material);
       wheel.position.set(0, WHEELS[k].radius, WHEELS[k].z);
       wheel.rotation.order = "YXZ"; // steered, then turning
       model.add(wheel);

@@ -45,7 +45,7 @@ export function riders(list) {
         const { object, materials } = list[i];
         materials.forEach((m, k) => {
           m.color.copy(i === v ? HIGHLIGHT : colors[i][k]);
-          m.vertexColors = i !== v; // all have vertex colours
+          m.vertexColors = i !== v; // all have vertex colors
           m.needsUpdate = true;
         });
         object.traverse((mesh) => {

@@ -83,8 +83,8 @@ export const BASELSTAB = [
   ], // foot
 ];
 
-// As a flat geometry high metres high, facing +z (seen from there as on the arms), standing on
-// y = 0 and centred on x = 0.
+// As a flat geometry high meters high, facing +z (seen from there as on the arms), standing on
+// y = 0 and centered on x = 0.
 export const baselstab = (high) =>
   new THREE.ShapeGeometry(
     BASELSTAB.map((points) => new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)))),

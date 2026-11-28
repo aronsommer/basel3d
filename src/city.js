@@ -1,14 +1,14 @@
 // The buildings of public/basel.bin as the meshes of the former basel.glb: per mesh tile a roof
-// and a wall mesh with each vertex's building number (_building), its building's colour (color;
+// and a wall mesh with each vertex's building number (_building), its building's color (color;
 // a wall's alpha its facade style) and on walls _wall (src/facade.js).
 import * as THREE from "three";
 import { readCity } from "./cityfile.js";
 
-// A mesh's data, growing: per vertex 3 of position, 1 of number, 4 of colour and 4 of range.
+// A mesh's data, growing: per vertex 3 of position, 1 of number, 4 of color and 4 of range.
 const data = () => ({
   position: new Int16Array(3 << 12),
   number: new Uint16Array(1 << 12),
-  colour: new Uint8Array(4 << 12),
+  color: new Uint8Array(4 << 12),
   range: new Uint16Array(4 << 12),
   index: new Uint32Array(1 << 12),
   vertices: 0,
@@ -24,7 +24,7 @@ function room(m, vertices, indices) {
   };
   grow("position", 3, m.vertices + vertices);
   grow("number", 1, m.vertices + vertices);
-  grow("colour", 4, m.vertices + vertices);
+  grow("color", 4, m.vertices + vertices);
   grow("range", 4, m.vertices + vertices);
   grow("index", 1, m.indices + indices);
 }
@@ -42,7 +42,7 @@ export function createCity(buffer, materials) {
       const geometry = new THREE.BufferGeometry()
         .setAttribute("position", attribute("position", 3, tile.normalized))
         .setAttribute("_building", attribute("number", 1))
-        .setAttribute("color", attribute("colour", 4, true))
+        .setAttribute("color", attribute("color", 4, true))
         .setIndex(new THREE.BufferAttribute(m.index.slice(0, m.indices), 1));
       if (kind === "wall") geometry.setAttribute("_wall", attribute("range", 4));
       const object = new THREE.Mesh(geometry, materials[kind]);
@@ -57,8 +57,8 @@ export function createCity(buffer, materials) {
       finish();
       tile = { roof: data(), wall: data(), scale, x, y, z, normalized: !!normalized };
     },
-    (number, pos, roof, wall, ranges, colours, c) => {
-      // Adds the vertex v to a mesh, with the colour at `at` and an alpha; gives its number there.
+    (number, pos, roof, wall, ranges, colors, c) => {
+      // Adds the vertex v to a mesh, with the color at `at` and an alpha; gives its number there.
       // (It runs for every vertex: no subarrays.)
       const add = (m, v, at, alpha) => {
         const n = m.vertices++;
@@ -66,10 +66,10 @@ export function createCity(buffer, materials) {
         m.position[n * 3 + 1] = pos[v * 3 + 1];
         m.position[n * 3 + 2] = pos[v * 3 + 2];
         m.number[n] = number;
-        m.colour[n * 4] = colours[at];
-        m.colour[n * 4 + 1] = colours[at + 1];
-        m.colour[n * 4 + 2] = colours[at + 2];
-        m.colour[n * 4 + 3] = alpha;
+        m.color[n * 4] = colors[at];
+        m.color[n * 4 + 1] = colors[at + 1];
+        m.color[n * 4 + 2] = colors[at + 2];
+        m.color[n * 4 + 3] = alpha;
         return n;
       };
       const placed = new Int32Array(pos.length / 3).fill(-1); // a vertex's number in the mesh
@@ -83,7 +83,7 @@ export function createCity(buffer, materials) {
       // range (in: its range's number + 1) is used again, else placed anew.
       const side = tile.wall;
       room(side, wall.length, wall.length);
-      const alpha = colours[c + 6];
+      const alpha = colors[c + 6];
       const within = new Int32Array(pos.length / 3);
       for (let r = 0, i = 0; r < ranges.length; r += 4) {
         for (const end = i + ranges[r + 3] * 3; i < end; i++) {

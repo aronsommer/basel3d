@@ -12,12 +12,12 @@ import { riders } from "./riders.js";
 // The ferries (src/ferries.js) keep out of its lane while it comes and passes, and before a
 // ferry's line it stops only while the ferry is in it still.
 export function createShips(course, ferries, boost, bridgeDecks, danger) {
-  const SPEED = 5; // metres per second
+  const SPEED = 5; // meters per second
   const SHIPS = 12; // about one every 1.1 km of the course
-  const GAP = 20; // metres
-  const ZONE = 30; // metres along the course each side of a ferry's line: its hull and rope
-  const LANE = 12; // metres the ferry is off the course there at least: half a ship and a ferry
-  const SEE = 40; // metres before ZONE from where the ferry keeps out of a ship's lane
+  const GAP = 20; // meters
+  const ZONE = 30; // meters along the course each side of a ferry's line: its hull and rope
+  const LANE = 12; // meters the ferry is off the course there at least: half a ship and a ferry
+  const SEE = 40; // meters before ZONE from where the ferry keeps out of a ship's lane
   // Cumulative distance along the course (x, y, z per point).
   const n = course.length / 3;
   const distance = new Float32Array(n);
@@ -44,7 +44,7 @@ export function createShips(course, ferries, boost, bridgeDecks, danger) {
   };
 
   // Where the course crosses each ferry's line: { ferry, distance along the course, across:
-  // metres along the ferry's line }.
+  // meters along the ferry's line }.
   const crossings = [];
   for (const ferry of ferries) {
     const [ex, ez] = [ferry.r.x * ferry.length, ferry.r.z * ferry.length];
@@ -63,7 +63,7 @@ export function createShips(course, ferries, boost, bridgeDecks, danger) {
         });
     }
   }
-  // Whether a ship may go on by step metres: GAP behind the one ahead, and into ZONE of a ferry's
+  // Whether a ship may go on by step meters: GAP behind the one ahead, and into ZONE of a ferry's
   // line only while the ferry is LANE or more off the course there.
   const mayGo = (ship, step) => {
     const ahead = mod(ship.ahead.d - ship.d) - (ship.length + ship.ahead.length) / 2;
@@ -86,7 +86,7 @@ export function createShips(course, ferries, boost, bridgeDecks, danger) {
     }
   };
 
-  // Ships along +z, the waterline at y = 0, built from coloured parts.
+  // Ships along +z, the waterline at y = 0, built from colored parts.
   const colored = (geometry, color) => {
     const g = geometry.toNonIndexed();
     g.deleteAttribute("normal");
@@ -97,7 +97,7 @@ export function createShips(course, ferries, boost, bridgeDecks, danger) {
     g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     return g;
   };
-  // A box of [width, height, length] centred at [x, y, z].
+  // A box of [width, height, length] centered at [x, y, z].
   const box = (size, color, [x, y, z]) =>
     colored(new THREE.BoxGeometry(...size).translate(x, y, z), color);
   // A hull 3 m high (1 m under water): a box with a triangular bow in front (+z), 8 m long or a
@@ -247,7 +247,7 @@ export function createShips(course, ferries, boost, bridgeDecks, danger) {
     { geometry: mergeGeometries(passenger), length: 50, eye: [0, 7, -4] },
     { geometry: mergeGeometries(speedboat), length: 11, eye: [0, 3.5, -1.5] },
   ];
-  // Each ship a little different: its colours tinted by one of these.
+  // Each ship a little different: its colors tinted by one of these.
   const tints = [0xffffff, 0xcfe0ff, 0xffe2c4, 0xd6f5d0, 0xffd2d2, 0xe6d6ff, 0xfff3b0];
   const fleet = [...Array(SHIPS)].map((_, i) => {
     const { geometry, length, eye } = types[i % types.length];
@@ -258,17 +258,17 @@ export function createShips(course, ferries, boost, bridgeDecks, danger) {
     return { mesh, length, eye, start: (total * i) / SHIPS }; // evenly spaced on the course
   });
   // Whale families among the ships, each halfway between two: a large one ahead, a smaller one and
-  // a calf behind, FOLLOW metres apart, so each leaps where the one ahead did. A whale swims at the
-  // surface, dives DEEP metres steeply, stays down, comes up and leaps out at LEAP metres per
+  // a calf behind, FOLLOW meters apart, so each leaps where the one ahead did. A whale swims at the
+  // surface, dives DEEP meters steeply, stays down, comes up and leaps out at LEAP meters per
   // second, rolling, falls back and dips in, then blows a spout (its rise above its course:
   // height, c seconds after it fell back). Its flukes beat and its flippers flap, the harder the
-  // steeper it goes. In traffic it dives DEEP metres, coming up again CALM seconds after.
+  // steeper it goes. In traffic it dives DEEP meters, coming up again CALM seconds after.
   const [FAMILIES, FOLLOW, DEEP, LEAP, GRAVITY] = [2, 60, 12, 12, 9.8];
-  // Seconds calm before it comes up from traffic, metres a second it dives and comes up; its
+  // Seconds calm before it comes up from traffic, meters a second it dives and comes up; its
   // flukes beat BEAT radians a second, more by HARD at its steepest, ROLL radians it turns over at
   // the top of its leap, to one side or the other by leap and whale.
   const [CALM, DUCK, BEAT, HARD, ROLL] = [2.5, 4, 1.6, 4, 0.9];
-  const TOP = (LEAP * LEAP) / 2 / GRAVITY; // metres up a leap goes
+  const TOP = (LEAP * LEAP) / 2 / GRAVITY; // meters up a leap goes
   const RISE = (DEEP * Math.PI) / 2 / LEAP; // seconds up from the depth
   const CYCLE = 12 + RISE + (2 * LEAP) / GRAVITY; // seconds
   const height = (c) => {
@@ -281,7 +281,7 @@ export function createShips(course, ferries, boost, bridgeDecks, danger) {
     return LEAP * c - (GRAVITY / 2) * c * c; // leaping
   };
   // Whether a whale leaps in its cycle n (from falling back): not while it waits, nor if a bridge
-  // spans the course from FREE metres before its dive to FREE metres past its spout, reckoned from
+  // spans the course from FREE meters before its dive to FREE meters past its spout, reckoned from
   // where it is now (w.d, w.t: its time), as if it went on; if it waits, it leaps short of there.
   // bridged: by 5 m of the course.
   const FREE = 20;
@@ -344,7 +344,7 @@ export function createShips(course, ferries, boost, bridgeDecks, danger) {
       const start = (total * (f * (SHIPS / FAMILIES) + 0.5)) / SHIPS - k * FOLLOW;
       const delay = (k * FOLLOW) / SPEED;
       const [length, eye] = [32 * size, [0, 6.5, 3]];
-      // Its flukes' and flippers' phase; metres it is down out of traffic, seconds calm since; a
+      // Its flukes' and flippers' phase; meters it is down out of traffic, seconds calm since; a
       // number for the side it rolls to.
       const beat = { beat: delay, flap, duck: 0, calm: CALM, seed: f + k };
       return {
@@ -394,7 +394,7 @@ export function createShips(course, ferries, boost, bridgeDecks, danger) {
     // at the top of a leap, flukes beating and flippers flapping.
     for (const w of whales) {
       const t = (w.t = seconds - w.delay);
-      const climb = rise(w, t + 0.5) - rise(w, t - 0.5); // metres in the second around t
+      const climb = rise(w, t + 0.5) - rise(w, t - 0.5); // meters in the second around t
       const m = w.mesh.matrix.elements;
       const inDanger = dt && danger(m[12], m[13], m[14], 0, false, 0, 0, w.length / 2);
       w.calm = inDanger ? 0 : w.calm + dt;

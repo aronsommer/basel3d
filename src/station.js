@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { baselstab } from "./baselstab.js";
 
-// Places on the front as [along, out]: metres along it (east-south-east) and out from it
+// Places on the front as [along, out]: meters along it (east-south-east) and out from it
 // (north-north-east), the scene's x and z turned by ANGLE.
 const ANGLE = 0.52315; // radians, 29.97°
 const at = ([along, out]) => [
@@ -36,7 +36,7 @@ const GABLE = [
   [873.68, -731.43],
   [843.85, -731.55],
 ];
-const CLOCK = { up: 14.5, radius: 1.25 }; // metres above the ground, the dial's
+const CLOCK = { up: 14.5, radius: 1.25 }; // meters above the ground, the dial's
 // The domes' tops: the Swiss flag on the east tower's, Basel's on the west tower's.
 const DOMES = [
   [879.5, -728.3],
@@ -44,18 +44,18 @@ const DOMES = [
 ];
 const DOME_TOP = 52.3;
 
-// The pictures on one canvas, K pixels a metre, each [x, y, width, height] in pixels: the left
+// The pictures on one canvas, K pixels a meter, each [x, y, width, height] in pixels: the left
 // halves (as seen from the front) of the arch, the middle and a tower, mirrored for their right
-// halves, then the SBB's logo, and white for the canopy's vertex colour.
+// halves, then the SBB's logo, and white for the canopy's vertex color.
 const K = 24;
 const [W, H] = [1024, 512];
 const ARCH = [0, 0, 358, 365]; // 15.2 m high from MIDDLE_TOP
 const PART = [362, 0, 358, 310]; // 12.9 m high from GROUND, its balustrade above MIDDLE_TOP
 const TOWER = [724, 0, 134, 403]; // 16.8 m high from GROUND
-const SIGN = [0, 370, 512, 56]; // SIGN_HIGH metres high, finer
+const SIGN = [0, 370, 512, 56]; // SIGN_HIGH meters high, finer
 const SIGN_HIGH = 0.6; // on each tower's window, its middle 5.95 m above the ground
 const WHITE = [1016, 504, 8, 8];
-const STONE = "#ded3bd"; // the walls' colour in the model
+const STONE = "#ded3bd"; // the walls' color in the model
 const LIGHT = "#ece4d2"; // surrounds, cornices
 const JOINT = "#c7bba2";
 const GREEN = "#5e8b74"; // copper
@@ -65,24 +65,24 @@ const BAR = "#a3c0ad"; // the glazing's bars
 const TEXTURE = (() => {
   const canvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const brush = canvas.getContext("2d");
-  // Draws in region [x, y, w, h] in metres from its bottom left.
+  // Draws in region [x, y, w, h] in meters from its bottom left.
   const region = ([x, y, w, h], draw) => {
     brush.save();
     brush.beginPath();
     brush.rect(x, y, w, h);
     brush.clip();
-    brush.setTransform(K, 0, 0, -K, x, y + h); // metres, y up
+    brush.setTransform(K, 0, 0, -K, x, y + h); // meters, y up
     draw();
     brush.restore();
   };
-  const fill = (colour, path) => {
-    brush.fillStyle = colour;
+  const fill = (color, path) => {
+    brush.fillStyle = color;
     brush.beginPath();
     path();
     brush.fill();
   };
-  const line = (colour, width, path) => {
-    brush.strokeStyle = colour;
+  const line = (color, width, path) => {
+    brush.strokeStyle = color;
     brush.lineWidth = width;
     brush.beginPath();
     path();
@@ -282,7 +282,7 @@ function plane(width, height, [u0, u1, v0, v1]) {
     uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
   return white(g);
 }
-// A wall's middle, its width and the heading it faces, out metres before it.
+// A wall's middle, its width and the heading it faces, out meters before it.
 function wall([left, right], out) {
   const [l, r] = [at(left), at(right)];
   const [dx, dz] = [r[0] - l[0], r[1] - l[1]];
@@ -304,12 +304,12 @@ function picture(corners, y0, y1, region) {
     plane(width / 2, y1 - y0, [u1, u0, v0, v1]).translate(width / 4, 0, 0),
   ].map((g) => g.rotateY(heading).translate(x, (y0 + y1) / 2, z));
 }
-// A geometry in one colour (the canvas's white under its vertex colour).
-function solid(g, colour) {
+// A geometry in one color (the canvas's white under its vertex color).
+function solid(g, color) {
   const [u0, u1, v0, v1] = uvs(WHITE);
   const { uv, position } = g.attributes;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (u0 + u1) / 2, (v0 + v1) / 2);
-  const rgb = new THREE.Color(colour).toArray();
+  const rgb = new THREE.Color(color).toArray();
   return g.setAttribute(
     "color",
     new THREE.Float32BufferAttribute(Array(position.count).fill(rgb).flat(), 3),
@@ -326,7 +326,7 @@ function box([length, height, depth], [along, y, out], tilt = 0) {
 // from the front: Switzerland's, or Basel's (white with the black Baselstab, its hook towards the
 // pole, mirrored on the back as through the cloth).
 function flag([along, out], swiss) {
-  const [pole, side] = [6.5, 2.4]; // metres
+  const [pole, side] = [6.5, 2.4]; // meters
   const [x, z] = at([along, out]);
   const middle = (g) => g.translate(side / 2 + 0.06, pole - side / 2 - 0.1, 0);
   return [

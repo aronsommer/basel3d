@@ -9,18 +9,18 @@ import { createCrowd } from "./people.js";
 
 const PINK = 0xff5fa8;
 const BLUE = 0x1e88e5;
-const GREY = 0xb8b8b8;
-const RIDE = 3.5; // metres per second at most, the bike
+const GRAY = 0xb8b8b8;
+const RIDE = 3.5; // meters per second at most, the bike
 const TRIKE = 2; // and the tricycle
 const STEER = 2; // radians per second, their turning at most
-export const PEDAL = 2.5; // radians of the bike's pedals per metre
-const WIDE = 1; // metres either side of the path's middle she aims at its ends
-const NEAR = 2; // metres from an end where she turns, and from her where the sister stops
+export const PEDAL = 2.5; // radians of the bike's pedals per meter
+const WIDE = 1; // meters either side of the path's middle she aims at its ends
+const NEAR = 2; // meters from an end where she turns, and from her where the sister stops
 const LIFT = 0.45; // radians, the front wheel up in a wheelie
-// Metres out of traffic's way at most, metres ahead they look for it (and a second's way more),
-// metres from their way out's end where they are there, seconds calm till they ride on; fleeing,
-// they turn and speed up FLEE times as fast, ride SPRINT times their top speed, CLEAR metres
-// beyond the traffic, keeping ROOM metres round them out of it.
+// Meters out of traffic's way at most, meters ahead they look for it (and a second's way more),
+// meters from their way out's end where they are there, seconds calm till they ride on; fleeing,
+// they turn and speed up FLEE times as fast, ride SPRINT times their top speed, CLEAR meters
+// beyond the traffic, keeping ROOM meters round them out of it.
 const [DODGE, LOOK, THERE, CALM, FLEE] = [8, 4, 1, 2, 5];
 const [SPRINT, CLEAR, ROOM] = [1.5, 3, 0.8];
 const LOOKS = [
@@ -49,21 +49,21 @@ const box = (w, h, d, color, at) => part(new THREE.BoxGeometry(w, h, d), color, 
 // A wheel of radius r across x = x, its middle at the origin, with two spokes across.
 const wheel = (r, x = 0) => [
   part(new THREE.TorusGeometry(r - 0.025, 0.025, 5, 14).rotateY(Math.PI / 2), 0x1d1d1d, [x, 0, 0]),
-  box(0.01, 2 * r - 0.05, 0.015, GREY, [x, 0, 0]),
-  box(0.01, 0.015, 2 * r - 0.05, GREY, [x, 0, 0]),
+  box(0.01, 2 * r - 0.05, 0.015, GRAY, [x, 0, 0]),
+  box(0.01, 0.015, 2 * r - 0.05, GRAY, [x, 0, 0]),
 ];
 
 // Each facing +z, its rear on the ground at the origin: frame, wheels ([geometry, radius, middle])
 // and where the rider stands ([y, z], were she standing) to sit on its saddle, with a woman's body
 // of size, leaning forward by lean (radians), in pose.
-const R = 0.2; // metres, the bike's wheels' radius
+const R = 0.2; // meters, the bike's wheels' radius
 const [BIKE_PEDALS, BIKE_SEAT, BIKE_HEAD, BIKE_BAR] = [
   [0, 0.22, 0.3],
   [0, 0.55, 0.14],
   [0, 0.6, 0.62],
   [0, 0.8, 0.6],
 ];
-// The bike's frame in this colour, with a basket or not.
+// The bike's frame in this color, with a basket or not.
 export const bikeFrame = (color, basket) =>
   mergeGeometries([
     tube(BIKE_PEDALS, BIKE_SEAT, 0.022, color),
@@ -71,8 +71,8 @@ export const bikeFrame = (color, basket) =>
     tube([0, R, 0], BIKE_PEDALS, 0.015, color),
     tube([0, R, 0], [0, 0.5, 0.16], 0.015, color),
     tube(BIKE_HEAD, [0, R, 0.75], 0.018, color),
-    tube(BIKE_HEAD, BIKE_BAR, 0.015, GREY),
-    box(0.4, 0.025, 0.025, GREY, BIKE_BAR),
+    tube(BIKE_HEAD, BIKE_BAR, 0.015, GRAY),
+    box(0.4, 0.025, 0.025, GRAY, BIKE_BAR),
     ...[-1, 1].map((s) => box(0.035, 0.035, 0.035, 0xffffff, [s * 0.2, BIKE_BAR[1], BIKE_BAR[2]])), // grips
     box(0.1, 0.04, 0.2, 0x222222, [0, 0.57, 0.12]), // saddle
     ...(basket ? [box(0.22, 0.14, 0.14, 0xffffff, [0, 0.72, 0.74])] : []),
@@ -89,16 +89,16 @@ export const BIKE = {
   pose: "ride",
 };
 // The tricycle's pedals are on its front wheel, so they turn with it.
-const [F, B] = [0.16, 0.1]; // metres, its front and back wheels' radii
+const [F, B] = [0.16, 0.1]; // meters, its front and back wheels' radii
 const TRIKE_FORK = [0, 0.4, 0.4];
 const TRIKE_BAR = [0, 0.43, 0.37];
 const TRICYCLE = {
   frame: mergeGeometries([
     tube([0, F, 0.48], TRIKE_FORK, 0.018, BLUE),
-    tube(TRIKE_FORK, TRIKE_BAR, 0.015, GREY),
+    tube(TRIKE_FORK, TRIKE_BAR, 0.015, GRAY),
     tube([0, 0.3, 0.44], [0, 0.11, 0.02], 0.025, BLUE),
     tube([0, 0.12, 0.06], [0, 0.27, 0.1], 0.02, BLUE),
-    box(0.3, 0.025, 0.025, GREY, TRIKE_BAR),
+    box(0.3, 0.025, 0.025, GRAY, TRIKE_BAR),
     ...[-1, 1].map((s) =>
       box(0.035, 0.035, 0.035, 0xffffff, [s * 0.15, TRIKE_BAR[1], TRIKE_BAR[2]]),
     ), // grips
@@ -109,7 +109,7 @@ const TRICYCLE = {
       mergeGeometries([
         ...wheel(F),
         ...[-1, 1].flatMap((s) => [
-          box(0.015, 0.07, 0.02, GREY, [s * 0.06, s * 0.035, 0]), // cranks
+          box(0.015, 0.07, 0.02, GRAY, [s * 0.06, s * 0.035, 0]), // cranks
           box(0.05, 0.02, 0.04, 0x222222, [s * 0.08, s * 0.07, 0]), // pedals
         ]),
       ]),
@@ -119,7 +119,7 @@ const TRICYCLE = {
     [
       mergeGeometries([
         ...[-1, 1].flatMap((s) => wheel(B, s * 0.2)),
-        box(0.4, 0.02, 0.02, GREY, [0, 0, 0]), // axle
+        box(0.4, 0.02, 0.02, GRAY, [0, 0, 0]), // axle
       ]),
       B,
       [0, B, 0],
@@ -133,7 +133,7 @@ const TRICYCLE = {
 
 // The path from one end to the other ([x, z] each); ground(x, z) the height there; danger(x, y, z,
 // reach, march, clear, turn, room): null if no traffic is there, else the shortest way out of it
-// ([x, z]) within reach metres (src/main.js). { objects, update(dt) }.
+// ([x, z]) within reach meters (src/main.js). { objects, update(dt) }.
 export function createBike([from, to], ground, danger) {
   const random = (a, b) => a + Math.random() * (b - a);
   const towards = (dx, dz) => Math.atan2(dx, dz);
@@ -147,7 +147,7 @@ export function createBike([from, to], ground, danger) {
   };
 
   // A rider on a vehicle at x, z (its rear), facing heading, at speed, off radians from where she
-  // wants to go; lift the front up; her pedals' radians, by gear per metre.
+  // wants to go; lift the front up; her pedals' radians, by gear per meter.
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const [girl, sister] = [BIKE, TRICYCLE].map(({ frame, wheels, seat, size, lean, pose }, k) => {
     const group = new THREE.Group();
@@ -163,7 +163,7 @@ export function createBike([from, to], ground, danger) {
     crowd.dress(0, LOOKS[k], pose);
     crowd.mesh.frustumCulled = false; // she moves
     group.add(crowd.mesh);
-    const back = k * 1.5; // metres behind the start
+    const back = k * 1.5; // meters behind the start
     return {
       group,
       wheels: spinning,
@@ -171,7 +171,7 @@ export function createBike([from, to], ground, danger) {
       seat,
       size,
       lean,
-      base: Math.max(...wheels.map(([, , at]) => at[2])), // metres to the front wheel's middle
+      base: Math.max(...wheels.map(([, , at]) => at[2])), // meters to the front wheel's middle
       gear: k ? 1 / F : PEDAL,
       x: from[0] - (ux / length) * back,
       z: from[1] - (uz / length) * back,
@@ -180,7 +180,7 @@ export function createBike([from, to], ground, danger) {
       off: 0,
       lift: 0,
       pedals: 0,
-      fast: k ? TRIKE : RIDE, // metres per second at most
+      fast: k ? TRIKE : RIDE, // meters per second at most
       out: null, // the end of her way out of traffic, [x, z]
       calm: 0, // seconds out of it
     };

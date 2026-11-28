@@ -10,15 +10,15 @@ import PLACED from "./graffiti-data.js";
 const FCB = [0xd51f2a, 0x1d3fbf]; // red over blue: Rotblau, red first
 // Per kind: px of its letters when drawn.
 const KINDS = { tag: 96, piece: 200 };
-const OFF = 0.02; // metres a graffito stands off what it lies on
+const OFF = 0.02; // meters a graffito stands off what it lies on
 // Every graffito's style, numbered from 1 in this order (its style), each { kind (KINDS), look }: a
 // look (drawn by src/painter.js) in Honk's palette honk (HONK, with face its letters' face all that
-// colour, with ink their shadow and lines) or, without, in font (a family, Cherry Bomb One if none)
+// color, with ink their shadow and lines) or, without, in font (a family, Cherry Bomb One if none)
 // with face as sheetOf's (or faces, one per word, or letters, one per letter in turn), or with
-// plain all in that colour (plainOf, thick); with rim framed inside (framed); with cut false
-// without the white cut line; with outline round it (a colour or a list of them, outlined; with
+// plain all in that color (plainOf, thick); with rim framed inside (framed); with cut false
+// without the white cut line; with outline round it (a color or a list of them, outlined; with
 // splash false not splashed out, with splash a text splashed as that, with short its splashes that
-// share as long) and back behind it (two colours: on a car's side all over it, elsewhere a slab);
+// share as long) and back behind it (two colors: on a car's side all over it, elsewhere a slab);
 // with fill on a car as big as it fits (carSide). New ones go at the end, and none is moved or
 // taken out, so a number always means the same style, on the cars and in src/graffiti-data.js
 // alike.
@@ -43,11 +43,11 @@ export const STYLES = [
       splash: "BASEL", // its splashes shaped as for this text, whatever it says
     },
   },
-  { kind: "piece", look: { back: FCB } }, // on the FCB's colours
+  { kind: "piece", look: { back: FCB } }, // on the FCB's colors
   // FCB blue in FCB red.
   { kind: "piece", look: { honk: 7, face: 0x1d3fbf, rim: true, outline: 0xd51f2a } },
   { kind: "piece", look: { honk: 7, face: 0x3cc84e, rim: "upLeft", outline: 0xff8c00 } },
-  // Confetti: each letter the next colour round.
+  // Confetti: each letter the next color round.
   {
     kind: "piece",
     look: {
@@ -108,7 +108,7 @@ export const STYLES = [
     },
   },
   { kind: "piece", look: { honk: 1, ink: 0x000000, rim: "upLeft", outline: 0xff2d95 } },
-  // Lipstick: cherry red to pink, in indigo (not cyan, the colour of what is picked).
+  // Lipstick: cherry red to pink, in indigo (not cyan, the color of what is picked).
   {
     kind: "piece",
     look: { face: [0xd0002a, 0xff2d6f, 0xff7ab8], rim: "upLeft", outline: 0x3a1fd1 },
@@ -149,7 +149,7 @@ export const WHOLE_CARS = {
 // Whole trams: per side a piece over all of a tram's cars, as WHOLE_CARS's, its text a word a car
 // if it has as many, else its letters shared out among them; read from the front on the right.
 export const WHOLE_TRAMS = [
-  // The FCB's song, a line a side, in the FCB's colours.
+  // The FCB's song, a line a side, in the FCB's colors.
   {
     right: { style: 6, text: "ROT ISCH UNSERI LIEBI" },
     left: { style: 6, text: "BLAU DIE EWIGI TREUI" },
@@ -219,7 +219,7 @@ export function orientationOf(n, up, tilt) {
   return { facing, lean, tilt: tilt + deg(turn) };
 }
 // Lays a graffito's mesh (aspect: its sheet's width to height) on a surface, OFF out of it: its
-// middle at at, facing n, its top towards up (unit vectors square to each other), width metres wide,
+// middle at at, facing n, its top towards up (unit vectors square to each other), width meters wide,
 // turned tilt degrees to the left (kept in its userData).
 const [basis, turn, top] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3()];
 const Z = new THREE.Vector3(0, 0, 1);

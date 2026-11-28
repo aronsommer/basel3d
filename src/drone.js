@@ -8,7 +8,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { glow, part } from "./parts.js";
 
 const SIZE = 4; // times as large as a real one, to be seen
-// Metres per second flying level; diving faster, climbing slower, by up to DIVE times that.
+// Meters per second flying level; diving faster, climbing slower, by up to DIVE times that.
 const SPEED = 35;
 const DIVE = 0.6;
 const TILT = 1.4; // radians per second the nose tilts
@@ -17,11 +17,11 @@ const EASE = 0.3; // radians before that where tilting slows down, so it comes t
 const YAW = 2; // radians per second it turns at most
 const REACT = 8; // how fast (per second) turning follows the input
 const BANK = 0.5; // radians the view leans turning fully
-const ABOVE = 0.5; // metres it keeps above what is below
+const ABOVE = 0.5; // meters it keeps above what is below
 const HIGH = 600; // scene y it flies up to at most
-const AHEAD = 0.6; // metres ahead of it that must be free of walls
+const AHEAD = 0.6; // meters ahead of it that must be free of walls
 const BEACON = 0.05; // the blinking light's size on the screen, about 40 px across
-const BEACON_MAX = 30; // metres across it is at most, far away
+const BEACON_MAX = 30; // meters across it is at most, far away
 
 // One per place ({ x, y, z, heading }), each { group, material, update, look }; they share their
 // geometries and all materials but their own (so one is highlighted alone). boost(position): how

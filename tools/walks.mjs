@@ -1,11 +1,11 @@
 // Where the pedestrians walk (src/walkers.js): `node tools/walks.mjs` writes public/walks.bin,
 // closed loops in BOX from the streets of data/osm.json (tools/osm.mjs), traced through a grid of
-// GRID metres (marching squares), so they never cross themselves or a street:
+// GRID meters (marching squares), so they never cross themselves or a street:
 // - around each block, along the middle of its sidewalks: where the distance to the nearest
 //   street is half its width plus half a sidewalk, as the map draws them (tools/map.mjs), on a
 //   bridge INSET less, so they stay on its deck;
 // - along footways, paths (not sidewalks or crossings, which the loops above cover), pedestrian
-//   streets and squares on the ground or a bridge, AISLE metres either side of their middle, but not into the streets'
+//   streets and squares on the ground or a bridge, AISLE meters either side of their middle, but not into the streets'
 //   sidewalks; those mostly along pedestrian streets and squares are busy.
 // No aisle reaches into water (OSM water areas but bridges) or beside the passage under the
 // Mittlere Brücke (src/passage.js); lines running off the grid (MARGIN beyond BOX) and loops
@@ -13,7 +13,7 @@
 // in buildings (under their roofs in public/basel.bin, tools/compact.mjs: mapped through a
 // building, they would walk unseen in its walls), or shorter than SHORTEST round (where they would
 // walk in circles, mostly in yards closed by houses), are left out. Each is simplified to within
-// SIMPLIFY metres, left out if it then crosses itself, and written as a Uint16 count of points
+// SIMPLIFY meters, left out if it then crosses itself, and written as a Uint16 count of points
 // (plus BUSY for a busy one) and the points as Uint16 pairs (east, south) in 1/TREE_GRID m from the
 // area's north-west corner; the last point leads back to the first.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -27,15 +27,15 @@ import { inPassage, passageEnds, passageLength, passageLocal } from "./passage.m
 
 // The inner city in LV95: Grossbasel, Kleinbasel up to the Messe, the Bahnhof SBB.
 const BOX = { e0: 2610200, e1: 2612600, n0: 1266400, n1: 1268800 };
-const MARGIN = 200; // metres
-const GRID = 2; // metres
-const AISLE = 1.5; // metres
-const INSET = 2; // metres
+const MARGIN = 200; // meters
+const GRID = 2; // meters
+const AISLE = 1.5; // meters
+const INSET = 2; // meters
 const SMALLEST = 50; // m²
-const SIMPLIFY = 0.5; // metres
+const SIMPLIFY = 0.5; // meters
 const WETTEST = 0.02; // share of a loop on water at most
 const HOUSED = 0.5; // share of a loop in buildings at most
-const SHORTEST = 100; // metres round
+const SHORTEST = 100; // meters round
 const BUSY = 0x8000;
 const STREETS = [
   "motorway",
@@ -47,7 +47,7 @@ const STREETS = [
   "residential",
   "living_street",
 ].flatMap((h) => [h, `${h}_link`]);
-const BIN = 25; // metres per bin of the segments, to find the near ones
+const BIN = 25; // meters per bin of the segments, to find the near ones
 // Ways not walked: at the Dreirosenbrücke in Kleinbasel, a path at the water's edge and a private
 // footway along the bank.
 const OFF = [839982561, 549615587];
@@ -74,7 +74,7 @@ function bin(bins, a, b, offset) {
 const osm = await osmElements();
 for (const way of osm) {
   const { type, tags = {}, geometry } = way;
-  // The passage under the Mittlere Brücke is a street along its middle, its sidewalks a metre
+  // The passage under the Mittlere Brücke is a street along its middle, its sidewalks a meter
   // inside its walls.
   const open = inPassage(way);
   if (type !== "way" || OFF.includes(way.id) || (tags.tunnel && tags.tunnel !== "no" && !open))
@@ -262,7 +262,7 @@ const onWater = (points) =>
   points.filter(([e, n]) => wet[Math.round((n - n0) / GRID) * w + Math.round((e - e0) / GRID)])
     .length / points.length;
 // The buildings' roofs, each triangle seen from above ([e, n] thrice) under the keys of the ROOF
-// metre squares it reaches into; a loop's share of points under one.
+// meter squares it reaches into; a loop's share of points under one.
 const ROOF = 20;
 const roofKey = (e, n) => Math.floor(e / ROOF) * 100000 + Math.floor(n / ROOF);
 const roofs = new Map();
@@ -316,7 +316,7 @@ const busy = (points) =>
   points.filter(([e, n]) => nearest(pedestrian, e, n) < nearest(ways, e, n)).length >
   points.length / 2;
 // At the passage under the Mittlere Brücke only its corridors are walked (src/passage.js): below,
-// the passage; above, the bridge's sidewalks, CORRIDOR metres either side. A loop is cut where it
+// the passage; above, the bridge's sidewalks, CORRIDOR meters either side. A loop is cut where it
 // leaves them there or goes from one level to the other where they cross, each piece walked
 // there and back.
 const CORRIDOR = 1.5;

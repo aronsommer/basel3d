@@ -27,11 +27,11 @@ place in the museum too.
 | --- | ----------------------------------------- | --------------------- | --------------------------------------------- |
 | L1  | 30 Basiliskbrunnen                        | all over the city     | `fountains.js`, `catalog.js`, `sites-data.js` |
 | L2  | Tetrahedron in the three countries' flags | Dreiländereck         | `tripoint.js`, `catalog.js`                   |
-|     | St. Jakob-Park in FC Basel's colours      | St. Jakob             | `main.js`                                     |
-|     | Roche's buildings, a green roof grey      | Roche site            | `main.js`                                     |
+|     | St. Jakob-Park in FC Basel's colors       | St. Jakob             | `main.js`                                     |
+|     | Roche's buildings, a green roof gray      | Roche site            | `main.js`                                     |
 |     | Basel SBB: platform roofs, front, clocks  | Basel SBB             | `main.js`, `station.js`, `clocks.js`          |
 |     | Badischer Bahnhof's platform roofs        | Badischer Bahnhof     | `main.js`                                     |
-|     | Fire station: grey, gates, name           | WGS84 47.5562, 7.5824 | `firestation.js`                              |
+|     | Fire station: gray, gates, name           | WGS84 47.5562, 7.5824 | `firestation.js`                              |
 |     | Rainbow flags on the Münster's towers     | Münster               | `pride.js`                                    |
 |     | Elisabethenkirche in rainbow stripes      | Elisabethenkirche     | `main.js`, `pride.js`                         |
 |     | A building with old-town windows          |                       | `main.js`, `facade.js`                        |

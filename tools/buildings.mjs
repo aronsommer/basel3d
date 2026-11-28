@@ -34,8 +34,8 @@ class List {
 
 // No normals: the viewer shades flat per pixel, so vertices can be shared across faces.
 // _BUILDING is each vertex's building number (0, 1, …), to tell buildings apart; COLOR_0 its
-// building's roof or wall colour (a wall's alpha its facade style); _WALL on walls its wall's
-// bottom and top and its building's foot, for the storeys (src/facade.js).
+// building's roof or wall color (a wall's alpha its facade style); _WALL on walls its wall's
+// bottom and top and its building's foot, for the stories (src/facade.js).
 const chunks = new Map(); // "cx,cz" -> { roof, wall: { position, building, range: List } }
 const seen = new Set();
 const stats = { buildings: 0, roof: 0, wall: 0, dupes: 0, other: {} };
@@ -213,7 +213,7 @@ function ground(w) {
 }
 
 // Per wall vertex the heights of its wall's bottom (raised to the foot, at most to its top) and
-// top and of its building's foot (y0), in whole metres + 100 (so neighbouring walls mostly agree
+// top and of its building's foot (y0), in whole meters + 100 (so neighboring walls mostly agree
 // and their vertices stay shared), and a 0 (vertex attributes align to 4 bytes). A wall: the triangles facing the same way (to 1°) at the
 // same distance (to 10 cm).
 function wallRanges(w, y0) {
@@ -317,9 +317,9 @@ function facadeStyle({ height, narrow, area, pitched }, seed) {
   return STYLE.modern | (b < 0.4 ? BALCONY : 0) | (c < 0.25 ? SHOP : 0);
 }
 
-// Each building's roof and wall colour as linear RGBA bytes, for COLOR_0 (a wall's alpha: its
+// Each building's roof and wall color as linear RGBA bytes, for COLOR_0 (a wall's alpha: its
 // facade style).
-async function colours() {
+async function colors() {
   const count = info.length;
   const roof = new Uint8Array(count * 4);
   const wall = new Uint8Array(count * 4);
@@ -331,13 +331,13 @@ async function colours() {
     array.set([1, 3, 5].map((k) => linear(parseInt(hex.slice(k, k + 2), 16))).concat(alpha), i * 4);
   const hex = (rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
   const luma = ([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b;
-  const grey = (colour) => {
-    const v = luma(colour);
-    return colour.map((c, i) => Math.round(v * [0.75, 0.82, 0.86][i] + c * [0.25, 0.18, 0.14][i]));
+  const gray = (color) => {
+    const v = luma(color);
+    return color.map((c, i) => Math.round(v * [0.75, 0.82, 0.86][i] + c * [0.25, 0.18, 0.14][i]));
   };
-  const tone = (colour) => {
-    const v = luma(colour);
-    return v <= BRIGHT ? colour : colour.map((c) => Math.round((c * DARK) / v));
+  const tone = (color) => {
+    const v = luma(color);
+    return v <= BRIGHT ? color : color.map((c) => Math.round((c * DARK) / v));
   };
 
   // The median per channel of the photo's pixels on a roof.
@@ -386,7 +386,7 @@ async function colours() {
       line = [
         `#${palette[seed % palette.length].toString(16).padStart(6, "0")}`,
         style | ((seed >>> 29) << 5),
-        hex(tone(pitched ? photoRoof : grey(photoRoof))),
+        hex(tone(pitched ? photoRoof : gray(photoRoof))),
       ];
     }
     const [wallColor, facade, roofColor] = line;
@@ -401,7 +401,7 @@ async function colours() {
 }
 
 async function writeGlb() {
-  const colour = await colours();
+  const color = await colors();
   const doc = new Document();
   const buffer = doc.createBuffer();
   const materials = {
@@ -418,7 +418,7 @@ async function writeGlb() {
         doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
       const numbers = building.data.slice(0, building.length);
       const rgba = new Uint8Array(numbers.length * 4);
-      numbers.forEach((n, i) => rgba.set(colour[kind].subarray(n * 4, n * 4 + 4), i * 4));
+      numbers.forEach((n, i) => rgba.set(color[kind].subarray(n * 4, n * 4 + 4), i * 4));
       const primitive = doc
         .createPrimitive()
         .setAttribute("POSITION", accessor("VEC3", position.data.slice(0, position.length)))

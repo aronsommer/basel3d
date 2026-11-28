@@ -31,7 +31,7 @@ const MASK_SIZE = 2048; // px of the water mask for the whole area (about 4 m pe
 const BACKGROUND = "#9a968c"; // built-up land
 const elements = await osmElements();
 // Bridges built in 3D (tools/bridges.mjs, run it first): the OSM bridges whose middle lies under
-// one of them are left out of the ground and drawn on their own, on sidewalk colour, for the
+// one of them are left out of the ground and drawn on their own, on sidewalk color, for the
 // decks (src/main.js), only on the tiles holding the middle of a 3D bridge triangle, as the
 // viewer sorts them.
 const bridgeTriangles = new Float32Array(new Uint8Array(readFileSync(BRIDGES_FILE)).buffer);
@@ -49,7 +49,7 @@ function coveredBridge(way) {
   const [a, b] = [points[(points.length - 1) >> 1], points[points.length >> 1]].map(toLV95);
   return underBridge({ x: toX((a[0] + b[0]) / 2), z: toZ((a[1] + b[1]) / 2) });
 }
-// The first JOIN metres of a way from each of its ends on such a bridge (WGS84 points), drawn on
+// The first JOIN meters of a way from each of its ends on such a bridge (WGS84 points), drawn on
 // the decks too, where these reach beyond the OSM bridge.
 const JOIN = 30;
 const deckNodes = new Set(
@@ -84,12 +84,12 @@ function joins({ nodes, geometry }) {
   return pieces;
 }
 
-// --- Style: what to draw, in which colour, how wide (metres) and in which order. Muted tones about
-// as bright as the aerial photo's: grey asphalt with light sidewalks and dark kerbs, greens per
+// --- Style: what to draw, in which color, how wide (meters) and in which order. Muted tones about
+// as bright as the aerial photo's: gray asphalt with light sidewalks and dark curbs, greens per
 // kind; the green kinds (VEGETATION) later get the photo's patches.
 const WATER = "#4f8fc6";
 const SIDEWALK = "#afaa9e"; // drawn on both sides of every road at least 4 m wide
-const KERB = "#666564"; // a thin dark edge between sidewalk and road
+const CURB = "#666564"; // a thin dark edge between sidewalk and road
 const FOOTWAY = "#ada590";
 const PAVED = "#a19b8d"; // squares and pedestrian areas
 const BALLAST = "#5e5852"; // under railway tracks, narrow, so parallel ones stay apart
@@ -97,7 +97,7 @@ const TRAM_BED = "#5a5c5f"; // the strip of a tram track in the road, the only d
 const ROAD = "#7a7b7a";
 const GRASS = "#6a7f47";
 const VEGETATION = new Set([GRASS]); // filled in by green below
-const green = (colour) => (VEGETATION.add(colour), colour);
+const green = (color) => (VEGETATION.add(color), color);
 const has = (value, ...values) => values.includes(value);
 
 function areaStyle(t) {
@@ -145,15 +145,15 @@ function lineStyle(t) {
   const width = roadWidth(t.highway);
   if (!width || t.area === "yes") return null;
   if (width < 4) return { order: 8, stroke: FOOTWAY, width };
-  // Sidewalks and kerbs first under all roads, so junctions stay clean; wider roads on top.
+  // Sidewalks and curbs first under all roads, so junctions stay clean; wider roads on top.
   return [
     { order: 9, stroke: SIDEWALK, width: width + SIDEWALK_WIDTH },
-    { order: 10, stroke: KERB, width: width + 0.5 },
+    { order: 10, stroke: CURB, width: width + 0.5 },
     { order: 11 + width / 100, stroke: t.highway === "pedestrian" ? PAVED : ROAD, width },
   ];
 }
 
-// --- Geometry: WGS84 → LV95 → tenths of a metre from the north-west corner, a ring's points
+// --- Geometry: WGS84 → LV95 → tenths of a meter from the north-west corner, a ring's points
 // [[x, y], …].
 const ring = (points) =>
   points.filter(Boolean).map((point) => {
@@ -210,7 +210,7 @@ for (const el of elements) {
 shapes.sort((a, b) => a.order - b.order);
 const ground = shapes.filter((s) => !s.deck);
 
-// --- public/ground/map.bin: as JSON the colours, the tile size, the names of the tiles with
+// --- public/ground/map.bin: as JSON the colors, the tile size, the names of the tiles with
 // decks and the styles ({ fill, green: gets the photo's patches } or { stroke, width }); then,
 // packed (tools/pack.mjs), the geometries (per ring its points, each as the step from the point
 // before) and the shapes of the ground and of the decks in drawing order (style, geometry).
@@ -276,7 +276,7 @@ const ground = shapes.filter((s) => !s.deck);
 
 // --- public/ground/rails.bin: the tracks drawn on the ground, for the rails the viewer lays on
 // them (src/rails.js), packed (tools/pack.mjs): per track 2 for a railway or 0 for a tram, + 1 on
-// a deck, and its points in tenths of a metre from the north-west corner, each as the step from
+// a deck, and its points in tenths of a meter from the north-west corner, each as the step from
 // the point before. The pieces of tracks joining a deck (joins) also once more, on it.
 {
   const bytes = new Bytes();
@@ -311,7 +311,7 @@ const d = ({ rings, closed }) =>
   rings
     .map((r) => "M" + r.map(([x, y]) => `${x / 10} ${y / 10}`).join("L") + (closed ? "Z" : ""))
     .join("");
-// The ground's shapes in order as SVG, each in the colour paint(colour, shape) gives.
+// The ground's shapes in order as SVG, each in the color paint(color, shape) gives.
 const svg = (size, background, paint) => `<svg xmlns="http://www.w3.org/2000/svg"
   width="${size[0]}" height="${size[1]}" viewBox="0 0 ${E_MAX - E_MIN} ${N_MAX - N_MIN}">
   <rect width="100%" height="100%" fill="${background}"/>
@@ -327,15 +327,15 @@ const render = (svgText) => sharp(Buffer.from(svgText), { limitInputPixels: fals
 console.time("map");
 const width = Math.round((E_MAX - E_MIN) * PX_PER_M);
 const height = Math.round((N_MAX - N_MIN) * PX_PER_M);
-const grey = (data) => sharp(data, { raw: { width, height, channels: 1 } });
-const blur = (data, metres) =>
-  grey(data)
-    .blur(metres * PX_PER_M)
+const gray = (data) => sharp(data, { raw: { width, height, channels: 1 } });
+const blur = (data, meters) =>
+  gray(data)
+    .blur(meters * PX_PER_M)
     .extractChannel(0)
     .raw()
     .toBuffer();
 
-// The aerial photo at the map's size: its colours (rgb), their brightness (photo) and both
+// The aerial photo at the map's size: its colors (rgb), their brightness (photo) and both
 // blurred a little against noise (soft).
 const rgb = await sharp(await photoMosaic(), {
   raw: { width: E_MAX - E_MIN, height: N_MAX - N_MIN, channels: 3 },
@@ -353,7 +353,7 @@ const photo = Uint8Array.from({ length: width * height }, (_, i) => brightness(r
 
 // The photo's patches in the green areas: each pixel's brightness against the mean of the green
 // within about 20 m, so lawns, fields and woods show their real stripes, paths and shade, without
-// the photo's colours. Blurred only over green, so roads beside it do not shine in.
+// the photo's colors. Blurred only over green, so roads beside it do not shine in.
 const vegetation = await render(
   svg([width, height], "#000", (c) => (VEGETATION.has(c) ? "#fff" : "#000")),
 )
@@ -381,7 +381,7 @@ const smoothstep = (a, b, x) => {
 const inside = await footprints();
 
 // Tree crowns in the photo, only in woods (canopy, 0 to 255): green and either dark or rough (sun
-// and shade change within metres, lawn is smooth), over a 5 x 5 px tent; then closed (holes
+// and shade change within meters, lawn is smooth), over a 5 x 5 px tent; then closed (holes
 // filled) and opened (thin lines, as along paths, dropped). There the photo's patches are weakened
 // to CROWN_PATCHES, so the photographed crowns do not double the 3D trees standing on them (below). Parks and courtyards
 // keep the photo's patches; their trees are in trees.bin.
@@ -415,10 +415,10 @@ const opened = await blur(closed, 2.4);
 const canopy = opened.map((v, i) => smoothstep(0.5, 0.7, v / 255) * woods[i]);
 
 // --- public/ground/soft.bin: per tile, row by row, a WebP image of two squares side by side,
-// each SOFT_PX + 2 wide: the tile and a pixel of its neighbours round it, so they join smoothly.
+// each SOFT_PX + 2 wide: the tile and a pixel of its neighbors round it, so they join smoothly.
 // Left the land where no shape is drawn: BACKGROUND, and where the photo is green, lawn as
-// bright as the photo. Right the patches of the green areas, as a grey of 255 / BRIGHTEST times
-// the factor their colours take (1: none), weakened under crowns; each pixel the mean of the
+// bright as the photo. Right the patches of the green areas, as a gray of 255 / BRIGHTEST times
+// the factor their colors take (1: none), weakened under crowns; each pixel the mean of the
 // green ones.
 const BRIGHTEST = 1.35; // the largest factor, as in src/groundmap.js
 const background = [1, 3, 5].map((i) => parseInt(BACKGROUND.slice(i, i + 2), 16));
@@ -476,7 +476,7 @@ writeFileSync(
 // in dm):
 // one per TREE_SPACING cell, moved randomly within it, where at least half of the ground around
 // is crown and no tree of public/trees.bin (tools/trees.mjs, run it first) stands that close.
-const TREE_SPACING = 13; // metres
+const TREE_SPACING = 13; // meters
 const crowns = await blur(canopy, 3);
 const single = new Uint16Array(new Uint8Array(readFileSync(join(PUBLIC, "trees.bin"))).buffer);
 const cellOf = (x, z) => `${Math.floor(x / TREE_SPACING)},${Math.floor(z / TREE_SPACING)}`;
@@ -511,10 +511,10 @@ console.log(`${planted.length / 3} trees on crowns`);
 const mask = svg([MASK_SIZE, MASK_SIZE], "#000", (c) => (c === WATER ? "#fff" : "#000"));
 const maskData = await render(mask).ensureAlpha().raw().toBuffer();
 
-// Flow: OSM rivers and streams point downstream. Each segment is drawn wide in a colour for its
+// Flow: OSM rivers and streams point downstream. Each segment is drawn wide in a color for its
 // direction (green = east, blue = south, 128 = none), rivers over streams, then blurred so bends
 // and junctions turn smoothly.
-const FLOW_WIDTH = { stream: 60, ditch: 60, drain: 60, river: 400, canal: 400 }; // metres
+const FLOW_WIDTH = { stream: 60, ditch: 60, drain: 60, river: 400, canal: 400 }; // meters
 const segments = elements
   .filter((el) => el.type === "way" && FLOW_WIDTH[el.tags?.waterway])
   .sort((a, b) => FLOW_WIDTH[a.tags.waterway] - FLOW_WIDTH[b.tags.waterway])
@@ -573,7 +573,7 @@ async function footprints() {
   return covered;
 }
 
-// Sets the pixels whose centres lie in the triangle to 255.
+// Sets the pixels whose centers lie in the triangle to 255.
 function fillTriangle(out, [ax, ay], [bx, by], [cx, cy]) {
   const sign = Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
   if (!sign) return;

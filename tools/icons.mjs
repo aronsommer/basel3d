@@ -1,7 +1,7 @@
 // Writes img/apple-touch-icon.png (on white), img/favicon.ico and img/loading.png (transparent,
 // edge to edge) from img/icon-1024x1024.png, a transparent design inside the safe area: a circle
 // 80% as wide. Given an image (npm run icons -- image), first writes that design from it: its
-// white background cleared, the rest centred and scaled to fill the safe area.
+// white background cleared, the rest centered and scaled to fill the safe area.
 import { writeFileSync } from "node:fs";
 import sharp from "sharp";
 
@@ -12,7 +12,7 @@ const SAFE = 0.4 * SIZE - 2; // the safe area's radius, less two pixels for resi
 const WHITE = 180; // background: all channels above this, reached from the edge
 const BAND = 2; // pixels this near the background are partly see-through
 const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
-const small = { palette: true, colours: 256, dither: 1, compressionLevel: 9, effort: 10 };
+const small = { palette: true, colors: 256, dither: 1, compressionLevel: 9, effort: 10 };
 
 if (process.argv[2]) {
   const { data, info } = await sharp(process.argv[2])
@@ -42,7 +42,7 @@ if (process.argv[2]) {
   }
 
   // Clear it, and take the white out of the band: each pixel there is the darkest nearby one's
-  // colour blended with white.
+  // color blended with white.
   const alpha = new Float32Array(w * h);
   let [x0, y0, x1, y1] = [w, h, 0, 0];
   for (let y = 0; y < h; y++)
@@ -62,7 +62,7 @@ if (process.argv[2]) {
     }
   for (let i = 0; i < w * h; i++) px[i * 4 + 3] = alpha[i] * 255;
 
-  // Centre the design and scale it so its farthest pixel touches the safe area's rim.
+  // Center the design and scale it so its farthest pixel touches the safe area's rim.
   const [cx, cy] = [(x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2];
   let far = 0;
   for (let y = y0; y <= y1; y++)

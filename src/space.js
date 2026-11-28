@@ -4,7 +4,7 @@
 // within their radii together is blocked, a step away never. One blocked PATIENCE seconds on end
 // squeezes past (its mover no longer asks) until it is free, so none waits for ever.
 export const PATIENCE = 3;
-const CELL = 2; // metres, more than any two radii together and a frame's step
+const CELL = 2; // meters, more than any two radii together and a frame's step
 const none = [];
 
 export function createSpace() {
@@ -24,13 +24,13 @@ export function createSpace() {
           (grid.get(k) ?? grid.set(k, []).get(k)).push(b);
         }
     },
-    // Calls visit(body) for each body noted within at least reach metres of x, z.
+    // Calls visit(body) for each body noted within at least reach meters of x, z.
     each(x, z, reach, visit) {
       const [k, n] = [key(x, z), Math.ceil(reach / CELL)];
       for (let i = -n; i <= n; i++)
         for (let j = -n; j <= n; j++) for (const b of grid.get(k + i * 65536 + j) ?? none) visit(b);
     },
-    // Whether one of group, radius metres round, moving from x, z to nx, nz is blocked.
+    // Whether one of group, radius meters round, moving from x, z to nx, nz is blocked.
     blocked(group, radius, x, z, nx, nz) {
       const k = key(nx, nz);
       for (let i = -1; i <= 1; i++)

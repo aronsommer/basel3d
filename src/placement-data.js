@@ -1,5 +1,5 @@
 // Written by the Transform tool (src/placer.js). Figures: { figure, from, to: [latitude,
-// longitude, metres above sea], heading, x, z }; a kind's one size: { figure, size }; labels:
+// longitude, meters above sea], heading, x, z }; a kind's one size: { figure, size }; labels:
 // { label, at }.
 export default [
   { label: "V2", at: [47.581312, 7.581217] },

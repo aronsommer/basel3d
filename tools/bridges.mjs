@@ -14,9 +14,9 @@ import { bridgeTriangles, underBridges, BRIDGES_FILE } from "./bsbridges.mjs";
 import { osmElements, riverLines, crossesAny } from "./osm.mjs";
 import { tlmLayer, shpLinesZ, dbfRows } from "./swisstopo.mjs";
 
-const THICKNESS = 1.2; // metres of deck below the road
-const WALL = 1; // metres of side wall above the road
-const TRACK_WIDTH = 5; // metres per railway track
+const THICKNESS = 1.2; // meters of deck below the road
+const WALL = 1; // meters of side wall above the road
+const TRACK_WIDTH = 5; // meters per railway track
 // swissTLM3D KUNSTBAUTE values built as bridges.
 const STRUCTURES = new Set([
   "Bruecke",
@@ -26,7 +26,7 @@ const STRUCTURES = new Set([
   "Steg",
   "Staumauer, Wehr",
 ]);
-// Road widths in metres per swissTLM3D OBJEKTART that does not start with its width ("6m Strasse").
+// Road widths in meters per swissTLM3D OBJEKTART that does not start with its width ("6m Strasse").
 const TLM_ROAD_WIDTH = { Autobahn: 12, Autostrasse: 10, Ausfahrt: 6, Einfahrt: 6, Verbindung: 6 };
 
 const { triangles: all, bridges: allBridges, count } = await bridgeTriangles();
@@ -104,8 +104,8 @@ const crossings = joinLines(lines).filter((c) => crossesAny(c.points, rivers));
 // --- Crossings that Basel-Stadt models only in part (on the cantonal border) or not at all get one
 // style along their whole length: a deck with side walls on the swissTLM3D line instead of the
 // canton's model. Short ends on land beyond a modelled bridge do not count.
-const RIVER_REACH = 20; // metres from the river's centre line
-const MODEL_MARGIN = 8; // metres beside the deck within which the canton's model is replaced
+const RIVER_REACH = 20; // meters from the river's center line
+const MODEL_MARGIN = 8; // meters beside the deck within which the canton's model is replaced
 function distanceToSegment(p, a, b) {
   const [dx, dz] = [b.x - a.x, b.z - a.z];
   const t = Math.min(

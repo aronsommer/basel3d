@@ -3,13 +3,13 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { part, profile } from "./parts.js";
 import { riders } from "./riders.js";
 
-// Ovals over the city (scene metres), so the planes always stay in view.
-const CENTRE = [300, 0];
+// Ovals over the city (scene meters), so the planes always stay in view.
+const CENTER = [300, 0];
 const RADII = [2500, 1800];
 // Where the airliners start on their oval (AIRLINERS): opposite each other.
 export const AIRLINERS = [0, Math.PI].map((a) => ({
-  x: CENTRE[0] + RADII[0] * Math.cos(a),
-  z: CENTRE[1] + RADII[1] * Math.sin(a),
+  x: CENTER[0] + RADII[0] * Math.cos(a),
+  z: CENTER[1] + RADII[1] * Math.sin(a),
 }));
 
 // An airliner at each of places: circling the oval from there ({ x, z } on it), every second one
@@ -19,10 +19,10 @@ export const AIRLINERS = [0, Math.PI].map((a) => ({
 // with a Swiss cross, no airline. Each is a craft to fly (createFlight), back on its oval or
 // place at once when let go.
 export function createPlanes(boost, flight, places) {
-  const SPEED = 80; // metres per second
+  const SPEED = 80; // meters per second
   const SCALE = 1.5;
-  const LIFT = 60; // metres
-  // Along +z, in metres: fuselage, nose, wings, tailplane, fin, engines.
+  const LIFT = 60; // meters
+  // Along +z, in meters: fuselage, nose, wings, tailplane, fin, engines.
   const WHITE = 0xf2f2f0;
   const GLASS = 0x111418;
   const along = (g) => g.rotateX(Math.PI / 2); // its axis along z, its top ahead
@@ -59,7 +59,7 @@ export function createPlanes(boost, flight, places) {
   );
   const tailCone = new THREE.ConeGeometry(2, 6, 8).rotateX(-Math.PI / 2);
   // A leg of its gear at x, z: a strut from top down to an axle with two black wheels of radius
-  // r, apart metres between their middles, with grey hubs, their bottoms FLOOR metres below its
+  // r, apart meters between their middles, with gray hubs, their bottoms FLOOR meters below its
   // middle.
   const FLOOR = 3.6;
   const leg = (x, z, r, apart, top) => {
@@ -151,7 +151,7 @@ export function createPlanes(boost, flight, places) {
       place.y === undefined
         ? {
             ...OVALS[circling++ % 2],
-            start: Math.atan2((place.z - CENTRE[1]) / RADII[1], (place.x - CENTRE[0]) / RADII[0]),
+            start: Math.atan2((place.z - CENTER[1]) / RADII[1], (place.x - CENTER[0]) / RADII[0]),
           }
         : { place },
     )
@@ -172,7 +172,7 @@ export function createPlanes(boost, flight, places) {
         speed: SPEED,
         turn: 0.4,
         low: FLOOR * SCALE,
-        nose: 30, // metres from its middle to its nose
+        nose: 30, // meters from its middle to its nose
         unarmed: true,
         plane: true,
         // Parked on the ground, it first rises straight up this far when boarded, as the jet does
@@ -199,9 +199,9 @@ export function createPlanes(boost, flight, places) {
       }
       const a = start + (direction * seconds * SPEED) / ((RADII[0] + RADII[1]) / 2);
       mesh.position.set(
-        CENTRE[0] + RADII[0] * Math.cos(a),
+        CENTER[0] + RADII[0] * Math.cos(a),
         height,
-        CENTRE[1] + RADII[1] * Math.sin(a),
+        CENTER[1] + RADII[1] * Math.sin(a),
       );
       // Along the oval: its velocity is direction × (-RADII[0] sin a, RADII[1] cos a).
       mesh.rotation.y = Math.atan2(
@@ -217,14 +217,14 @@ export function createPlanes(boost, flight, places) {
 
 // A low-poly helicopter after the look of an attack helicopter: a narrow, pointed body, a ducted
 // tail rotor, stub wings with rocket pods. It circles (cx, cz) at the given radius and height
-// (scene metres), banking into the turn, with spinning rotors and blinking lights. Bright yellow
+// (scene meters), banking into the turn, with spinning rotors and blinking lights. Bright yellow
 // with a black window, legs and weapons, to stand out against the sky as well as the red roofs.
 // launchers: where its rockets leave, in its own frame.
 export function createHelicopter(cx, cz, radius, height, scale, flight) {
   const YELLOW = 0xffd000;
   const DARK = 0x1c1f24; // legs, weapons, rotors
   const GLASS = 0x141a22;
-  // Six-sided, along +z (the nose), narrower than high; sizes in metres before scaling.
+  // Six-sided, along +z (the nose), narrower than high; sizes in meters before scaling.
   const hull = (g) => g.rotateX(Math.PI / 2).scale(0.95, 1, 1);
   // The windscreen, pointing forward: flat on the two upper faces of the nose (from its base at
   // z 1.1 to its tip at 2.7) and of the body behind it, a little above them, and wound both ways,
@@ -279,7 +279,7 @@ export function createHelicopter(cx, cz, radius, height, scale, flight) {
     part(hull(new THREE.CylinderGeometry(0.45, 0.2, 3.5, 6)), YELLOW, [0, 0.15, -3.25]), // boom
     part(duct, YELLOW, [0, 0.35, -5.7]),
     part(new THREE.BoxGeometry(0.1, 0.9, 0.6), YELLOW, [0, 1.25, -5.75]), // fin
-    part(new THREE.BoxGeometry(1.4, 0.06, 0.45), YELLOW, [0, 0.2, -4.6]), // stabiliser
+    part(new THREE.BoxGeometry(1.4, 0.06, 0.45), YELLOW, [0, 0.2, -4.6]), // stabilizer
     part(new THREE.CylinderGeometry(0.12, 0.12, 0.72, 5), YELLOW, [0, 1.44, -0.4]), // mast
     part(new THREE.BoxGeometry(3.4, 0.08, 0.5), DARK, [0, -0.6, 0.2]), // stub wings
     ...launchers.map(({ x, y }) => part(pod(), DARK, [x, y, 0.3])), // rocket pods
@@ -338,7 +338,7 @@ export function createHelicopter(cx, cz, radius, height, scale, flight) {
       group.position.set(cx + radius * Math.cos(angle), y, cz + radius * Math.sin(angle));
       group.rotation.y = Math.atan2(-Math.sin(angle), Math.cos(angle)); // along the circle
       group.rotation.x = flight.LEVEL;
-      group.rotation.z = 0.5; // banking towards the centre
+      group.rotation.z = 0.5; // banking towards the center
     }
     main.rotation.y = seconds * 25;
     tail.rotation.x = seconds * 40;
@@ -350,7 +350,7 @@ export function createHelicopter(cx, cz, radius, height, scale, flight) {
   const ride = riders([
     { object: group, materials: [material], eye: [0, 4.5, -22], ahead: [0, -2, 14] },
   ]);
-  // Flown at speed metres per second, turning up to turn radians per second (createFlight); its
+  // Flown at speed meters per second, turning up to turn radians per second (createFlight); its
   // skids low below its middle, its rotor reaching nose ahead of it (before scaling); it fires
   // dip radians below its body.
   return {
@@ -369,13 +369,13 @@ export function createHelicopter(cx, cz, radius, height, scale, flight) {
 // Flying what one flies while riding it (input { climb, turn, stop }, climb and turn each -1, 0 or
 // 1, from steering()), at most HIGH, over the terrain's area; nothing keeps it off the ground (see
 // fly). Holding climb tilts the nose by TILT radians per second, and it stays when let go. Flying,
-// it goes craft.speed (metres per second) along the nose, from UP above level to DOWN below; at
+// it goes craft.speed (meters per second) along the nose, from UP above level to DOWN below; at
 // HIGH the nose tilts no further up than level. Stopped, it hovers and the nose only aims, from
 // level to AIM down, both raised by craft.raise (radians) if it has one. Speed, nose and turning
-// (up to craft.turn radians per second) are eased. A craft with lift (metres) first rises straight
+// (up to craft.turn radians per second) are eased. A craft with lift (meters) first rises straight
 // up that far at half its speed, turning as steered, then goes on from a standstill; climbing ends
 // the rise at once. The state, flown: { x, y, z, heading, speed (0 to 1, times craft.speed), aim
-// (where the nose goes, radians down), nose, turn, lift (metres still to rise) }.
+// (where the nose goes, radians down), nose, turn, lift (meters still to rise) }.
 export function createFlight(intoArea) {
   const LEVEL = 0.12; // the nose down when flying level (radians)
   // Radians above and below level the nose goes at most, about 50°, as in arcade games.

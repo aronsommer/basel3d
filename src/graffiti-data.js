@@ -1,7 +1,7 @@
 // Every graffito placed with the graffiti editor (src/sprayer.js), which saves this file whole: per
 // graffito its text, style (its number in src/graffiti.js, STYLES), location (latitude, longitude,
-// metres above sea of its middle), facing (compass degrees it faces, 0 north), lean (degrees its
-// face looks up: 0 on a wall, 90 lying flat), width (metres), tilt (degrees turned to the left) and
+// meters above sea of its middle), facing (compass degrees it faces, 0 north), lean (degrees its
+// face looks up: 0 on a wall, 90 lying flat), width (meters), tilt (degrees turned to the left) and
 // any of its look it has other than its style's.
 export default [
   {

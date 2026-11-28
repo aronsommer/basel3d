@@ -13,8 +13,8 @@ const BONE = 0xcfc7a2;
 const IVORY = 0xf3ecd6;
 const PINK = 0xd0606e;
 const EYE = 0xffb020;
-const SPINE = 3.2; // metres
-const HIGH = 38; // metres before scaling
+const SPINE = 3.2; // meters
+const HIGH = 38; // meters before scaling
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const ease = THREE.MathUtils.smoothstep;

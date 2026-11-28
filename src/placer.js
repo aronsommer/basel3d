@@ -7,11 +7,11 @@ import PLACEMENTS from "./placement-data.js";
 import { MOVES, NUDGE, SHIFT, TURNS } from "./sprayer.js";
 
 const CLICK = 5; // px
-const AREA = 200; // metres, the widest figure picked by its box (a flock is up to 180)
+const AREA = 200; // meters, the widest figure picked by its box (a flock is up to 180)
 const ABOVE = 0.7; // the tag's bottom up the green arrow, in the gizmo's size (its tip at 0.6)
 const WIDTH = 100; // .prettierrc's printWidth
 const HEAD = `// Written by the Transform tool (src/placer.js). Figures: { figure, from, to: [latitude,
-// longitude, metres above sea], heading, x, z }; a kind's one size: { figure, size }; labels:
+// longitude, meters above sea], heading, x, z }; a kind's one size: { figure, size }; labels:
 // { label, at }.
 `;
 // [name, mode, SVG icon path]
@@ -54,7 +54,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     return object.localToWorld(spot.copy(anchor));
   };
   // A figure's pivot to its box's bottom middle; nothing moves.
-  function centre({ object, inner, anchor }) {
+  function center({ object, inner, anchor }) {
     if (boxOf(object).isEmpty()) return;
     const middle = box.getCenter(new THREE.Vector3()).setY(box.min.y);
     const local = object.worldToLocal(middle.clone());
@@ -126,7 +126,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     if (!picked) return;
     if (!picked.mark) scene.add(frame);
     if (picked.fixed) return; // named, not moved
-    if (!picked.label) centre(picked);
+    if (!picked.label) center(picked);
     gizmo.setMode(picked.label ? "translate" : mode);
     gizmo.setSpace(picked.label ? "world" : "local");
     gizmo.showY = !picked.label;

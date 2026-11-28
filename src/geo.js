@@ -1,4 +1,4 @@
-// Scene units are metres: x = east, z = south, y = altitude − 250 m; origin at LV95 E 2611000 / N 1267400.
+// Scene units are meters: x = east, z = south, y = altitude − 250 m; origin at LV95 E 2611000 / N 1267400.
 export const LV95 = [2611000, 1267400]; // E, N of the scene's origin
 
 // WGS84 <-> scene x, z with swisstopo's approximate formulas for LV95 (about 1 m). The two are not

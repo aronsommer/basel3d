@@ -1,10 +1,10 @@
-// Building low-poly models from parts with vertex colours, to merge with mergeGeometries.
+// Building low-poly models from parts with vertex colors, to merge with mergeGeometries.
 import * as THREE from "three";
 
-// The black of tyres.
-export const TYRE = 0x15171a;
+// The black of tires.
+export const TIRE = 0x15171a;
 
-// A part at [x, y, z], coloured by a colour or by a function of its own (untranslated) y and z;
+// A part at [x, y, z], colored by a color or by a function of its own (untranslated) y and z;
 // without normals and uvs (flat shading makes them).
 export function part(geometry, color, [x, y, z]) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -22,7 +22,7 @@ export function part(geometry, color, [x, y, z]) {
   return g.translate(x, y, z);
 }
 
-// A sprite material that adds a soft round glow of this colour onto what is behind it, drawn here,
+// A sprite material that adds a soft round glow of this color onto what is behind it, drawn here,
 // so nothing is loaded.
 export function glow(color) {
   const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 64 });
@@ -41,7 +41,7 @@ export function glow(color) {
   });
 }
 
-// A side profile ([z, y] points) extruded across, width wide, centred on x = 0.
+// A side profile ([z, y] points) extruded across, width wide, centered on x = 0.
 export const profile = (points, width) =>
   new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y))), {
     depth: width,

@@ -1,5 +1,5 @@
 // A round course for ships on the Rhine, written to public/ships.bin (Float32 x, y, z every STEP
-// metres): downstream on the right of the river's centre line, a turn at the north edge of the
+// meters): downstream on the right of the river's center line, a turn at the north edge of the
 // area, upstream on the other side and a turn below the Birsfelden power station. Where a lane
 // would hit a bridge pier (low parts of the 3D bridges, data/bridges.bin) or the sea monster, it
 // moves aside to the nearest free passage wide enough for a ship.
@@ -12,13 +12,13 @@ import { heightAt } from "./heights.mjs";
 import { fromWGS84, toWGS84 } from "../src/geo.js";
 import PLACEMENTS from "../src/placement-data.js";
 
-const STEP = 5; // metres between points
-const LANE = 25; // metres from the centre line
-const REACH = 60; // metres the lanes may move from the centre line
-const CLEAR = 10; // metres free around a ship's middle (half its width of 5 m plus a margin)
+const STEP = 5; // meters between points
+const LANE = 25; // meters from the center line
+const REACH = 60; // meters the lanes may move from the center line
+const CLEAR = 10; // meters free around a ship's middle (half its width of 5 m plus a margin)
 const SMOOTH = 16; // points averaged on each side, so the lanes swing gently around piers
-const PIER = 4; // metres: bridge parts this low above the water are obstacles
-const CELL = 2; // metres of the obstacle grid
+const PIER = 4; // meters: bridge parts this low above the water are obstacles
+const CELL = 2; // meters of the obstacle grid
 const TURN_EAST = toX(2613850); // turn before the power station (E 2614070)
 // The sea serpent (A3), where src/placement-data.js puts it; about 23 m round at the water.
 const SERPENT = { x: 1717, z: 68 };
@@ -31,7 +31,7 @@ const moved = PLACEMENTS.find(
 const [mx, mz] = moved ? fromWGS84(moved[0], moved[1]) : [SERPENT.x, SERPENT.z];
 const MONSTER = { x: mx, z: mz, radius: 30 };
 
-// --- The Rhine's centre line downstream (OSM ways point downstream), from below the power
+// --- The Rhine's center line downstream (OSM ways point downstream), from below the power
 // station to the north edge of the area.
 const ways = (await osmElements())
   .filter((el) => el.tags?.waterway === "river" && (el.tags["name:de"] ?? el.tags.name) === "Rhein")
@@ -40,14 +40,14 @@ const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 let line = ways.find((w) => !ways.some((o) => same(o[0], w.at(-1)))); // the last way
 for (let prev; (prev = ways.find((w) => same(w.at(-1), line[0])));)
   line = prev.concat(line.slice(1));
-const centre = line
+const center = line
   .map(([e, n]) => ({ x: toX(e), z: toZ(n) }))
   .filter((p) => p.x <= TURN_EAST && p.z >= toZ(N_MAX));
 
-// Points every STEP metres with the direction downstream and the side to its right.
+// Points every STEP meters with the direction downstream and the side to its right.
 const path = [];
-for (let i = 1, carry = 0; i < centre.length; i++) {
-  const [a, b] = [centre[i - 1], centre[i]];
+for (let i = 1, carry = 0; i < center.length; i++) {
+  const [a, b] = [center[i - 1], center[i]];
   const length = Math.hypot(b.x - a.x, b.z - a.z);
   for (; carry <= length; carry += STEP) {
     const t = carry / length;
@@ -58,7 +58,7 @@ for (let i = 1, carry = 0; i < centre.length; i++) {
 }
 
 // --- Obstacles on a CELL grid: bridge triangles reaching down near the water (piers, arches),
-// rasterised along their edges, and the monster.
+// rasterized along their edges, and the monster.
 const blocked = new Set();
 const mark = (x, z) => blocked.add(`${Math.floor(x / CELL)} ${Math.floor(z / CELL)}`);
 const tri = new Float32Array(new Uint8Array(readFileSync(BRIDGES_FILE)).buffer);
@@ -110,7 +110,7 @@ function lane(wanted) {
       return free(path[i], smooth) ? smooth : own[i];
     });
   }
-  // The water height from the centre line: near a bank the terrain may already rise.
+  // The water height from the center line: near a bank the terrain may already rise.
   return path.map((p, i) => ({
     x: p.x + p.rx * offsets[i],
     y: heightAt(p.x, p.z),

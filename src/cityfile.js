@@ -3,22 +3,22 @@
 
 // mesh(scale, x, y, z, normalized) for each mesh: its vertices' whole numbers times scale (after
 // being divided by 32767 if normalized) plus x, y, z are scene coordinates. After each,
-// building(number, pos, roof, wall, ranges, colours, c) for each of its buildings, with pos: x, y,
+// building(number, pos, roof, wall, ranges, colors, c) for each of its buildings, with pos: x, y,
 // z per vertex; roof and wall: the vertex numbers of their triangles; ranges: [bottom, top, foot,
-// wall triangles, …] per run of wall triangles, for _wall (src/facade.js); colours: all
+// wall triangles, …] per run of wall triangles, for _wall (src/facade.js); colors: all
 // buildings', its roof's linear RGB at c and its walls' RGB and facade at c + 3.
 import { Packed } from "./pack.js";
 
 export function readCity(buffer, mesh, building) {
   const header = new Uint32Array(buffer, 0, 10);
   let offset = 40;
-  const [meshes, head, xs, zs, columns, heights, ranks, walls, triangles, colours] = [
-    ...header,
-  ].map((length) => {
-    const packed = new Packed(new Uint8Array(buffer, offset, length));
-    offset += length;
-    return packed;
-  });
+  const [meshes, head, xs, zs, columns, heights, ranks, walls, triangles, colors] = [...header].map(
+    (length) => {
+      const packed = new Packed(new Uint8Array(buffer, offset, length));
+      offset += length;
+      return packed;
+    },
+  );
   // Per mesh: scale, x, y, z, normalized, buildings.
   const table = new Float64Array(buffer.slice(40, 40 + header[0]));
   const levels = []; // the heights of the building's vertices, each once
@@ -69,7 +69,7 @@ export function readCity(buffer, mesh, building) {
       read(roof, 0, roof.length);
       for (let i = 0, from = 0; i < ranges.length; i += 4)
         read(wall, from, (from += ranges[i + 3] * 3));
-      building(n, pos, roof, wall, ranges, colours.bytes, n * 7);
+      building(n, pos, roof, wall, ranges, colors.bytes, n * 7);
     }
   }
 }
