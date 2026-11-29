@@ -219,17 +219,25 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
       new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1),
       camera,
     );
+  // As the Dev panel shows them (mount): f() with its hidden parts hidden.
+  let asShown = (f) => f();
+  // Whether an object and all it is in are visible.
+  const seen = (o) => {
+    for (; o; o = o.parent) if (!o.visible) return false;
+    return true;
+  };
   function itemAt(x, y) {
     const items = [...figures, ...labels.list().map((object) => ({ object, label: true }))];
     const objects = items.map(({ object }) => object);
     pointAt(x, y);
-    let hit = raycaster.intersectObjects(objects)[0]?.object;
+    let hit = raycaster.intersectObjects(objects).find(({ object }) => seen(object))?.object;
     while (hit && !objects.includes(hit)) hit = hit.parent;
     if (hit) return items[objects.indexOf(hit)];
     // Else the smallest figure whose box the ray crosses, so a group is picked anywhere within it.
     let best = null;
     let least = AREA;
     for (const item of figures) {
+      if (!seen(item.object)) continue;
       const { x, z } = boxOf(item.object).getSize(size);
       const extent = Math.max(x, z);
       if (extent < least && raycaster.ray.intersectsBox(box)) [best, least] = [item, extent];
@@ -243,7 +251,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
   canvas.addEventListener("pointerdown", (e) => {
     down = null;
     if (!on || e.button !== 0 || gizmo.axis) return;
-    const item = itemAt(e.clientX, e.clientY);
+    const item = asShown(() => itemAt(e.clientX, e.clientY));
     if (!item) {
       down = { x: e.clientX, y: e.clientY };
       return;
@@ -269,7 +277,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     // A click beside picks the building, bridge or tree there, else lets go.
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= CLICK) {
       pointAt(down.x, down.y);
-      const fixed = fixedAt(raycaster);
+      const fixed = asShown(() => fixedAt(raycaster));
       pick(fixed && { ...fixed, fixed: true });
     }
     down = null;
@@ -301,7 +309,9 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
   });
 
   return {
-    mount(box) {
+    // shown(f): f() with what the Dev panel hides hidden (src/dev.js).
+    mount(box, shown) {
+      asShown = shown;
       const button = (parent, title, click) => {
         const b = parent.appendChild(Object.assign(document.createElement("button"), { title }));
         b.addEventListener("click", click);

@@ -70,15 +70,19 @@ export function createDev(renderer, render, parts, aerial, god, riders, axes, gr
     label.append(name);
     return input;
   });
-  // render() with the parts whose boxes are unticked hidden, as they are this frame, and shown
-  // again after.
-  const draw = () => {
+  // f()'s result with the parts whose boxes are unticked hidden, as they are this frame, and shown
+  // again after: for drawing, and the Transform tool's picking, so it picks only what is seen.
+  const unticked = (f) => {
     const off = parts.flatMap(([, objects], i) => (boxes[i].checked ? [] : objects()));
     const hidden = off.filter((object) => object.visible);
     for (const object of hidden) object.visible = false;
-    render();
-    for (const object of hidden) object.visible = true;
+    try {
+      return f();
+    } finally {
+      for (const object of hidden) object.visible = true;
+    }
   };
+  const draw = () => unticked(render);
   // A box below, not ticked, calling change(ticked) when ticked or unticked.
   const toggle = (name, change) => {
     const label = add("label");
@@ -101,7 +105,7 @@ export function createDev(renderer, render, parts, aerial, god, riders, axes, gr
   const riding = toggle("Riders", riders);
   const showingAxes = toggle("Axes", axes);
   page = pages.Tools;
-  placer.mount(page);
+  placer.mount(page, unticked);
   // What a click in the scene does, one at a time.
   const MODES = [
     ["Transform", () => {}],
