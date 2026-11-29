@@ -25,6 +25,14 @@ const LIFT = /* glsl */ `
   vec4 lifted(vec2 at) {
     return projectionMatrix * viewMatrix * vec4(at.x, heightOn(at), at.y, 1.0);
   }`;
+// Whether x, z (in meters) is off the area (GLSL, in the fragment shaders), where all of the
+// street map is cut off.
+const OFF = /* glsl */ `
+  uniform vec4 area; // x0, z0, width, depth
+  bool off(vec2 q) {
+    vec2 f = (q - area.xy) / area.zw;
+    return any(lessThan(f, vec2(0.0))) || any(greaterThan(f, vec2(1.0)));
+  }`;
 // A square from -1 to 1 in x and y, drawn once per instance.
 const QUAD = new THREE.InstancedBufferGeometry();
 QUAD.setAttribute(
@@ -74,12 +82,17 @@ export function streetMapMaterial(color, heights, area) {
     },
     vertexShader: /* glsl */ `
       ${LIFT}
+      varying vec2 at;
       void main() {
-        gl_Position = lifted((modelMatrix * vec4(position, 1.0)).xz);
+        at = (modelMatrix * vec4(position, 1.0)).xz;
+        gl_Position = lifted(at);
       }`,
     fragmentShader: /* glsl */ `
       ${COLOR}
+      ${OFF}
+      varying vec2 at;
       void main() {
+        if (off(at)) discard;
         gl_FragColor = colored(1.0);
         #include <colorspace_fragment>
       }`,
@@ -125,12 +138,13 @@ function strokeMaterial({ stroke, width, dash = [0, 0], opacity = 1 }, heights, 
       }`,
     fragmentShader: /* glsl */ `
       ${COLOR}
+      ${OFF}
       uniform vec2 dash;
       varying vec2 p;
       varying vec4 ends;
       varying float wide, fade, squared, start;
       void main() {
-        if (fade <= 0.0) discard;
+        if (fade <= 0.0 || off(p)) discard;
         vec2 a = ends.xy, ab = ends.zw - ends.xy;
         float length2 = max(dot(ab, ab), 1e-6);
         float along = dot(p - a, ab) / length2;
@@ -288,14 +302,19 @@ export function streetMapTrees(trees, heights, area) {
       ${LIFT}
       attribute vec3 tree; // x, z, crown radius
       varying vec2 local; // -1 to 1 across the disc
+      varying vec2 at;
       void main() {
         local = position.xy;
-        gl_Position = lifted(tree.xy + position.xy * tree.z);
+        at = tree.xy + position.xy * tree.z;
+        gl_Position = lifted(at);
       }`,
     fragmentShader: /* glsl */ `
+      ${OFF}
       uniform vec3 fill, rim;
       varying vec2 local;
+      varying vec2 at;
       void main() {
+        if (off(at)) discard;
         float d = length(local);
         float alpha = clamp((1.0 - d) / fwidth(d) + 0.5, 0.0, 1.0);
         if (alpha <= 0.0) discard;

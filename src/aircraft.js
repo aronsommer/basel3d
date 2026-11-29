@@ -142,8 +142,8 @@ export function createPlanes(boost, flight, places) {
   ]).scale(SCALE, SCALE, SCALE);
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const OVALS = [
-    { height: 700 - 250, direction: 1 },
-    { height: 950 - 250, direction: -1 },
+    { height: 700, direction: 1 },
+    { height: 950, direction: -1 },
   ];
   let circling = 0;
   const flights = places
@@ -382,7 +382,7 @@ export function createFlight(intoArea) {
   const [UP, DOWN] = [0.87, 0.87];
   const AIM = 1.2; // radians, about 70°
   const TILT = 1.2;
-  const HIGH = 1000; // scene y
+  const HIGH = 1250; // scene y
   return {
     LEVEL,
     // The state to fly a craft ({ group, lift, climb (radians it sets off climbing) }) on from

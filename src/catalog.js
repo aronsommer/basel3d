@@ -672,7 +672,7 @@ export const CATALOG = {
     // 2 m over the Münster's roof (LV95 2611577.4, 1267321.0, 301.3), facing north over the
     // Rhine; in the museum 2 m over the ground.
     name: "Drone",
-    places: [{ x: 577.4, y: 51.3 + 2, z: 79, heading: Math.PI }],
+    places: [{ x: 577.4, y: 301.3 + 2, z: 79, heading: Math.PI }],
     make(places, { heightAt, boost, world, camera }) {
       const drones = createDrones(
         places.map((p) => (p.museum ? { ...p, y: heightAt(p.x, p.z) + 2 } : p)),

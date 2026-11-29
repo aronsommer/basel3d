@@ -5,10 +5,10 @@
 // work to the GPU) and the wait for the GPU to finish, timed every SAMPLE-th frame only, so the
 // others run as usual; the triangles drawn and the draw calls. Below, a button steps through the
 // SCALES of the resolution; a box per part hides and shows it, to see what it costs; then "Aerial"
-// shows the aerial photo as the ground and "Riders". "Tools" holds the click modes Transform
-// (src/placer.js), Graffiti and God mode. All of it lives here, the menu entry in
+// shows the aerial photo as the ground, "Riders" and "Axes" (src/axes.js). "Tools" holds the click
+// modes Transform (src/placer.js), Graffiti and God mode. All of it lives here, the menu entry in
 // index.html and the styles in style.css (#dev-box, #dev), so it can be taken out whole (but
-// godAt, showRiders, src/sprayer.js and src/placer.js).
+// godAt, showRiders, src/sprayer.js, src/placer.js and src/axes.js).
 import { copy } from "./copy.js";
 
 const KEY = "basel3d.devPanel"; // "1" (on) or "0"
@@ -18,9 +18,9 @@ const SCALES = [1, 0.75, 0.5]; // of the pixel ratio
 // A function drawing a frame with render(), timed while ticked; parts: [[name, objects()], …];
 // aerial(on): shows the aerial photo or the map again, its promise done when it does; god(on):
 // turns God mode on or off; riders(on): shows the riders on all vehicles or only on the one ridden;
-// graffiti(on, box): turns the graffiti editor on or off, its panel in box (an element); placer:
-// src/placer.js's.
-export function createDev(renderer, render, parts, aerial, god, riders, graffiti, placer) {
+// axes(on): shows the axes or hides them; graffiti(on, box): turns the graffiti editor on or off,
+// its panel in box (an element); placer: src/placer.js's.
+export function createDev(renderer, render, parts, aerial, god, riders, axes, graffiti, placer) {
   const box = document.getElementById("dev-box");
   try {
     box.checked = localStorage.getItem(KEY) === "1";
@@ -99,6 +99,7 @@ export function createDev(renderer, render, parts, aerial, god, riders, graffiti
     graffiti(on, editor);
   };
   const riding = toggle("Riders", riders);
+  const showingAxes = toggle("Axes", axes);
   page = pages.Tools;
   placer.mount(page);
   // What a click in the scene does, one at a time.
@@ -146,6 +147,7 @@ export function createDev(renderer, render, parts, aerial, god, riders, graffiti
     panel.hidden = !box.checked;
     for (const input of boxes) input.checked = true;
     riders((riding.checked = false));
+    axes((showingAxes.checked = false));
     choose(0);
     rescale(0);
     [frames, timed, cpu, gpu, since, fresh] = [0, 0, 0, 0, performance.now(), true];

@@ -278,7 +278,7 @@ export function placeOf(mesh) {
 // A graffito's middle (location: its entry's) in the scene.
 function middleOf(location) {
   const [x, z] = fromWGS84(location[0], location[1]);
-  return new THREE.Vector3(x, location[2] - 250, z);
+  return new THREE.Vector3(x, location[2], z);
 }
 // Per graffito the building or bridge it lies on, as structures.hit finds it from just before its
 // middle to 4 m behind (it may stand before a bay of its wall); -1 if none. Before any is hidden.

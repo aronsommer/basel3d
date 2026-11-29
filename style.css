@@ -666,8 +666,9 @@ p {
   display: none;
 }
 /* Over the Move tool's pick (src/placer.js): which one it is, as the names' plates, smaller, in
-   magenta. */
-#tag {
+   magenta; so the axes' (src/axes.js), in two lines. */
+#tag,
+#axes div {
   position: absolute;
   top: 0;
   left: 0;
@@ -681,6 +682,17 @@ p {
   font-weight: 600;
   cursor: pointer; /* clicking copies it */
   will-change: transform; /* moved each frame */
+}
+/* The axes' tags in a layer of their own, as the names' and the marks'. */
+#axes {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#axes div {
+  white-space: pre;
+  text-align: center;
 }
 /* At the top in the middle, between the counter and the menu, while the button to walk waits
    for where, and while walking has captured the mouse (src/main.js). */

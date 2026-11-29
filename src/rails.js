@@ -12,11 +12,27 @@ const GAUGE = [0.5, 0.7175];
 const EDGE = [0.75, 0.95];
 const HEAD = 0.12; // meters a rail is wide, wider than a real one, to show from further
 
-// buffer: the file; the terrain's x0, z0 and chunk; ground(x, z): the terrain's height as its
-// mesh has it; deck(x, z): the height of the highest bridge deck there, -Infinity if none.
-// Gives a group of one mesh per terrain tile ("column_row") with the tracks starting on it, and
-// cut(deck): takes the rails off a bridge's deck (deckOf in src/main.js) for good.
-export function createRails(buffer, { x0, z0, chunk }, ground, deck) {
+// buffer: the file; the terrain's x0, z0, chunk, columns and rows; ground(x, z): the terrain's
+// height as its mesh has it; deck(x, z): the height of the highest bridge deck there, -Infinity if
+// none. Gives a group of one mesh per terrain tile ("column_row") with the tracks first on the
+// terrain on it, only their points on the terrain, and cut(deck): takes the rails off a bridge's
+// deck (deckOf in src/main.js) for good.
+export function createRails(buffer, { x0, z0, chunk, columns, rows }, ground, deck) {
+  const [x1, z1] = [x0 + columns * chunk, z0 + rows * chunk];
+  const onTerrain = ([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
+  // Where the line from inner (on the terrain) to outer (off it) crosses the terrain's edge.
+  const edgeOf = (inner, outer) => {
+    let t = 1;
+    for (const [k, low, high] of [
+      [0, x0, x1],
+      [1, z0, z1],
+    ]) {
+      const bound = outer[k] < low ? low : outer[k] > high ? high : null;
+      if (bound !== null) t = Math.min(t, (bound - inner[k]) / (outer[k] - inner[k]));
+    }
+    const at = (k) => inner[k] + (outer[k] - inner[k]) * t;
+    return [THREE.MathUtils.clamp(at(0), x0, x1), THREE.MathUtils.clamp(at(1), z0, z1)];
+  };
   const packed = new Packed(new Uint8Array(buffer));
   // Per tile: position; track: per vertex the meters across from the track's middle and its
   // kind; index.
@@ -31,30 +47,45 @@ export function createRails(buffer, { x0, z0, chunk }, ground, deck) {
       y += packed.signed();
       points.push([x0 + x / 10, z0 + y / 10]);
     }
-    // The track's line with points at most STEP apart.
+    // The track's line with points at most STEP apart, and one where it crosses the terrain's
+    // edge, so it ends right there.
     const line = [points[0]];
     for (let i = 1; i < points.length; i++) {
       const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
       const parts = Math.ceil(Math.hypot(bx - ax, bz - az) / STEP);
-      for (let k = 1; k <= parts; k++)
-        line.push([ax + ((bx - ax) * k) / parts, az + ((bz - az) * k) / parts]);
+      for (let k = 1; k <= parts; k++) {
+        const [before, next] = [
+          line.at(-1),
+          [ax + ((bx - ax) * k) / parts, az + ((bz - az) * k) / parts],
+        ];
+        if (onTerrain(before) !== onTerrain(next))
+          line.push(onTerrain(before) ? edgeOf(before, next) : edgeOf(next, before));
+        line.push(next);
+      }
     }
-    const name = `${Math.floor((points[0][0] - x0) / chunk)}_${Math.floor((points[0][1] - z0) / chunk)}`;
+    const [fx, fz] = line.find(onTerrain) ?? [];
+    if (fx === undefined) continue;
+    const column = Math.min(Math.floor((fx - x0) / chunk), columns - 1);
+    const name = `${column}_${Math.min(Math.floor((fz - z0) / chunk), rows - 1)}`;
     if (!tiles.has(name)) tiles.set(name, { position: [], track: [], index: [] });
     const { position, track, index } = tiles.get(name);
+    let joined = false; // whether the point before is on the terrain, its two vertices made
     line.forEach(([px, pz], i) => {
+      if (!onTerrain([px, pz])) return void (joined = false);
       const [ax, az] = line[Math.max(i - 1, 0)];
       const [bx, bz] = line[Math.min(i + 1, line.length - 1)];
       const length = Math.hypot(bx - ax, bz - az) || 1;
       for (const side of [-1, 1]) {
-        const vx = px - ((bz - az) / length) * EDGE[kind] * side;
-        const vz = pz + ((bx - ax) / length) * EDGE[kind] * side;
+        // Kept on the terrain, so where a track ends at its edge the strip does too.
+        const vx = THREE.MathUtils.clamp(px - ((bz - az) / length) * EDGE[kind] * side, x0, x1);
+        const vz = THREE.MathUtils.clamp(pz + ((bx - ax) / length) * EDGE[kind] * side, z0, z1);
         const height = Math.max(ground(vx, vz), flags & 1 ? deck(vx, vz) : -Infinity);
         position.push(vx, height + LIFT, vz);
         track.push(EDGE[kind] * side, kind);
       }
       const v = position.length / 3;
-      if (i) index.push(v - 4, v - 3, v - 2, v - 3, v - 1, v - 2);
+      if (joined) index.push(v - 4, v - 3, v - 2, v - 3, v - 1, v - 2);
+      joined = true;
     });
   }
   // All colors are linear.

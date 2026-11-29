@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { DATA, Y0, toX, toZ } from "./area.mjs";
+import { DATA, toX, toZ } from "./area.mjs";
 import { toLV95 } from "./osm.mjs";
 
 const TILESET = "https://3d.geo.bs.ch/cesium/tiles/av-bruecken/tileset.json";
@@ -54,7 +54,7 @@ function toScene(x, y, z) {
   );
   const height = p / Math.cos(lat) - a / Math.sqrt(1 - e2 * Math.sin(lat) ** 2);
   const [e, n] = toLV95({ lat: (lat * 180) / Math.PI, lon: (Math.atan2(y, x) * 180) / Math.PI });
-  return [toX(e), height - Y0, toZ(n)]; // the tiles store heights above sea level
+  return [toX(e), height, toZ(n)]; // the tiles store heights above sea level
 }
 
 // All bridge triangles as scene positions, three vertices (nine numbers) per triangle; per

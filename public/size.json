@@ -20,16 +20,16 @@
   "hash": "11f5b534"
  },
  "basel.bin": {
-  "size": 14999399,
-  "hash": "b9c8dd89"
+  "size": 14989464,
+  "hash": "8524cf15"
  },
  "basel.glb": {
-  "size": 19313624,
-  "hash": "83769269"
+  "size": 19241692,
+  "hash": "881eddd4"
  },
  "bridges.glb": {
   "size": 301404,
-  "hash": "3e381d2e"
+  "hash": "9463749b"
  },
  "canopy.bin": {
   "size": 149172,
@@ -37,7 +37,7 @@
  },
  "cars.bin": {
   "size": 269341,
-  "hash": "6ce5f433"
+  "hash": "70578460"
  },
  "cars.json": {
   "size": 13330,
@@ -316,8 +316,8 @@
   "hash": "6b77ee11"
  },
  "ids.json": {
-  "size": 1621369,
-  "hash": "7165eb74"
+  "size": 1616077,
+  "hash": "d7fa4d43"
  },
  "names.json": {
   "size": 2688,
@@ -325,15 +325,15 @@
  },
  "ships.bin": {
   "size": 30672,
-  "hash": "7f3dcc4f"
+  "hash": "48b0fc60"
  },
  "streetmap.bin": {
   "size": 855752,
   "hash": "4bc9a3d6"
  },
  "terrain/terrain.bin": {
-  "size": 749842,
-  "hash": "a551777d"
+  "size": 750071,
+  "hash": "6f9dc477"
  },
  "terrain/terrain.json": {
   "size": 57,
@@ -341,15 +341,15 @@
  },
  "trains.bin": {
   "size": 142087,
-  "hash": "7953b93d"
+  "hash": "4efd08fa"
  },
  "trains.json": {
   "size": 2588,
   "hash": "d15d2c8c"
  },
  "trams.bin": {
-  "size": 141031,
-  "hash": "f16b013e"
+  "size": 141033,
+  "hash": "b000698b"
  },
  "trams.json": {
   "size": 1456,

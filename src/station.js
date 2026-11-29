@@ -14,7 +14,7 @@ const at = ([along, out]) => [
   along * Math.cos(ANGLE) + out * Math.sin(ANGLE),
   along * Math.sin(ANGLE) - out * Math.cos(ANGLE),
 ];
-const GROUND = 28.3; // scene y of the square before it
+const GROUND = 278.3; // scene y of the square before it
 // Each wall's bottom corners as seen from the front, left then right.
 const TOWERS = [
   [
@@ -26,12 +26,12 @@ const TOWERS = [
     [873.7, -724.26],
   ],
 ];
-const TOWER_TOP = 45.1;
+const TOWER_TOP = 295.1;
 const MIDDLE = [
   [873.68, -725.56],
   [843.84, -725.9],
 ];
-const MIDDLE_TOP = 40; // where the gable starts, which the arch covers
+const MIDDLE_TOP = 290; // where the gable starts, which the arch covers
 const GABLE = [
   [873.68, -731.43],
   [843.85, -731.55],
@@ -42,7 +42,7 @@ const DOMES = [
   [879.5, -728.3],
   [838.38, -728.47],
 ];
-const DOME_TOP = 52.3;
+const DOME_TOP = 302.3;
 
 // The pictures on one canvas, K pixels a meter, each [x, y, width, height] in pixels: the left
 // halves (as seen from the front) of the arch, the middle and a tower, mirrored for their right

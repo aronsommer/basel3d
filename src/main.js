@@ -62,6 +62,7 @@ import { createPlacer } from "./placer.js";
 import PLACEMENTS from "./placement-data.js";
 import { createSplash } from "./splash.js";
 import { createDev } from "./dev.js";
+import { createAxes } from "./axes.js";
 import { TIP, createPoints, moveMark } from "./points.js";
 import { LV95, fromWGS84, toWGS84 } from "./geo.js";
 import { MAGENTA, checkLines } from "./lines.js";
@@ -167,7 +168,7 @@ function build(id, city) {
     if (moved) {
       const [lat, lon, altitude] = moved.to;
       const [mx, mz] = fromWGS84(lat, lon);
-      group.position.set(mx, altitude - 250, mz);
+      group.position.set(mx, altitude, mz);
       group.rotation.set(moved.x ?? 0, moved.heading, moved.z ?? 0);
     }
     // One size per kind, city and museum.
@@ -740,7 +741,7 @@ for (const mover of movers) {
 // swimmers and the swans, and the Basiliskbrunnen (src/catalog.js) on the ground.
 const ferries = build("T5", { heightAt, boost }); // src/catalog.js
 // On the Rhine the terrain lies flat at the water's surface, at most WATER.
-const WATER = -4.9; // scene y
+const WATER = 245.1; // scene y
 // Whether one at x, y, z is in the Rhine, not over it on a bridge.
 const inRhine = (x, z, y) => y <= WATER + 0.5 && heightAt(x, z) <= WATER;
 // A fountain within RHINE meters of the Rhine faces it: the water first found, looking every 2 m
@@ -1257,7 +1258,7 @@ for (const [inside, front] of [
         [-132.32, 117.69],
         [-114.19, 96.61],
       ],
-      foot: 20.4,
+      foot: 270.4,
       street: 2.8,
       band: 10.2,
     },
@@ -1269,7 +1270,7 @@ for (const [inside, front] of [
         [-197.09, 106.73],
         [-156.45, 121.28],
       ],
-      foot: 20.5,
+      foot: 270.5,
       street: 3.2,
       band: 11.3,
     },
@@ -3040,7 +3041,7 @@ function pointAt(x, y) {
 // 1 decimal), as copied, marked and pasted; fromText gives null for any other text.
 function toText(point) {
   const [lat, lon] = toWGS84(point.x, point.z);
-  return `${lat.toFixed(6)}, ${lon.toFixed(6)}, ${(point.y + 250).toFixed(1)}`;
+  return `${lat.toFixed(6)}, ${lon.toFixed(6)}, ${point.y.toFixed(1)}`;
 }
 function fromText(text) {
   const values = text.split(",").map((v) => v.trim() && Number(v));
@@ -3048,7 +3049,7 @@ function fromText(text) {
   const [lat, lon, altitude] = values;
   if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
   const [x, z] = fromWGS84(lat, lon);
-  return new THREE.Vector3(x, altitude - 250, z);
+  return new THREE.Vector3(x, altitude, z);
 }
 // While dragging, measure how fast the view moves; after letting go, keep gliding and slow down.
 const lastTarget = new THREE.Vector3();
@@ -3309,6 +3310,7 @@ const placer = createPlacer({
     return { tag: `Tree ${tree.numberOf(object, instanceId)}`, box };
   },
 });
+const axes = createAxes(overlay, onScreen); // src/axes.js, also on the street map
 // Draws a frame, with the Dev panel (src/dev.js) while it is ticked.
 const drawFrame = createDev(
   renderer,
@@ -3341,6 +3343,7 @@ const drawFrame = createDev(
   (on) => showGround(on ? "photo" : "map"),
   (on) => (god = on),
   (on) => (showRiders = on),
+  axes.show,
   sprayer.move,
   placer,
 );
@@ -3613,6 +3616,7 @@ renderer.setAnimationLoop((time) => {
   camera.updateMatrixWorld(); // this frame's view for onScreen, not the last one rendered
   shoot(time / 1000);
   placer.update();
+  axes.update();
   updateBadges();
   pointsPanel.update();
   updatePins();

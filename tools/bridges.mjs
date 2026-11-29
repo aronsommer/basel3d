@@ -9,7 +9,7 @@ import { Document, NodeIO } from "@gltf-transform/core";
 import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/extensions";
 import { weld, meshopt } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
-import { E_MIN, E_MAX, N_MIN, N_MAX, Y0, PUBLIC, toX, toZ } from "./area.mjs";
+import { E_MIN, E_MAX, N_MIN, N_MAX, PUBLIC, toX, toZ } from "./area.mjs";
 import { bridgeTriangles, underBridges, BRIDGES_FILE } from "./bsbridges.mjs";
 import { osmElements, riverLines, crossesAny } from "./osm.mjs";
 import { tlmLayer, shpLinesZ, dbfRows } from "./swisstopo.mjs";
@@ -53,7 +53,7 @@ async function tlmLines(layer, widthOf) {
     const width = STRUCTURES.has(r.KUNSTBAUTE) && widthOf(r);
     if (width)
       lines.push({
-        points: points.map(([e, n, h]) => ({ x: toX(e), y: h - Y0, z: toZ(n) })),
+        points: points.map(([e, n, h]) => ({ x: toX(e), y: h, z: toZ(n) })),
         start: key(points[0]),
         end: key(points.at(-1)),
         width,

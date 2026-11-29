@@ -5,7 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fromArrayBuffer } from "geotiff";
-import { E_MIN, E_MAX, N_MIN, N_MAX, Y0, CHUNK, DATA, PUBLIC, toX, toZ } from "./area.mjs";
+import { E_MIN, E_MAX, N_MIN, N_MAX, CHUNK, DATA, PUBLIC, toX, toZ } from "./area.mjs";
 import {
   newestTiles,
   download,
@@ -83,8 +83,7 @@ async function buildHeights() {
       const i = y * w + x;
       heights[iz * nx + ix] =
         (dem[i] * (1 - tx) + dem[i + 1] * tx) * (1 - ty) +
-        (dem[i + w] * (1 - tx) + dem[i + w + 1] * tx) * ty -
-        Y0;
+        (dem[i + w] * (1 - tx) + dem[i + w + 1] * tx) * ty;
     }
   fillGaps(heights, nx, nz);
   // The height (scene y) at LV95 e, n: swissALTI3D's, bilinear between pixel centers, else the
@@ -98,7 +97,7 @@ async function buildHeights() {
         ? (dem[i] * (x + 1 - fx) + dem[i + 1] * (fx - x)) * (y + 1 - fy) +
           (dem[i + w] * (x + 1 - fx) + dem[i + w + 1] * (fx - x)) * (fy - y)
         : NaN;
-    if (!Number.isNaN(v)) return v - Y0;
+    if (!Number.isNaN(v)) return v;
     const gx = Math.min(Math.max((e - E_MIN) / CELL, 0), nx - 1.001);
     const gz = Math.min(Math.max((N_MAX - n) / CELL, 0), nz - 1.001);
     const [ix, iz] = [Math.floor(gx), Math.floor(gz)];

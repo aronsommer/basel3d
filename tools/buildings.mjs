@@ -10,7 +10,7 @@ import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/exte
 import { weld, meshopt } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
-import { E_MIN, E_MAX, N_MIN, N_MAX, Y0, CHUNK, DATA, PUBLIC, toX, toZ } from "./area.mjs";
+import { E_MIN, E_MAX, N_MIN, N_MAX, CHUNK, DATA, PUBLIC, toX, toZ } from "./area.mjs";
 import { heightAt } from "./heights.mjs";
 import { newestTiles, download, WMTS_E, WMTS_N, TILE, photoFile } from "./swisstopo.mjs";
 
@@ -38,7 +38,7 @@ class List {
 // bottom and top and its building's foot, for the stories (src/facade.js).
 const chunks = new Map(); // "cx,cz" -> { roof, wall: { position, building, range: List } }
 const seen = new Set();
-const stats = { buildings: 0, roof: 0, wall: 0, dupes: 0, other: {} };
+const stats = { buildings: 0, beyond: 0, roof: 0, wall: 0, dupes: 0, other: {} };
 // The building being read: roof, wall: [x, y, z, …]; spots: [e, n, …] on its roof, about 2 m
 // apart; area of its roof, flat: of which slopes less than 14°.
 let building = null;
@@ -48,7 +48,7 @@ let building = null;
 const info = [];
 
 function addTriangle(kind, v) {
-  for (let i = 0; i < 9; i += 3) building[kind].push(toX(v[i]), v[i + 2] - Y0, toZ(v[i + 1]));
+  for (let i = 0; i < 9; i += 3) building[kind].push(toX(v[i]), v[i + 2], toZ(v[i + 1]));
   stats[kind]++;
   if (kind !== "roof") return;
   const [ax, ay, az, bx, by, bz, cx, cy, cz] = v;
@@ -119,9 +119,10 @@ function hostOf(number) {
 // walls waits in loose.
 function addBuilding() {
   const b = building;
-  if (b) for (const v of missingRoofs(b)) addTriangle("roof", v);
+  if (b?.beyond) stats.beyond++;
+  else if (b) for (const v of missingRoofs(b)) addTriangle("roof", v);
   building = null;
-  if (!b || !(b.roof.length || b.wall.length)) return;
+  if (!b || b.beyond || !(b.roof.length || b.wall.length)) return;
   let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const list of [b.roof, b.wall])
     for (let i = 0; i < list.length; i += 3) {
@@ -189,8 +190,8 @@ function missingRoofs(b) {
     const [nx, ny, nz] = [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx];
     if (nz < 0.17 * Math.hypot(nx, ny, nz)) return false;
     const middle = [0, 1, 2].map((k) => (v[k] + v[k + 3] + v[k + 6]) / 3);
-    const scene = ([e, n, h]) => [toX(e), h - Y0, toZ(n)];
-    if (middle[2] - Y0 <= low) return false;
+    const scene = ([e, n, h]) => [toX(e), h, toZ(n)];
+    if (middle[2] <= low) return false;
     // Points about 1 m apart over it, moved a tenth towards the middle, off the edges it shares.
     const steps = Math.ceil(Math.max(Math.hypot(ux, uy), Math.hypot(wx, wy)));
     for (let i = 0; i <= steps; i++)
@@ -254,7 +255,11 @@ async function readTile(file) {
         .slice(t.indexOf(">") + 1, t.lastIndexOf("<"))
         .split(" ")
         .map(Number);
-      if (v[0] < E_MIN || v[0] >= E_MAX || v[1] < N_MIN || v[1] >= N_MAX) continue;
+      // A building reaching off the area is left out whole, so none hangs over its edge.
+      for (let i = 0; i < v.length; i += 3)
+        if (v[i] < E_MIN || v[i] > E_MAX || v[i + 1] < N_MIN || v[i + 1] > N_MAX)
+          building.beyond = true;
+      if (building.beyond) continue;
       if (kind === "solid") building.solid.push(v);
       else addTriangle(kind, v);
     } else if (t.startsWith("<bldg:Building ")) {

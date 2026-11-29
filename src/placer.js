@@ -75,7 +75,9 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     anchor.sub(local);
   }
   // Round the picked one's box (update), as the graffiti's frame.
-  const frame = frameLines(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5));
+  const frame = frameLines(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5)),
+  );
   const gizmo = new TransformControls(camera, canvas);
   gizmo.setColors(0xe8432a, 0x8ad63d, 0x3a7eeb, 0xffe24a);
   // Only the three positive axes, plus a cube to move it over the ground.
@@ -183,7 +185,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
         const [x, z] = [round(rotation.x, 3), round(rotation.z, 3)];
         entry = {
           ...item.key,
-          to: [lat, lon, round(at.y + 250, 1)],
+          to: [lat, lon, round(at.y, 1)],
           heading: round(rotation.y, 3),
           ...(x && { x }),
           ...(z && { z }),

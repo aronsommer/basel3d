@@ -130,8 +130,10 @@ export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes
   const canvas = renderer.domElement;
   let state = null; // while ticked: { picked, place, drag }
   let ui = null; // the panel's elements, made once
-  // Round the one picked, as its plane (lay) is: a child of it.
-  const frame = frameLines(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)); // over all graffiti
+  // Round the one picked, as its plane (lay) is: a child of it, over all graffiti.
+  const frame = frameLines(
+    new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)),
+  );
   // A dot at each corner, to turn it by.
   const dots = new THREE.Points(
     new THREE.BufferGeometry().setAttribute(
@@ -308,7 +310,7 @@ export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes
     return {
       text,
       style,
-      location: [round(lat, 7), round(lon, 7), round(at.y + 250, 2)],
+      location: [round(lat, 7), round(lon, 7), round(at.y, 2)],
       facing: round(turned.facing, 2),
       lean: round(turned.lean, 2),
       width: round(width, 2),

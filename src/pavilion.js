@@ -13,8 +13,8 @@ const SETTINGS = {
   center: `vec2(${PAVILION_CENTER})`,
   radius: PAVILION_RADIUS.toFixed(1),
   rim: "15.0", // meters from the middle where the outer roof slope meets the flat top
-  groundFloor: "6.5", // scene y of the glazed ground floor's top
-  top: "21.0", // scene y above which its flat roof is the ring's top
+  groundFloor: "256.5", // scene y of the glazed ground floor's top
+  top: "271.0", // scene y above which its flat roof is the ring's top
   columns: "180.0", // diamonds around the ring; even, so they close up
   row: "0.74", // meters between rows of diamonds
   show: "10.0", // seconds per show
