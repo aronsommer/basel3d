@@ -5,17 +5,17 @@
 // tools/map.mjs draws its road along it.
 export const PASSAGE = {
   ends: [
-    [47.56097, 7.590474],
-    [47.560366, 7.591132],
+    [47.560971, 7.590461],
+    [47.560367, 7.591119],
   ], // WGS84, of its middle
   width: 8, // meters
   // The bank's edge on the Rhine side (WGS84), from north to south.
   bank: [
-    [47.560951, 7.590442],
-    [47.560821, 7.59051],
-    [47.560702, 7.590589],
-    [47.560483, 7.59087],
-    [47.560275, 7.591162],
+    [47.560952, 7.590429],
+    [47.560822, 7.590497],
+    [47.560703, 7.590576],
+    [47.560484, 7.590857],
+    [47.560276, 7.591149],
   ],
   water: 15, // meters from the middle to the Rhine's edge (swissALTI3D), where the bank ends
   reach: 20, // meters from the middle towards the Rhine that the ground spans, into the water
@@ -25,12 +25,12 @@ export const PASSAGE = {
   // it on the street's side to reach on the Rhine's.
   sidewalks: [
     [
-      [47.560799, 7.59087],
-      [47.560635, 7.590561],
+      [47.5608, 7.590857],
+      [47.560636, 7.590548],
     ],
     [
-      [47.560698, 7.591018],
-      [47.560532, 7.590661],
+      [47.560699, 7.591005],
+      [47.560533, 7.590648],
     ],
   ],
   street: 16,

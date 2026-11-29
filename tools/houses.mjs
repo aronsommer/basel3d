@@ -104,7 +104,7 @@ set(
 set({ facade: 1 << 5 }, "ID_70D60BF5-5F5A-4B8E-B7E6-5A1794E3E88D");
 
 // The fire station's two buildings gray, with its gates and name on their fronts
-// (src/firestation.js): the one at WGS84 47.556285, 7.583173 and the long one at 47.556228,
+// (src/firestation.js): the one at WGS84 47.556286, 7.58316 and the long one at 47.556228,
 // 7.582426, whose wings are one building with it.
 set({ wall: GRAY, name: "fireStation" }, "ID_BA1919CD-93BA-4D57-A7E0-205940387A2E");
 set({ wall: GRAY, name: "fireStationLong" }, "ID_91774E84-D5C9-401B-B99F-CC733644A70A");

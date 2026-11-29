@@ -3,16 +3,16 @@
 // marked): while editing, each click on the scene marks what is there, after the marks so far;
 // one on a mark picks it (magenta, saying how to go on), and then one on the scene moves it there,
 // one on it again, on what it says or Esc drops the pick; Delete last removes the last, or the
-// pick (then named by its number), numbering those after it anew; Done ends it. Clear points
-// removes all marks. While Line is ticked, a line joins the marks in their order.
-// Paste points reads "latitude, longitude, altitude" lines from the clipboard (only over https or
-// on localhost), marks them instead, numbered in their order, and moves the view to show them;
-// other lines are skipped, and a clipboard without any keeps the marks. Copy points copies the
-// marks as such lines. Unticking hides the marks and line. The tick and the marks, not Line, are
-// remembered in this browser. Apart from the panel, the quick copy (src/main.js: C, a right click,
-// a held finger), but while editing, copies one such line and pins its spot with a mark without
-// a number, "Coordinates copied" above it ("Release to copy" while a finger is held), until the
-// next press.
+// pick (then named by its number), numbering those after it anew; Done, or Esc without a pick,
+// ends it. Clear points removes all marks. While Line is ticked, a line joins the marks in their
+// order. Paste points reads "latitude, longitude, altitude" lines from the clipboard (only over
+// https or on localhost), without altitude on the ground there, marks them instead, numbered in
+// their order, and moves the view to show them; other lines are skipped, and a clipboard without
+// any keeps the marks. Copy points copies the marks as such lines. Unticking hides the marks and
+// line. The tick and the marks, not Line, are remembered in this browser. Apart from the panel,
+// the quick copy (src/main.js: C, a right click, a held finger), but while editing, copies one
+// such line and pins its spot with a mark without a number, "Coordinates copied" above it
+// ("Release to copy" while a finger is held), until the next press.
 import { copy } from "./copy.js";
 import { checkLines } from "./lines.js";
 
@@ -162,7 +162,12 @@ export function createPoints(pointAt, toText, fromText, onScreen, show, overlay,
     sync();
   });
   addEventListener("keydown", (e) => {
-    if (e.code === "Escape" && picked) pick(null);
+    if (e.code !== "Escape") return;
+    if (picked) pick(null);
+    else if (editing()) {
+      on = false;
+      sync();
+    }
   });
   paste.addEventListener("click", () =>
     navigator.clipboard?.readText().then(

@@ -28,28 +28,28 @@
   "hash": "d3322c77"
  },
  "bridges.glb": {
-  "size": 301404,
-  "hash": "9463749b"
+  "size": 301252,
+  "hash": "d5b7768c"
  },
  "canopy.bin": {
-  "size": 149172,
-  "hash": "0be08548"
+  "size": 149166,
+  "hash": "7890eee7"
  },
  "cars.bin": {
-  "size": 269341,
-  "hash": "70578460"
+  "size": 269337,
+  "hash": "09f9b995"
  },
  "cars.json": {
-  "size": 13330,
-  "hash": "a1716bc0"
+  "size": 13332,
+  "hash": "a4a976ef"
  },
  "fireball.mp3": {
   "size": 3943,
   "hash": "4899c214"
  },
  "ground/map.bin": {
-  "size": 884723,
-  "hash": "6b84933d"
+  "size": 884765,
+  "hash": "ee0003a5"
  },
  "ground/photo/0_0.ktx2": {
   "size": 254930,
@@ -308,12 +308,12 @@
   "hash": "302c67f6"
  },
  "ground/rails.bin": {
-  "size": 80002,
-  "hash": "e84457c9"
+  "size": 80003,
+  "hash": "52414b55"
  },
  "ground/soft.bin": {
-  "size": 3475646,
-  "hash": "6b77ee11"
+  "size": 3476510,
+  "hash": "6fd6ad2f"
  },
  "ids.json": {
   "size": 1616077,
@@ -321,15 +321,15 @@
  },
  "names.json": {
   "size": 2688,
-  "hash": "a6d69c3a"
+  "hash": "7c66cfa9"
  },
  "ships.bin": {
   "size": 30672,
-  "hash": "48b0fc60"
+  "hash": "1b5c0e39"
  },
  "streetmap.bin": {
-  "size": 855752,
-  "hash": "4bc9a3d6"
+  "size": 855798,
+  "hash": "19653ee3"
  },
  "terrain/terrain.bin": {
   "size": 750071,
@@ -341,30 +341,30 @@
  },
  "trains.bin": {
   "size": 142087,
-  "hash": "4efd08fa"
+  "hash": "8eed8f3d"
  },
  "trains.json": {
-  "size": 2588,
-  "hash": "d15d2c8c"
+  "size": 2586,
+  "hash": "052aa0a3"
  },
  "trams.bin": {
   "size": 141033,
-  "hash": "b000698b"
+  "hash": "c5278c02"
  },
  "trams.json": {
   "size": 1456,
-  "hash": "0927df8a"
+  "hash": "31dbb21b"
  },
  "trees.bin": {
   "size": 346144,
   "hash": "2a472e6c"
  },
  "walks.bin": {
-  "size": 48838,
-  "hash": "01095144"
+  "size": 48932,
+  "hash": "2e211b83"
  },
  "water.ktx2": {
-  "size": 372678,
-  "hash": "61a19a5d"
+  "size": 373334,
+  "hash": "54a452fb"
  }
 }

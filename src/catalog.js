@@ -55,11 +55,11 @@ const moved = (points, dx, dz) => points.map((p) => ({ ...p, x: p.x + dx, z: p.z
 // a swan family that looks at him: a cygnet among its parents. Each swan meters east and south of
 // him, as on the Rhine's bank in St. Johann, and its size; elsewhere turned by turn radians about
 // him.
-const FEEDER = at(47.565768, 7.583695);
+const FEEDER = at(47.565769, 7.583682);
 const FAMILY = [
-  [47.565727, 7.583781, 1.5],
-  [47.565771, 7.583791, 0.9],
-  [47.565822, 7.583738, 1.5],
+  [47.565728, 7.583768, 1.5],
+  [47.565772, 7.583778, 0.9],
+  [47.565823, 7.583725, 1.5],
 ].map(([lat, lon, size]) => {
   const { x, z } = at(lat, lon);
   return [x - FEEDER.x, z - FEEDER.z, size];
@@ -361,9 +361,9 @@ function dancing(places, { house, heightAt }) {
   return { objects, roofs };
 }
 
-// A girl on her pink bike (src/bike.js) to and fro on the path from WGS84 47.571822, 7.599996 to
-// 47.571540, 7.601622, her little sister running after her (S6); elsewhere the path moved there.
-const BIKE_PATH = [at(47.571822, 7.599996), at(47.57154, 7.601622)];
+// A girl on her pink bike (src/bike.js) to and fro on the path from WGS84 47.571823, 7.599983 to
+// 47.571541, 7.601609, her little sister running after her (S6); elsewhere the path moved there.
+const BIKE_PATH = [at(47.571823, 7.599983), at(47.571541, 7.601609)];
 
 // A training game on St. Jakob-Park's pitch (src/football.js) between goals at LV95 2613704.8,
 // 1265649.7 and 2613621.4, 1265686.0 (S7): goalkeepers in green, two teams in the club's kit, one
@@ -407,7 +407,7 @@ const DRILL = [3, 2]; // the goalkeeping coach throws, the third goalkeeper catc
 // A Fasnacht clique (src/fasnacht.js) marching round the Marktplatz, along its middle east of the
 // tram tracks, 8 m or more from them (S8); elsewhere its loop moved there. With them all cliques
 // (cliques), whose zones others keep off.
-const MARCH = [at(47.558424, 7.58759), at(47.557929, 7.58797)];
+const MARCH = [at(47.558425, 7.587577), at(47.55793, 7.587957)];
 
 // The animals (A1, src/zoo.js) at LV95 points, each group with its heading: of the Zoo Basel
 // (flamingos beside the hippos and amid the seals), a crocodile in the Merian Gärten, and wild
@@ -464,8 +464,8 @@ const driven =
     return { objects: vehicles.map(({ group }) => group), vehicles };
   };
 // The M41's middle, and a stern and a bow (WGS84) giving its heading.
-const M41 = at(47.577778, 7.583406);
-const M41_WAY = [at(47.576937, 7.583502), at(47.5768, 7.58351)];
+const M41 = at(47.577779, 7.583393);
+const M41_WAY = [at(47.576938, 7.583489), at(47.576801, 7.583497)];
 // The maker of boats by their create (src/boats.js and the like), on the water at their places;
 // a boat's spray, if it has any, in the scene apart.
 const afloat =
@@ -499,7 +499,7 @@ export const CATALOG = {
     // The tetrahedron over the tip of the Hafen Kleinhüningen, its base 1 m under the Rhine's
     // surface (water); heading towards the tip's land, where the museum's label lies (IN_PLACE).
     name: "Dreiländereck",
-    places: [{ ...at(47.588392, 7.589732), heading: (3 * Math.PI) / 4 }],
+    places: [{ ...at(47.588393, 7.589719), heading: (3 * Math.PI) / 4 }],
     make: (places, { water }) => ({
       objects: places.map(({ x, z }) => createTripoint(x, water - 1, z)),
     }),
@@ -607,7 +607,7 @@ export const CATALOG = {
     // In the park at the Wettsteinbrücke's Grossbasel end, facing the Rhine, size times as big
     // as made, to fit in it.
     name: "Basilisk",
-    places: [{ ...at(47.555162, 7.595545), heading: 2.01, size: 0.15 }],
+    places: [{ ...at(47.555163, 7.595532), heading: 2.01, size: 0.15 }],
     make(places, { heightAt, flight }) {
       const basilisks = places.map(({ x, z, heading, size }) =>
         createBasilisk(x, heightAt(x, z), z, heading, size, flight.LEVEL),
@@ -629,21 +629,21 @@ export const CATALOG = {
     make: driven(createPolice),
   },
   V2: {
-    // At WGS84 47.561340, 7.585408, facing as from 47.561249, 7.585620 to 47.561237, 7.585649.
+    // At WGS84 47.561341, 7.585395, facing as from 47.56125, 7.585607 to 47.561238, 7.585636.
     name: "Ambulance",
     places: [{ x: 46.3, z: -458.0, heading: 1.02 }],
     make: driven(createAmbulances),
   },
   V3: {
     // The turntable ladder out of the fourth gate from the left of the fire station's long
-    // building (src/firestation.js), nearest the exit at WGS84 47.556211, 7.582375 to 47.556197,
+    // building (src/firestation.js), nearest the exit at WGS84 47.556212, 7.582362 to 47.556197,
     // 7.582437: its back 1 m before it, square to its front.
     name: "Fire truck",
     places: [{ x: -180.97, z: 117.81, heading: -0.344 }],
     make: driven(createFireTrucks),
   },
   V4: {
-    // At WGS84 47.562470, 7.592271 and a poison green one at 47.561632, 7.593178, facing the men
+    // At WGS84 47.562471, 7.592258 and a poison green one at 47.561633, 7.593165, facing the men
     // on the Claraplatz.
     name: "Motorcycle",
     places: [
@@ -653,13 +653,13 @@ export const CATALOG = {
     make: driven(createMotorcycles),
   },
   V5: {
-    // At WGS84 47.561701, 7.593144, facing the men on the Claraplatz.
+    // At WGS84 47.561702, 7.593131, facing the men on the Claraplatz.
     name: "Quad",
     places: [{ x: 628.4, z: -499.3, heading: 1.85 }],
     make: driven(createQuads),
   },
   V6: {
-    // Life-size, in the St. Johanns-Park at WGS84 47.567823, 7.582330, facing east to the Rhine.
+    // Life-size, in the St. Johanns-Park at WGS84 47.567824, 7.582317, facing east to the Rhine.
     name: "Traxxas XRT",
     places: [{ x: -186.7, z: -1178.4, heading: Math.PI / 2 }],
     make: driven(createXrts),
@@ -714,10 +714,10 @@ export const CATALOG = {
     },
   },
   V11: {
-    // On the roof of the BIZ tower (WGS84 47.548078, 7.591792), else on the ground there, its nose
+    // On the roof of the BIZ tower (WGS84 47.548079, 7.591779), else on the ground there, its nose
     // to the north.
     name: "Fighter jet",
-    places: [{ ...at(47.548078, 7.591792), heading: Math.PI }],
+    places: [{ ...at(47.548079, 7.591779), heading: Math.PI }],
     make(places, { heightAt, house, landOn, boost, flight }) {
       const jets = places.map((p) => {
         const on = { ...p, y: heightAt(p.x, p.z) };
@@ -791,9 +791,9 @@ export const CATALOG = {
     make: afloat(createM41s),
   },
   V18: {
-    // On the Kaserne's lawn (WGS84 47.563303, 7.590998), facing northeast.
+    // On the Kaserne's lawn (WGS84 47.563304, 7.590985), facing northeast.
     name: "Cat Car",
-    places: [{ ...at(47.563303, 7.590998), heading: (3 * Math.PI) / 4 }],
+    places: [{ ...at(47.563304, 7.590985), heading: (3 * Math.PI) / 4 }],
     make: driven(createCatCars),
   },
   V19: {

@@ -28,7 +28,7 @@ export const FOUNTAINS = [
   [47.575791, 7.588828], // Kleinhüningerstrasse / Klybeckstrasse
   [47.567261, 7.586427], // Unterer Rheinweg / Oetlingerstrasse
   [47.575122, 7.60117], // Freiburgerstrasse / Wieseufer
-  [47.557028, 7.602375], // Schaffhauserrheinweg / Fischerweg
+  [47.557029, 7.602363], // Schaffhauserrheinweg / Fischerweg
   [47.568577, 7.583245], // Elsässerrheinweg
 ];
 // The ferries: [name, Grossbasel landing, Kleinbasel landing] as [latitude, longitude].

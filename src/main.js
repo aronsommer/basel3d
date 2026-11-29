@@ -383,8 +383,8 @@ const passage = (() => {
 // The single trees but those within CLEARED meters of a Basiliskbrunnen (src/catalog.js), which
 // they would hide, or of a spot of UNTREED ([latitude, longitude]).
 const UNTREED = [
-  [47.562538, 7.58905],
-  [47.562355, 7.589198],
+  [47.562539, 7.589037],
+  [47.562356, 7.589185],
 ];
 const CLEARED = 3;
 const treePositions = (() => {
@@ -1231,10 +1231,10 @@ for (const [name, front] of [
   onRoofs.set(roof.number, [mesh]);
 }
 // A rainbow flag (src/pride.js) on the tip of each of the Münster's towers: its building's highest
-// vertex within 3 m of a point on the Georgsturm's (WGS84 47.556347, 7.591933) and on the
-// Martinsturm's spire (47.556214, 7.592074), flying from the one towards the other: to the right as
+// vertex within 3 m of a point on the Georgsturm's (WGS84 47.556348, 7.59192) and on the
+// Martinsturm's spire (47.556215, 7.592061), flying from the one towards the other: to the right as
 // seen from the front.
-const spires = [fromWGS84(47.556347, 7.591933), fromWGS84(47.556214, 7.592074)];
+const spires = [fromWGS84(47.556348, 7.59192), fromWGS84(47.556215, 7.592061)];
 const prideHeading = Math.atan2(spires[0][1] - spires[1][1], spires[1][0] - spires[0][0]);
 for (const [x, z] of spires) {
   const roof = house("munster");
@@ -1440,11 +1440,11 @@ if (elisabethen) {
 // The football training on its pitch, the girl on her bike and her sister (src/catalog.js).
 const training = build("S7", { parked });
 const bike = build("S6", { heightAt, danger });
-// "PUMA" mown into the grass (src/lawn.js), reading from WGS84 47.571836, 7.600411 to 47.572127,
+// "PUMA" mown into the grass (src/lawn.js), reading from WGS84 47.571837, 7.600398 to 47.572127,
 // 7.600549.
 const lawn = createLawn(
   "PUMA",
-  [fromWGS84(47.571836, 7.600411), fromWGS84(47.572127, 7.600549)],
+  [fromWGS84(47.571837, 7.600398), fromWGS84(47.572128, 7.600536)],
   terrainAt,
 );
 scene.add(lawn);
@@ -2964,18 +2964,19 @@ function pointAt(x, y) {
   return raycaster.intersectObjects([buildings.scene, bridges.scene, terrain])[0]?.point ?? null;
 }
 // A scene point <-> "latitude, longitude, altitude" (WGS84 degrees, 6 decimals; meters above sea,
-// 1 decimal), as copied, marked and pasted; fromText gives null for any other text.
+// 1 decimal), as copied, marked and pasted; fromText also reads "latitude, longitude", on the
+// ground there, and gives null for any other text.
 function toText(point) {
   const [lat, lon] = toWGS84(point.x, point.z);
   return `${lat.toFixed(6)}, ${lon.toFixed(6)}, ${point.y.toFixed(1)}`;
 }
 function fromText(text) {
   const values = text.split(",").map((v) => v.trim() && Number(v));
-  if (values.length !== 3 || !values.every(Number.isFinite)) return null;
+  if (values.length < 2 || values.length > 3 || !values.every(Number.isFinite)) return null;
   const [lat, lon, altitude] = values;
   if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
   const [x, z] = fromWGS84(lat, lon);
-  return new THREE.Vector3(x, altitude, z);
+  return new THREE.Vector3(x, altitude ?? heightAt(x, z), z);
 }
 // While dragging, measure how fast the view moves; after letting go, keep gliding and slow down.
 const lastTarget = new THREE.Vector3();

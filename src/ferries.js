@@ -14,10 +14,10 @@ import { FERRIES } from "./sites-data.js";
 // beyond its landing and UP upstream.
 const MASTS = {
   "Klingental-Fähre Vogel Gryff": [
-    [47.561777, 7.586579],
-    [47.562567, 7.588781],
+    [47.561778, 7.586566],
+    [47.562568, 7.588768],
   ],
-  "St. Alban-Fähre Wild Maa": [null, [47.556925, 7.602575]],
+  "St. Alban-Fähre Wild Maa": [null, [47.556926, 7.602563]],
 };
 export const LANDINGS = FERRIES.map((ferry) => [...ferry, MASTS[ferry[0]]]);
 const UP = 20; // meters the cable runs upstream of the ferry's line

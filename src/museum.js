@@ -33,12 +33,12 @@ export function toggle() {
 }
 // All of it seen from above when it opens (src/main.js): its middle (WGS84) and the meters it
 // spans north to south and west to east, the switch and the ferry's landings too, with some room.
-export const OVERVIEW = [47.58101, 7.581005, 900, 800];
+export const OVERVIEW = [47.581011, 7.580992, 900, 800];
 // The switch: a big push button, red while the museum is closed and a lighter green while it is
 // open, on a low gray base on the ground, 1.5 m across and 0.375 m high, among trees west of the
 // museum (ground(x, z): the height there).
 export function createButton(ground) {
-  const [x, z] = fromWGS84(47.582627, 7.576159);
+  const [x, z] = fromWGS84(47.582628, 7.576146);
   const cylinder = (r, h) => new THREE.CylinderGeometry(r, r, h, 24);
   const mesh = new THREE.Mesh(
     mergeGeometries([
@@ -64,19 +64,19 @@ function site(corners, heading) {
 }
 const VEHICLES = site(
   [
-    [47.580021, 7.578962],
-    [47.578987, 7.578903],
-    [47.578668, 7.581117],
-    [47.579792, 7.58137],
+    [47.580022, 7.578949],
+    [47.578988, 7.57889],
+    [47.578669, 7.581104],
+    [47.579793, 7.581357],
   ],
   -0.093,
 );
 const PEOPLE = site(
   [
-    [47.583131, 7.579487],
-    [47.582171, 7.579429],
-    [47.582064, 7.580826],
-    [47.58307, 7.580965],
+    [47.583132, 7.579474],
+    [47.582172, 7.579416],
+    [47.582065, 7.580813],
+    [47.583071, 7.580952],
   ],
   -0.065,
 );
@@ -95,8 +95,8 @@ function between(from, to) {
 // The boats on the Rhine, one behind the other, from the first point (WGS84) towards the second,
 // upstream (south).
 const BOATS = [
-  [47.580408, 7.583532],
-  [47.579975, 7.583432],
+  [47.580409, 7.583519],
+  [47.579976, 7.583419],
 ];
 const UPSTREAM = between(...BOATS).heading;
 
@@ -106,8 +106,8 @@ const UPSTREAM = between(...BOATS).heading;
 // src/catalog.js), the helicopter circling round their middle, as wide and high as the city's
 // (clear of the serpent); the boats on the Rhine.
 const PADS = [
-  [47.580308, 7.582358],
-  [47.580294, 7.582661],
+  [47.580309, 7.582345],
+  [47.580295, 7.582648],
 ].map(([lat, lon]) => fromWGS84(lat, lon));
 // The parking: bays from the first point of each pair (WGS84) towards the second, lined up (one
 // heading, their mean; their middles evenly from the first's to the last's), each with two spots
@@ -116,12 +116,12 @@ const PADS = [
 const BAY = 27;
 const SPOTS = (() => {
   const bays = [
-    [47.581118, 7.581592, 47.581144, 7.581237],
-    [47.581278, 7.581618, 47.581308, 7.581247],
-    [47.581437, 7.581671, 47.581471, 7.581267],
-    [47.5816, 7.581696, 47.581631, 7.58128],
-    [47.581763, 7.581687, 47.581792, 7.581328],
-    [47.581929, 7.581634, 47.581951, 7.581338],
+    [47.581119, 7.581579, 47.581145, 7.581224],
+    [47.581279, 7.581605, 47.581309, 7.581234],
+    [47.581438, 7.581658, 47.581472, 7.581254],
+    [47.581601, 7.581683, 47.581632, 7.581267],
+    [47.581764, 7.581674, 47.581793, 7.581315],
+    [47.58193, 7.581621, 47.581952, 7.581325],
   ].map(([lat, lon, toLat, toLon]) => between([lat, lon], [toLat, toLon]));
   const heading = Math.atan2(
     bays.reduce((sum, b) => sum + Math.sin(b.heading), 0),
@@ -144,7 +144,7 @@ const back = (k, meters) => {
 };
 // A ferry across the Rhine south of the serpent, as src/ferries.js's LANDINGS (the left bank's
 // landing first), without a name, so not among the city's names.
-export const FERRY = [null, [47.578274, 7.583051], [47.578247, 7.585851]];
+export const FERRY = [null, [47.578275, 7.583038], [47.578248, 7.585838]];
 // The catalog's (src/catalog.js), by id, a place per variant in order; any other the next free spot.
 const AT = {
   T5: [between(FERRY[1], FERRY[2])], // midway between its landings, as the city's
@@ -156,25 +156,25 @@ const AT = {
   V6: [spot(7)],
   V7: [spot(8, back(8, 2))],
   V8: [spot(9, back(9, 2))],
-  V9: [spot(11, point(47.581937, 7.581548))],
+  V9: [spot(11, point(47.581938, 7.581535))],
   // North of the parking, side by side, facing west.
-  V19: [{ ...point(47.582205, 7.581141), heading: -1.684 }],
-  V20: [{ ...point(47.582193, 7.581313), heading: -1.684 }],
+  V19: [{ ...point(47.582206, 7.581128), heading: -1.684 }],
+  V20: [{ ...point(47.582194, 7.5813), heading: -1.684 }],
   ...(() => {
     const at = ([lat, lon]) => [{ ...point(lat, lon), heading: UPSTREAM }];
     return { V15: at(BOATS[0]), V16: at(BOATS[1]) };
   })(),
   V10: PADS.map(([x, z]) => ({ x, z, heading: VEHICLES.heading })),
-  V11: [between([47.580464, 7.581148], [47.58021, 7.581115])],
-  V12: [between([47.580319, 7.580016], [47.580765, 7.580092])],
-  V13: [between([47.579728, 7.581653], [47.579172, 7.581513])],
+  V11: [between([47.580465, 7.581135], [47.580211, 7.581102])],
+  V12: [between([47.58032, 7.580003], [47.580766, 7.580079])],
+  V13: [between([47.579729, 7.58164], [47.579173, 7.5815])],
   V14: [{ x: (PADS[0][0] + PADS[1][0]) / 2, z: (PADS[0][1] + PADS[1][1]) / 2, heading: 0 }],
   // The sea serpent in the Rhine south of the boats, looking at the scenes; a flock of birds north
   // of the trains' round.
-  A3: [{ ...point(47.5791, 7.5836), look: fromWGS84(47.5797, 7.5805) }],
-  A4: [point(47.584733, 7.580797)],
+  A3: [{ ...point(47.579101, 7.583587), look: fromWGS84(47.579701, 7.580487) }],
+  A4: [point(47.584734, 7.580784)],
   // The basilisk west of the scenes, facing south (moved since, src/placement-data.js).
-  A5: [{ ...point(47.579, 7.5768), heading: 0 }],
+  A5: [{ ...point(47.579001, 7.576787), heading: 0 }],
 };
 // Kinds the museum shows where they are in the city, by id: meters ahead of each its label lies.
 const IN_PLACE = { V17: 12, L2: 70 };
@@ -190,10 +190,10 @@ const IN_PLACE = { V17: 12, L2: 70 };
 // its own; its city, the variant's places, if any.
 const SCENES = site(
   [
-    [47.579972, 7.578862],
-    [47.577564, 7.578286],
-    [47.577287, 7.580764],
-    [47.579795, 7.581108],
+    [47.579973, 7.578849],
+    [47.577565, 7.578273],
+    [47.577288, 7.580751],
+    [47.579796, 7.581095],
   ],
   -0.125,
 );
@@ -240,19 +240,19 @@ const ZOO_ROWS = [
 ];
 // The other groups in a third row, where the Transform tool put them (WGS84).
 const ZOO_AT = {
-  penguins: [47.577716, 7.578741],
-  swans: [47.577717, 7.579038],
-  ducks: [47.577702, 7.579307],
-  geese: [47.57769, 7.579548],
-  wildcat: [47.577674, 7.579744],
-  lynx: [47.57767, 7.579862],
-  "howling wolf": [47.577667, 7.579981],
-  wolf: [47.577663, 7.580112],
-  wisents: [47.577672, 7.580296],
-  "gray herons": [47.577692, 7.58049],
-  "great egrets": [47.577697, 7.580637],
-  cormorants: [47.577696, 7.580743],
-  "white roe deer": [47.577699, 7.580865],
+  penguins: [47.577717, 7.578728],
+  swans: [47.577718, 7.579025],
+  ducks: [47.577703, 7.579294],
+  geese: [47.577691, 7.579535],
+  wildcat: [47.577675, 7.579731],
+  lynx: [47.577671, 7.579849],
+  "howling wolf": [47.577668, 7.579968],
+  wolf: [47.577664, 7.580099],
+  wisents: [47.577673, 7.580283],
+  "gray herons": [47.577693, 7.580477],
+  "great egrets": [47.577698, 7.580624],
+  cormorants: [47.577697, 7.58073],
+  "white roe deer": [47.5777, 7.580852],
 };
 const [ZOO_FROM, ZOO_ROW, GAP, LABEL_BEYOND, PLATE] = [40, 38, 3, 3.5, 7];
 const ZOO = Object.fromEntries(
@@ -395,55 +395,55 @@ const [TRAIN, TRAM_RADIUS] = [40, 20];
 const ll = (list) => list.map(([lat, lon]) => fromWGS84(lat, lon));
 export const TRAM = rounded(
   ll([
-    [47.580949, 7.57925],
-    [47.580273, 7.579147],
-    [47.580125, 7.580719],
-    [47.580824, 7.580802],
+    [47.58095, 7.579237],
+    [47.580274, 7.579134],
+    [47.580126, 7.580706],
+    [47.580825, 7.580789],
   ]),
   TRAM_RADIUS,
 );
 export const TRACK = rounded(
   ll([
-    [47.582068, 7.57943],
-    [47.581977, 7.580951],
-    [47.583139, 7.581103],
-    [47.583223, 7.580034],
-    [47.583205, 7.57966],
-    [47.583209, 7.5793],
-    [47.583089, 7.579374],
-    [47.582961, 7.579383],
-    [47.582238, 7.579268],
-    [47.582145, 7.579307],
+    [47.582069, 7.579417],
+    [47.581978, 7.580938],
+    [47.58314, 7.58109],
+    [47.583224, 7.580021],
+    [47.583206, 7.579647],
+    [47.58321, 7.579287],
+    [47.58309, 7.579361],
+    [47.582962, 7.57937],
+    [47.582239, 7.579255],
+    [47.582146, 7.579294],
   ]),
   TRAIN,
 );
 export const ROAD = [
-  [47.580369, 7.579039],
-  [47.580922, 7.579119],
-  [47.581495, 7.579204],
-  [47.581961, 7.579273],
-  [47.582082, 7.579141],
-  [47.582181, 7.577721],
-  [47.582079, 7.577606],
-  [47.581942, 7.577523],
-  [47.581733, 7.577445],
-  [47.581477, 7.577437],
-  [47.581337, 7.577469],
-  [47.581231, 7.577509],
-  [47.581189, 7.577577],
-  [47.581158, 7.577702],
-  [47.58113, 7.57788],
-  [47.581124, 7.57803],
-  [47.581128, 7.578198],
-  [47.581035, 7.578196],
-  [47.580843, 7.57815],
-  [47.580643, 7.578114],
-  [47.580579, 7.578144],
-  [47.580507, 7.578242],
-  [47.580426, 7.578493],
-  [47.580372, 7.578668],
-  [47.580316, 7.578844],
-  [47.580318, 7.57897],
+  [47.58037, 7.579026],
+  [47.580923, 7.579106],
+  [47.581496, 7.579191],
+  [47.581962, 7.57926],
+  [47.582083, 7.579128],
+  [47.582182, 7.577708],
+  [47.58208, 7.577593],
+  [47.581943, 7.57751],
+  [47.581734, 7.577432],
+  [47.581478, 7.577424],
+  [47.581338, 7.577456],
+  [47.581232, 7.577496],
+  [47.58119, 7.577564],
+  [47.581159, 7.577689],
+  [47.581131, 7.577867],
+  [47.581125, 7.578017],
+  [47.581129, 7.578185],
+  [47.581036, 7.578183],
+  [47.580844, 7.578137],
+  [47.580644, 7.578101],
+  [47.58058, 7.578131],
+  [47.580508, 7.578229],
+  [47.580427, 7.57848],
+  [47.580373, 7.578655],
+  [47.580317, 7.578831],
+  [47.580319, 7.578957],
 ].map(([lat, lon]) => fromWGS84(lat, lon));
 // Whether x, z is at the museum's vehicles, within REACH meters of their site's middle (the boats
 // and the circling helicopter too: up to 360 m away).
@@ -480,16 +480,16 @@ export const MUSEUM = (() => {
 // The Rhine swimmers' round (src/swimmers.js), scene [x, z]: up the bank, into the Rhine, down it,
 // out at its edge (the last, the first not swum from) and round back.
 export const SWIM = [
-  [47.582434, 7.583391],
-  [47.582354, 7.583267],
-  [47.582376, 7.583024],
-  [47.582024, 7.582955],
-  [47.581727, 7.583271],
-  [47.580828, 7.583033],
-  [47.580774, 7.583388],
-  [47.580728, 7.583723],
-  [47.582332, 7.584186],
-  [47.582381, 7.583786],
+  [47.582435, 7.583378],
+  [47.582355, 7.583254],
+  [47.582377, 7.583011],
+  [47.582025, 7.582942],
+  [47.581728, 7.583258],
+  [47.580829, 7.58302],
+  [47.580775, 7.583375],
+  [47.580729, 7.58371],
+  [47.582333, 7.584173],
+  [47.582382, 7.583773],
 ].map(([lat, lon]) => fromWGS84(lat, lon));
 
 // The plates to its overview (src/main.js), for all labels' pins and for the graffiti test.

@@ -7,7 +7,7 @@ export default [
   {
     text: "FCB",
     style: 6,
-    location: [47.5462711, 7.5871463, 298.15],
+    location: [47.5462723, 7.5871337, 298.15],
     facing: 29.86,
     lean: 0,
     width: 33.31,
@@ -16,7 +16,7 @@ export default [
   {
     text: "FCB 1893",
     style: 6,
-    location: [47.5442958, 7.5965504, 287.39],
+    location: [47.5442971, 7.596538, 287.39],
     facing: 24.44,
     lean: 0,
     width: 35.55,
@@ -25,7 +25,7 @@ export default [
   {
     text: "FCB",
     style: 6,
-    location: [47.55881, 7.5894114, 264.26],
+    location: [47.558811, 7.5893987, 264.26],
     facing: 51.42,
     lean: 0,
     width: 15.62,
@@ -34,7 +34,7 @@ export default [
   {
     text: "4057 FTP 4058",
     style: 3,
-    location: [47.562708, 7.58919, 271.61],
+    location: [47.562709, 7.589177, 271.61],
     facing: 243.87,
     lean: 66.25,
     width: 60.06,
@@ -43,7 +43,7 @@ export default [
   {
     text: "GANGSTERZZZ",
     style: 3,
-    location: [47.582901, 7.590378, 265.16],
+    location: [47.582902, 7.590365, 265.16],
     facing: 200.94,
     lean: 90,
     width: 205.56,
@@ -52,7 +52,7 @@ export default [
   {
     text: "JESTES PIEKNA I ZAWSZE MASZ RACJE",
     style: 3,
-    location: [47.5851014, 7.6020044, 266.85],
+    location: [47.5851027, 7.6019916, 266.85],
     facing: 94.4,
     lean: 88.74,
     width: 205.53,
@@ -61,7 +61,7 @@ export default [
   {
     text: "HOW ARE YOU?",
     style: 2,
-    location: [47.5623195, 7.5927655, 257.9],
+    location: [47.5623208, 7.5927528, 257.9],
     facing: 225,
     lean: 0,
     width: 10.8,
@@ -70,7 +70,7 @@ export default [
   {
     text: "NEED\nSOMETHIN?",
     style: 1,
-    location: [47.5618801, 7.5934219, 257.35],
+    location: [47.5618814, 7.5934092, 257.35],
     facing: 239.83,
     lean: 0,
     width: 4.73,
@@ -79,7 +79,7 @@ export default [
   {
     text: "HELLO MY FRIEND",
     style: 1,
-    location: [47.5653936, 7.5913899, 257.15],
+    location: [47.5653949, 7.5913771, 257.15],
     facing: 258.73,
     lean: 0,
     width: 6.14,
@@ -88,7 +88,7 @@ export default [
   {
     text: "EIGENTUM IST DIEBSTAHL",
     style: 2,
-    location: [47.5599889, 7.5896277, 253.63],
+    location: [47.5599902, 7.589615, 253.63],
     facing: 143.33,
     lean: 0,
     width: 8.64,

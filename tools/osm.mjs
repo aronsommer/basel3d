@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BBOX_WGS84, DATA, toX, toZ } from "./area.mjs";
+import { LV95, fromWGS84 } from "../src/geo.js";
 
 const OSM_FILE = join(DATA, "osm.json");
 // The OSM state of every download, so a new download gives the same data.
@@ -53,19 +54,10 @@ export function joinRings(lines) {
   return result;
 }
 
-// WGS84 → LV95 [E, N] with swisstopo's approximate formulas (about 1 m).
+// WGS84 → LV95 [E, N], as the viewer converts (src/geo.js).
 export function toLV95({ lat, lon }) {
-  const p = (lat * 3600 - 169028.66) / 10000;
-  const l = (lon * 3600 - 26782.5) / 10000;
-  return [
-    2600072.37 + 211455.93 * l - 10938.51 * l * p - 0.36 * l * p * p - 44.54 * l ** 3,
-    1200147.07 +
-      308807.95 * p +
-      3745.25 * l * l +
-      76.63 * p * p -
-      194.56 * l * l * p +
-      119.79 * p ** 3,
-  ];
+  const [x, z] = fromWGS84(lat, lon);
+  return [x + LV95[0], LV95[1] - z];
 }
 
 // Carriageway width in meters per highway type; links are narrower.

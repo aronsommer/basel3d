@@ -10,7 +10,7 @@ import { overpass } from "./osm.mjs";
 const IWB_FILE = join(DATA, "iwb-brunnen.json");
 const IWB = "https://data.bs.ch/api/explore/v2.1/catalog/datasets/100008/exports/json";
 // Fountains moved by hand, by their description in the list: [latitude, longitude].
-const MOVED = { "Schaffhauserrheinweg / Fischerweg": [47.557028, 7.602375] }; // off the road
+const MOVED = { "Schaffhauserrheinweg / Fischerweg": [47.557029, 7.602363] }; // off the road
 const FERRIES = [24519494, 24872915, 170862718, 25400030]; // OSM ways, downstream first
 
 const round = (v) => Math.round(v * 1e6) / 1e6;
