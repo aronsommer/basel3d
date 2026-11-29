@@ -12,6 +12,7 @@ import { MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
 import { E_MIN, E_MAX, N_MIN, N_MAX, CHUNK, DATA, PUBLIC, toX, toZ } from "./area.mjs";
 import { heightAt } from "./heights.mjs";
+import { HOUSES } from "./houses.mjs";
 import { newestTiles, download, WMTS_E, WMTS_N, TILE, photoFile } from "./swisstopo.mjs";
 
 const SRC = join(DATA, "swissbuildings3d");
@@ -155,18 +156,6 @@ function addBuilding() {
   else loose.push({ number, building: b, key });
 }
 
-// Buildings whose RoofSurfaces miss parts their lod2Solid has (swissBUILDINGS3D gml:id).
-const FIX = new Set([
-  "ID_102DE3C6-0A90-4C34-ADF8-CD0B292C690F", // Klingentalkirche, its east end
-  "ID_8E6A6292-1206-44F6-80A7-EF8EFFA01DD1", // LV95 2612556, 1268752
-  "ID_4620D3C0-E2C7-41A8-9ACF-209F87839DD6", // LV95 2611637, 1267011
-  "ID_38F556E0-5CBD-4896-9CC9-1FC4A9742FD4", // LV95 2609570, 1267229
-  "ID_79CF438C-1481-4C35-986F-D2AAF92D8486", // LV95 2611615, 1267835
-  "ID_B3DBA783-9330-460A-9076-3305402D17C7", // LV95 2611490, 1266810
-  "ID_111FA989-E913-44F9-967C-22C7E265FA65", // LV95 2610500, 1266790
-  "ID_375CB48C-B1B3-439A-B129-CE6C63D6D0C8", // LV95 2612135, 1266811
-]);
-
 // The upward triangles of the building b's solid (LV95) with their middle above its lowest roof,
 // unless their middle and corners all lie on or under one of its roof triangles.
 function missingRoofs(b) {
@@ -278,7 +267,7 @@ async function readTile(file) {
           spots: [],
           area: 0,
           flat: 0,
-          fix: FIX.has(id),
+          fix: HOUSES.get(id)?.fix,
         };
       seen.add(id);
     } else if (t.startsWith("<bldg:lod2Solid")) kind = building?.fix ? "solid" : null;
@@ -297,7 +286,7 @@ async function readTile(file) {
 // Every building's colors, a line per building in the order of basel.glb: [gml:id, wall color,
 // facade (its walls' COLOR_0 alpha: style, flags and 3 seed bits), roof color], colors in sRGB.
 // Read by gml:id and written anew; a building not in it yet gets its roof from the aerial photo and
-// its walls from WALLS or HIGH. Transform in the Dev panel shows a building's gml:id.
+// its walls from WALLS or HIGH. What tools/houses.mjs sets by hand goes over these, not into them.
 const COLORS = new URL("colors.json", import.meta.url);
 
 // Facade styles (src/facade.js), in the alpha of a wall's COLOR_0 with the flags and 3 seed bits.
@@ -397,9 +386,11 @@ async function colors() {
         hex(tone(pitched ? photoRoof : gray(photoRoof))),
       ];
     }
+    // What tools/houses.mjs sets over it; colors.json keeps its own.
     const [wallColor, facade, roofColor] = line;
-    put(wall, number, wallColor, facade);
-    put(roof, number, roofColor);
+    const set = HOUSES.get(id) ?? {};
+    put(wall, number, set.wall ?? wallColor, set.facade ?? facade);
+    put(roof, number, set.roof ?? roofColor);
     lines.push(`  ${JSON.stringify([id, ...line]).replaceAll(",", ", ")}`);
   }
   const added = count - lines.filter((_, number) => known.has(info[number].id)).length;

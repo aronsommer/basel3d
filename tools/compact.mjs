@@ -1,6 +1,7 @@
 // Converts public/basel.glb (tools/buildings.mjs) into public/basel.bin, read by
 // src/cityfile.js: the same meshes and triangles, stored per building; and writes public/ids.json,
-// each building's swissBUILDINGS3D gml:id by its number in the viewer (from tools/colors.json).
+// each building's swissBUILDINGS3D gml:id by its number in the viewer (from tools/colors.json),
+// and src/houses-data.js, the numbers of the buildings named in tools/houses.mjs.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -9,6 +10,7 @@ import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/exte
 import { MeshoptDecoder } from "meshoptimizer";
 import { PUBLIC } from "./area.mjs";
 import { Bytes } from "./pack.mjs";
+import { HOUSES } from "./houses.mjs";
 
 await MeshoptDecoder.ready;
 const io = new NodeIO()
@@ -185,9 +187,29 @@ const header = Buffer.from(new Uint32Array(parts.map((p) => p.length)).buffer);
 const file = Buffer.concat([header, ...parts]);
 writeFileSync(join(PUBLIC, "basel.bin"), file);
 const ids = JSON.parse(readFileSync(new URL("colors.json", import.meta.url), "utf8"));
+const viewerIds = meshes.flatMap((m) => m.records.map((r) => ids[r.number][0]));
+writeFileSync(join(PUBLIC, "ids.json"), JSON.stringify(viewerIds));
+// Each named building of tools/houses.mjs by its name, with its number in basel.bin and in
+// basel.glb (colors.json is in its order), for the viewer.
+const numbers = (list) => new Map(list.map((id, number) => [id, number]));
+const [inBin, inGlb] = [numbers(viewerIds), numbers(ids.map(([id]) => id))];
+const named = [...HOUSES].filter(([, { name }]) => name);
+for (const [id, { name }] of named)
+  if (!inBin.has(id)) throw new Error(`tools/houses.mjs: ${name} (${id}) is not a building`);
+const lines = (map) => named.map(([id, { name }]) => `    ${name}: ${map.get(id)},`).join("\n");
 writeFileSync(
-  join(PUBLIC, "ids.json"),
-  JSON.stringify(meshes.flatMap((m) => m.records.map((r) => ids[r.number][0]))),
+  new URL("../src/houses-data.js", import.meta.url),
+  `// Written by tools/compact.mjs: the number of each building named in tools/houses.mjs, in the
+// buildings' file loaded (src/main.js, CITY).
+export default {
+  "basel.bin": {
+${lines(inBin)}
+  },
+  "basel.glb": {
+${lines(inGlb)}
+  },
+};
+`,
 );
 
 const mb = (n) => `${(n / 1e6).toFixed(2)} MB`;

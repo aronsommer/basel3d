@@ -491,12 +491,6 @@ export function createBuildings(buildings, bridges, hiders, renderer, camera) {
     },
     // The height of highest (its roof) at x, z, at most y; -Infinity if none.
     top: (x, z, y, above = -Infinity, bridges = false) => highest(x, z, y, above, bridges)[0],
-    // The standing building (or with bridges, bridge too) whose roof is highest at x, z: its
-    // number and that height, { number, y }; undefined if none.
-    roof(x, z, bridges = false) {
-      const [y, number] = highest(x, z, Infinity, -Infinity, bridges);
-      return number < 0 ? undefined : { number, y };
-    },
     // The triangles of those with these numbers, but hidden ones, in scene coordinates: a Map from
     // each number to [{ color, positions, vertices }] per mesh, nine numbers per triangle and the
     // mesh's vertex number of each corner. Each mesh is gone through once, however many numbers it
@@ -552,54 +546,6 @@ export function createBuildings(buildings, bridges, hiders, renderer, camera) {
             found.set(n, [n, surfacesOf(n).walls]);
           }
       return [...found.values()];
-    },
-    // The number of the building (not a bridge) with the widest bounding box whose middle is within
-    // reach of x, z; -1 if none.
-    widest(x, z, reach) {
-      if (!boxes) measure();
-      let [best, wide] = [-1, 0];
-      for (let n = 0; n < count; n++) {
-        const b = 6 * n;
-        if (!meshesOf[n]?.length) continue;
-        const [mx, mz] = [(boxes[b] + boxes[b + 3]) / 2, (boxes[b + 2] + boxes[b + 5]) / 2];
-        const width = Math.max(boxes[b + 3] - boxes[b], boxes[b + 5] - boxes[b + 2]);
-        if (Math.hypot(mx - x, mz - z) <= reach && width > wide) [best, wide] = [n, width];
-      }
-      return best;
-    },
-    // The numbers of the buildings (not bridges) whose bounding box's middle (x, z) passes test.
-    within(test) {
-      if (!boxes) measure();
-      const found = [];
-      for (let n = 0; n < count; n++) {
-        const b = 6 * n;
-        if (
-          meshesOf[n]?.length &&
-          test((boxes[b] + boxes[b + 3]) / 2, (boxes[b + 2] + boxes[b + 5]) / 2)
-        )
-          found.push(n);
-      }
-      return found;
-    },
-    // Colors the one with this number: its roofs and walls (0xrrggbb each, by the materials'
-    // names; one left out keeps its colors), and gives its walls this facade (the alpha as a byte:
-    // style, flags and seed, src/facade.js; left out, they keep theirs).
-    paint(number, { roof, wall, facade }) {
-      const shade = new THREE.Color();
-      for (const mesh of meshesOf[number] ?? []) {
-        const { color, _building } = mesh.geometry.attributes;
-        const isRoof = mesh.material.name === "roof";
-        const wanted = isRoof ? roof : wall;
-        const restyle = !isRoof && facade !== undefined;
-        if (wanted === undefined && !restyle) continue;
-        if (wanted !== undefined) shade.set(wanted);
-        for (let i = 0; i < color.count; i++) {
-          if (_building.getX(i) !== number) continue;
-          if (wanted !== undefined) color.setXYZ(i, shade.r, shade.g, shade.b);
-          if (restyle) color.setW(i, facade / 255);
-        }
-        color.needsUpdate = true;
-      }
     },
     // Hides those with these numbers for good, also from at(), hit(), wall() and raycasts: the
     // vertices of each collapse into one point. Each mesh is gone through once.

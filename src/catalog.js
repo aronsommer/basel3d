@@ -328,18 +328,20 @@ function standing(points, looks, toward) {
 
 // Four women dressed as the park's friends (FRIENDS) dancing 2 m round the middle of each Roche
 // tower's roof (S5), each looking out another way (north-east, south-east, south-west, north-west);
-// roofAt(point): the roof of the standing building there (none if the tower is destroyed); fleeing
-// there round their places, staying on it. With them their tower's building number (roofs), so they
-// go with it; in the museum on the ground, fleeing as all.
+// house(name, at): its tower's building (tools/houses.mjs) and the point on its roof there (none if
+// the tower is destroyed); fleeing there round their places, staying on it. With them their tower's
+// building number (roofs), so they go with it; in the museum on the ground, fleeing as all.
 const TOWERS = [
-  [2612702, 1267635],
-  [2612756, 1267585],
+  { house: "rocheTowerWest", point: [2612702, 1267635] }, // Bau 2, the taller
+  { house: "rocheTowerEast", point: [2612756, 1267585] },
 ];
-function dancing(places, { roofAt, heightAt }) {
+function dancing(places, { house, heightAt }) {
   const [objects, roofs] = [[], []];
   for (const place of places) {
     const { x, z } = place;
-    const roof = place.museum ? { x, y: heightAt(x, z), z } : roofAt(TOWERS[place.tower]);
+    const roof = place.museum
+      ? { x, y: heightAt(x, z), z }
+      : house(TOWERS[place.tower].house, place);
     if (!roof) {
       objects.push([]); // one entry per place
       continue;
@@ -522,7 +524,7 @@ export const CATALOG = {
   S4: { name: "Women in Kleinbasel", ...standing(WOMEN, WOMEN_LOOKS, [2611565.3, 1267979.1]) },
   S5: {
     name: "Friends dancing on the Roche towers",
-    places: TOWERS.map((point, tower) => ({ ...lv95(point), tower })),
+    places: TOWERS.map(({ point }, tower) => ({ ...lv95(point), tower })),
     make: dancing,
   },
   S6: {
@@ -698,11 +700,11 @@ export const CATALOG = {
       { ...lv95([2610981.2, 1267851.6]), model: "h145" }, // midway along LV95 2610963.7, 1267836.3 to 2610979.6, 1267828.4
       { ...lv95([2610963.1, 1267820.5]), model: "aw109" }, // midway along LV95 2610949.3, 1267815.5 to 2610964.4, 1267805.8
     ],
-    make(places, { heightAt, roofOver, alongBuilding, landOn, boost }) {
+    make(places, { heightAt, house, alongBuilding, landOn, boost }) {
       const pads = Math.max(...places.filter((p) => p.museum).map((p) => heightAt(p.x, p.z)));
       const regas = places.map((p) => {
         if (p.museum) return createRega({ ...p, y: pads }, p.model, boost);
-        const roof = roofOver(p);
+        const roof = house("rega", p);
         const heading = roof ? alongBuilding(roof.number, HELIPADS_FACE) : HELIPADS_FACE;
         const rega = createRega({ ...p, y: heightAt(p.x, p.z), ...roof, heading }, p.model, boost);
         if (roof) landOn(roof.number, rega.land, p);
@@ -716,10 +718,10 @@ export const CATALOG = {
     // to the north.
     name: "Fighter jet",
     places: [{ ...at(47.548078, 7.591792), heading: Math.PI }],
-    make(places, { heightAt, roofOver, landOn, boost, flight }) {
+    make(places, { heightAt, house, landOn, boost, flight }) {
       const jets = places.map((p) => {
         const on = { ...p, y: heightAt(p.x, p.z) };
-        const roof = !p.museum && roofOver(on);
+        const roof = !p.museum && house("biz", on);
         const jet = createJet({ ...on, ...roof, heading: p.heading }, boost, flight.LEVEL);
         if (roof) landOn(roof.number, jet.land, on);
         return jet;
@@ -754,7 +756,7 @@ export const CATALOG = {
     // times life size. At 300 m ± 25 m its lowest point (about 12 m below its center when banking)
     // stays 50 m above that tower (213 m). In the museum as wide, 300 m over the ground there.
     name: "Attack helicopter",
-    places: [lv95(TOWERS[0])],
+    places: [lv95(TOWERS[0].point)],
     make(places, { heightAt, flight }) {
       const helicopters = places.map(({ x, z, museum }) =>
         createHelicopter(x, z, CIRCLE, (museum ? heightAt(x, z) : 0) + 300, HELICOPTER, flight),

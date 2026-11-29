@@ -39,7 +39,7 @@ import {
   variantOf,
 } from "./museum.js";
 import { createStation } from "./station.js";
-import { createFireStation, GRAY } from "./firestation.js";
+import { createFireStation } from "./firestation.js";
 import { createPride, dress, prideShader } from "./pride.js";
 import { clockTime, createClocks } from "./clocks.js";
 import { createRunners } from "./runners.js";
@@ -62,6 +62,7 @@ import { createPlacer } from "./placer.js";
 import PLACEMENTS from "./placement-data.js";
 import { createSplash } from "./splash.js";
 import { createDev } from "./dev.js";
+import HOUSE_NUMBERS from "./houses-data.js";
 import { createAxes } from "./axes.js";
 import { TIP, createPoints, moveMark } from "./points.js";
 import { LV95, fromWGS84, toWGS84 } from "./geo.js";
@@ -422,7 +423,7 @@ const water = {
 // The GLBs have no normals; flat shading derives them per pixel.
 const materials = {
   roof: new THREE.MeshLambertMaterial({
-    name: "roof", // as in the model, for structures.paint
+    name: "roof", // as in the model
     vertexColors: true, // each building's own (tools/buildings.mjs)
     flatShading: true,
   }),
@@ -470,26 +471,27 @@ const structures = createBuildings(buildings.scene, bridges.scene, [terrain], re
 }
 const deckMaps = createDecks(bridges.scene, materials.bridge);
 if (map) map.changed = mapChanged;
-// The Käppelijoch (LV95 2611379.7, 1267715.7), a building on the Mittlere Brücke (LV95
-// 2611375.9, 1267720.7): it blows up with the bridge (destroy) and leaves no burning ground in the
-// Rhine. Found before anything is hidden; -1 if not.
-const numberUnder = (model, [e, n]) => {
-  model.updateMatrixWorld();
-  const from = new THREE.Vector3(e - LV95[0], 2000, LV95[1] - n);
-  const hit = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0)).intersectObject(model)[0];
+// The buildings named in tools/houses.mjs, the one place that sets anything on a building, by its
+// gml:id: their numbers in the buildings' file loaded, by name.
+const HOUSES = HOUSE_NUMBERS[CITY];
+// The Käppelijoch, a building on the Mittlere Brücke: it blows up with the bridge (destroy) and
+// leaves no burning ground in the Rhine. Bridges have no gml:id, so the bridge is the one under
+// LV95 2611375.9, 1267720.7; -1 if none.
+const joch = HOUSES.joch;
+const mittlere = (() => {
+  bridges.scene.updateMatrixWorld();
+  const from = new THREE.Vector3(2611375.9 - LV95[0], 2000, LV95[1] - 1267720.7);
+  const down = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0));
+  const hit = down.intersectObject(bridges.scene)[0];
   return hit ? hit.object.geometry.attributes._building.getX(hit.face.a) : -1;
-};
-const joch = numberUnder(buildings.scene, [2611379.7, 1267715.7]);
-const mittlere = numberUnder(bridges.scene, [2611375.9, 1267720.7]);
+})();
 const explosions = createExplosions(scene, structures, heightAt, camera, joch);
 // What is blown up stays so in this browser until "Rebuild Basel", as long as the models are the
-// same (by their sizes and totals), since the numbers belong to them. Rebuild forgets it and loads
-// the page again. destroyed holds only what was really removed, so the counter is exact.
+// same (by their hashes, public/size.json), since the numbers belong to them. Rebuild forgets it
+// and loads the page again. destroyed holds only what was really removed, so the counter is exact.
 const DESTROYED_KEY = "basel3d.destroyed"; // { models, numbers }
 const { total } = structures;
-const MODELS = [files[CITY].size, files["bridges.glb"].size, total.buildings, total.bridges].join(
-  " ",
-);
+const MODELS = `${files[CITY].hash} ${files["bridges.glb"].hash}`;
 let saved = [];
 try {
   const stored = JSON.parse(localStorage.getItem(DESTROYED_KEY));
@@ -1005,7 +1007,6 @@ const quads = build("V5", { parked, boost, world }).vehicles;
 const xrts = build("V6", { parked, boost, world }).vehicles;
 const catCars = build("V18", { parked, boost, world }).vehicles;
 const cargoBikes = build("V20", { parked, boost, world }).vehicles;
-const fromLV95 = ([e, n]) => ({ x: e - LV95[0], z: LV95[1] - n });
 // Meters the towels' tops are above the ground at the feet, so uneven ground does not cover them.
 const TOWEL = 0.06;
 const towelShape = new THREE.BoxGeometry(0.9, 0.02, 2).translate(0, TOWEL - 0.01, 0.9);
@@ -1150,61 +1151,14 @@ const wayLines = (points, closed) =>
 kindLines.bike = wayLines(rheinweg, false);
 kindLines.swim = wayLines(rheinrunde, true);
 overlay.add(kindLines.bike, kindLines.swim);
-// The St. Jakob-Park in FC Basel's colors, blue walls and a red roof: the widest building whose
-// middle is within STADIUM of its pitch's (the model joins the block behind its south stand to it),
-// where the training game (src/catalog.js) is.
-const STADIUM = 60; // meters
-const stadium = structures.widest(CATALOG.S7.places[0].x, CATALOG.S7.places[0].z, STADIUM);
-if (stadium >= 0) structures.paint(stadium, { roof: 0xd51f2a, wall: 0x1d3fbf });
-// The buildings on Roche's site (its outline in OSM, landuse=industrial "Roche", in LV95) with
-// white walls as its towers, so they show as one company's; their roofs as on the aerial photo.
-const ROCHE = [
-  [2612493.7, 1267596.1],
-  [2612482.7, 1267693.6],
-  [2612556.1, 1267702.2],
-  [2612546.5, 1267783.5],
-  [2612562.9, 1267785.6],
-  [2612554.3, 1267826.9],
-  [2612554.3, 1267843.6],
-  [2612606.1, 1267850.7],
-  [2612664.7, 1267859.4],
-  [2612695.4, 1267863.1],
-  [2612730.6, 1267870.9],
-  [2612776.5, 1267884.8],
-  [2612803.1, 1267893.7],
-  [2612834.6, 1267904.8],
-  [2612858.6, 1267788.5],
-  [2612885.5, 1267793.9],
-  [2612891.8, 1267767.1],
-  [2612913.7, 1267660.3],
-  [2612875.0, 1267651.7],
-  [2612845.2, 1267644.6],
-  [2612844.7, 1267647.6],
-  [2612834.9, 1267647.5],
-  [2612821.6, 1267644.7],
-  [2612831.1, 1267608.2],
-  [2612847.2, 1267508.5],
-  [2612598.6, 1267443.0],
-  [2612573.3, 1267603.4],
-].map(fromLV95);
-// Whether the point x, z is inside the outline (even-odd).
-const inside = (outline, x, z) =>
-  outline.reduce((odd, a, i) => {
-    const b = outline.at(i - 1);
-    return a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x ? !odd : odd;
-  }, false);
-for (const number of structures.within((x, z) => inside(ROCHE, x, z)))
-  structures.paint(number, { wall: 0xf4f4f2 });
-// The standing building (or with onBridges, bridge too) whose roof is highest at LV95 east, north,
-// or over a scene point: its number and the point on it (x, y, z); undefined if none.
-const roofAt = (lv95) => roofOver(fromLV95(lv95));
-function roofOver({ x, z }, onBridges = false) {
-  const roof = structures.roof(x, z, onBridges);
-  return roof && { number: roof.number, x, y: roof.y, z };
+// The building named so in tools/houses.mjs, unless destroyed: { number }, with at ({ x, z }) also
+// the point on its roof there (x, y, z); undefined if destroyed.
+function house(name, at) {
+  const number = HOUSES[name];
+  if (number === undefined) throw new Error(`No building named ${name} in tools/houses.mjs`);
+  if (destroyed.has(number)) return undefined;
+  return at ? { number, x: at.x, y: structures.top(at.x, at.z, Infinity), z: at.z } : { number };
 }
-// Its green roof (LV95 2612593.3, 1267509.4) gray as another's (LV95 2612855.8, 1267667.0).
-const green = roofAt([2612593.3, 1267509.4]);
-if (green) structures.paint(green.number, { roof: 0x655d5a });
 // The heading nearest to near along the walls of the building with this number: its level edges'
 // headings folded onto a quarter turn (times 4) and averaged, weighted by their lengths.
 function alongBuilding(number, near) {
@@ -1228,31 +1182,25 @@ const grounding = new Map(); // building number → what to call then
 const landOn = (number, land, { x, z }) =>
   grounding.set(number, [...(grounding.get(number) ?? []), () => land(heightAt(x, z))]);
 // The Rega's helicopters and the fighter jet (src/catalog.js), on roofs.
-const regas = build("V10", { heightAt, roofOver, alongBuilding, landOn, boost }).vehicles;
-const jets = build("V11", { heightAt, roofOver, landOn, boost, flight }).vehicles;
+const regas = build("V10", { heightAt, house, alongBuilding, landOn, boost }).vehicles;
+const jets = build("V11", { heightAt, house, landOn, boost, flight }).vehicles;
 // The friends dancing on the Roche towers' roofs (src/catalog.js); destroy() removes them with
 // their tower.
 const onRoofs = new Map(); // building number → the meshes that go with it
-for (const [number, meshes] of build("S5", { roofAt, heightAt }).roofs) onRoofs.set(number, meshes);
-// Basel SBB's platform roofs (LV95 2611267.0, 1266160.4): roofs as dark as the building's at LV95
-// 2611386.8, 1266248.2, walls as beige as the station building's (LV95 2611375.6, 1266339.0).
-const platforms = roofAt([2611267.0, 1266160.4]);
-if (platforms) structures.paint(platforms.number, { roof: 0x6a696a, wall: 0xded3bd });
-// Basel SBB's front (src/station.js) and its clocks (src/clocks.js) on the building under its
-// hall's roof (LV95 2611371.9, 1266325.5).
-const station = roofAt([2611371.9, 1266325.5]);
+for (const [number, meshes] of build("S5", { house, heightAt }).roofs) onRoofs.set(number, meshes);
+// Basel SBB's front (src/station.js) and its clocks (src/clocks.js), with its building.
+const station = house("station");
 if (station) {
   const sbb = createStation();
   const meshes = [sbb.mesh, createClocks(sbb.clocks)];
   scene.add(...meshes);
   onRoofs.set(station.number, meshes);
 }
-// The fire station's buildings gray, with gates and its name (src/firestation.js) on their fronts
-// measured on the model: the one at WGS84 47.556285, 7.583173 and the long one at 47.556228,
-// 7.582426, whose wings are one building with it.
-for (const [inside, front] of [
+// The fire station's gates and name (src/firestation.js) on its two buildings' fronts, measured on
+// the model, each with its building (tools/houses.mjs grays their walls).
+for (const [name, front] of [
   [
-    { x: -125.5, z: 105.2 },
+    "fireStation",
     {
       corners: [
         [-132.32, 117.69],
@@ -1264,7 +1212,7 @@ for (const [inside, front] of [
     },
   ],
   [
-    { x: -175.8, z: 111.2 },
+    "fireStationLong",
     {
       corners: [
         [-197.09, 106.73],
@@ -1276,9 +1224,8 @@ for (const [inside, front] of [
     },
   ],
 ]) {
-  const roof = roofOver(inside); // none if it is destroyed
+  const roof = house(name);
   if (!roof) continue;
-  structures.paint(roof.number, { wall: GRAY });
   const mesh = createFireStation(front);
   scene.add(mesh);
   onRoofs.set(roof.number, [mesh]);
@@ -1290,7 +1237,7 @@ for (const [inside, front] of [
 const spires = [fromWGS84(47.556347, 7.591933), fromWGS84(47.556214, 7.592074)];
 const prideHeading = Math.atan2(spires[0][1] - spires[1][1], spires[1][0] - spires[0][0]);
 for (const [x, z] of spires) {
-  const roof = roofOver({ x, z }); // none if the Münster is destroyed
+  const roof = house("munster");
   if (!roof) continue;
   const tip = [x, -Infinity, z];
   for (const { positions: p } of structures.triangles([roof.number]).get(roof.number) ?? [])
@@ -1480,9 +1427,8 @@ load(
     }
   };
 });
-// The Elisabethenkirche, under its nave's roof at WGS84 47.552741, 7.590989, dressed in the
-// rainbow's stripes from its foot to its spire's tip.
-const elisabethen = roofOver({ x: 468.2, z: 497.3 }); // none if it is destroyed
+// The Elisabethenkirche, dressed in the rainbow's stripes from its foot to its spire's tip.
+const elisabethen = house("elisabethen");
 if (elisabethen) {
   const { number } = elisabethen;
   let [bottom, top] = [Infinity, -Infinity];
@@ -1491,26 +1437,6 @@ if (elisabethen) {
       [bottom, top] = [Math.min(bottom, p[i]), Math.max(top, p[i])];
   dress(number, bottom, top);
 }
-// The Badischer Bahnhof's platform roofs, each under one of these points, as dark as its building's
-// roof (LV95 2612676.3, 1268528.5).
-for (const point of [
-  [2612677.4, 1268620.4],
-  [2612700.4, 1268629.4],
-  [2612723.9, 1268634.2],
-  [2612743.5, 1268638.9],
-  [2612758.2, 1268657.9],
-  [2612792.6, 1268498.3],
-  [2612827.3, 1268519.9],
-  [2612772.1, 1268676.6],
-  [2612801.9, 1268621.3],
-]) {
-  const roof = roofAt(point);
-  if (roof) structures.paint(roof.number, { roof: 0x736d6a });
-}
-// That building with old-town windows in light surrounds and without shutters (src/facade.js:
-// style 0, seed 1), not a hall's none.
-const badischer = roofAt([2612676.3, 1268528.5]);
-if (badischer) structures.paint(badischer.number, { facade: 1 << 5 });
 // The football training on its pitch, the girl on her bike and her sister (src/catalog.js).
 const training = build("S7", { parked });
 const bike = build("S6", { heightAt, danger });
