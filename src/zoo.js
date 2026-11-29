@@ -10,7 +10,7 @@
 // grazing; gray herons and a great egret striking down, cormorants looking round (one drying its
 // wings), a white roe deer grazing. Apart from them, swans at given
 // places pecking now and then (createSwans). All flee from traffic as people do (src/people.js),
-// the zoo's swinging their legs as they go.
+// the zoo's swinging their legs as they go, herons, egrets and cormorants flying.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { part } from "./parts.js";
@@ -21,7 +21,9 @@ const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 // Parts marked with how they move (stride, drawn by createZoo): a leg [way, y, z, 0] swings about
 // its hip at y, z, way ±1 (the diagonal pairs together), ±3 if tucked up into its hip while the
 // animal is in the water at its place; a tail [2, y, z, axis] wags sideways about its base at y,
-// z, axis the radians its turning axis is tilted from straight up towards ahead.
+// z, axis the radians its turning axis is tilted from straight up towards ahead; a folded wing
+// [±4, y, x, spread] beats about its shoulder at y, ±x, flying turned out spread radians and drawn
+// out SPAN times, so also at rest if ±5.
 const mark = (stride, ...parts) => parts.map((p) => ((p.userData.stride = stride), p));
 // Legs w thick and h long, from y at up to their hips, x either side and (four) z ahead and
 // behind, or (two, z 0) under the middle; tucked up in the water if tucked. Each reaches w / 2
@@ -84,7 +86,7 @@ const eyes = (w, d, x, y, z, color = BLACK) =>
 // sin(speed · seconds) radians); ring: meters round their place they go on at pace meters a second,
 // waddling on land or bobbing in water; hop: meters it hops up, twice a second; lift: meters
 // raised, so more shows above the water (or
-// lowered, to stand in it).
+// lowered, to stand in it); flies: meters it flies up while off its place.
 // A flamingo on two legs, or on one, the other tucked up till it flees.
 const flamingo = (onTwo) => {
   const [left, right] = legs(0.04, 0.85, 0.06, 0, PINK);
@@ -649,7 +651,9 @@ const heron = (body, wing, leg, neck, crested) => {
   return {
     body: [
       part(box(0.26, 0.28, 0.55), body, [0, 0.74, 0]),
-      ...[-1, 1].map((x) => part(box(0.04, 0.2, 0.5), wing, [x * 0.14, 0.76, -0.05])), // wings
+      ...[-1, 1].flatMap((x) =>
+        mark([x * 4, 0.86, 0.14, 1.6], part(box(0.04, 0.2, 0.5), wing, [x * 0.14, 0.76, -0.05])),
+      ), // wings
       part(box(0.18, 0.06, 0.22).rotateX(0.4), wing, [0, 0.7, -0.33]), // tail
       ...legs(0.035, 0.6, 0.06, 0, leg),
     ],
@@ -677,19 +681,22 @@ const heron = (body, wing, leg, neck, crested) => {
       amount: 0.4,
       speed: 0.5,
     },
+    flies: 4,
   };
 };
 KINDS.heron = heron(0x9aa0a6, 0x6f757c, 0xb09a58, 0.42, true); // gray heron
 KINDS.egret = heron(WHITE, 0xe2e2de, BLACK, 0.55, false); // great egret
-// Cormorants standing upright on their short legs, looking round, one drying its wings spread.
-const cormorant = (spread) => ({
+// Cormorants standing upright on their short legs, looking round, one drying its wings spread as
+// they are in flight.
+const cormorant = (drying) => ({
   body: [
     part(box(0.24, 0.5, 0.26).rotateX(0.35), CORMORANT, [0, 0.45, 0]),
     part(box(0.14, 0.04, 0.26).rotateX(-0.5), CORMORANT, [0, 0.22, -0.2]), // tail
-    ...[-1, 1].map((x) =>
-      spread
-        ? part(box(0.5, 0.3, 0.04).rotateZ(x * 0.25), 0x2a2e2a, [x * 0.36, 0.55, -0.02])
-        : part(box(0.04, 0.34, 0.2).rotateX(0.35), 0x2a2e2a, [x * 0.13, 0.46, -0.02]),
+    ...[-1, 1].flatMap((x) =>
+      mark(
+        [x * (drying ? 5 : 4), 0.64, 0.13, 1.6],
+        part(box(0.04, 0.34, 0.2).rotateX(0.35), 0x2a2e2a, [x * 0.13, 0.46, -0.02]),
+      ),
     ), // wings
     ...legs(0.04, 0.2, 0.06, 0, BLACK),
   ],
@@ -708,6 +715,7 @@ const cormorant = (spread) => ({
     amount: 0.7,
     speed: 0.5,
   },
+  flies: 4,
 });
 KINDS.cormorant = cormorant(false);
 KINDS.cormorantDrying = cormorant(true);
@@ -747,6 +755,8 @@ for (const kind of Object.values(KINDS)) {
 const [SWING, SPEED, STEP, EASE] = [0.5, 0.5, 6, 8];
 export { STEP, SWING }; // as a swan's legs swing (src/swimmers.js)
 const [TAIL, WAG, FAST] = [0.3, 2, 10];
+// Flying, wings beat FLAP radians either way, BEAT radians a second, drawn out SPAN times.
+const [FLAP, BEAT, SPAN] = [0.5, 12, 3];
 
 // Meters round each kind (before BIG and its size), kept clear of trees and of traffic as it flees.
 const REACH = {
@@ -782,7 +792,7 @@ const REACH = {
   heron: 0.35,
   egret: 0.35,
   cormorant: 0.3,
-  cormorantDrying: 0.5,
+  cormorantDrying: 1.2, // its wings spread
   whiteRoe: 0.7,
 };
 
@@ -922,13 +932,13 @@ const GROUPS = {
   ],
   "gray herons": [
     ["heron", 0, 0, 0, 1],
-    ["heron", 1.2, 0.8, 1.1, 0.95],
+    ["heron", 1.2, 0.8, 1.1, 1],
   ],
   "great egrets": [["egret", 0, 0, 0, 1.1]],
   cormorants: [
     ["cormorantDrying", 0, 0, 0, 1],
     ["cormorant", 1, 0.5, 0.6, 1],
-    ["cormorant", -0.9, 0.7, -0.5, 0.95],
+    ["cormorant", -0.9, 0.7, -0.5, 1],
     ["cormorant", 0.3, -0.9, 2.6, 1],
   ],
   "white roe deer": [["whiteRoe", 0, 0, 0, 1]],
@@ -1028,6 +1038,14 @@ export function createZoo(places, ground, clear, danger) {
           vec3 v = transformed - base;
           float a = ${TAIL.toFixed(2)} * sin(gait.w);
           transformed = base + v * cos(a) + cross(axis, v) * sin(a) + axis * dot(axis, v) * (1.0 - cos(a));
+        } else if (abs(stride.x) > 3.0) {
+          float side = sign(stride.x);
+          float open = abs(stride.x) == 5.0 ? 1.0 : gait.z;
+          vec2 shoulder = vec2(side * stride.z, stride.y);
+          vec2 p = transformed.xy - shoulder;
+          p.y *= 1.0 + ${(SPAN - 1).toFixed(1)} * open;
+          float a = side * (open * stride.w + gait.z * ${FLAP.toFixed(2)} * sin(gait.x));
+          transformed.xy = shoulder + mat2(cos(a), sin(a), -sin(a), cos(a)) * p;
         } else if (stride.x != 0.0) {
           vec2 hip = transformed.yz - stride.yz;
           if (abs(stride.x) > 2.0) hip *= gait.z;
@@ -1088,6 +1106,7 @@ export function createZoo(places, ground, clear, danger) {
           // Raised (or lowered) as placed, out on its feet.
           const on = off || (kind.ring && !swims) ? ground(x, z) : center.y;
           let y = on + lift + (-foot - lift) * gait.out;
+          if (kind.flies) y += scale * kind.flies * gait.out;
           if (kind.hop) y += scale * kind.hop * Math.abs(Math.sin(Math.PI * 2 * seconds + k));
           if (swims) y += 0.1 * Math.sin(2 * seconds + k) * (1 - gait.out);
           mesh.position.set(x, y, z);
@@ -1098,8 +1117,8 @@ export function createZoo(places, ground, clear, danger) {
               (1 - gait.out);
           if (!dt) return;
           const gone = Math.hypot(x - gait.x, z - gait.z) / scale;
-          gait.phase += STEP * gone;
-          const most = Math.min(SWING, (SPEED * gone) / dt);
+          gait.phase += kind.flies ? BEAT * dt : STEP * gone;
+          const most = Math.min(SWING, (SPEED * gone) / dt) * (kind.flies ? 1 - gait.out : 1);
           gait.swing += (most - gait.swing) * Math.min(1, EASE * dt);
           gait.wag += (WAG + (FAST * gait.swing) / SWING) * dt;
           [gait.x, gait.z] = [x, z];
