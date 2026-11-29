@@ -99,8 +99,8 @@ place in the museum too.
 | V16 | Police speedboat                   | Rhine                           | `boats.js`, `catalog.js`      |
 | V17 | Traxxas DCB M41 and its crew       | Rhine off the Novartis Campus   | `m41.js`, `catalog.js`        |
 | V18 | Cat Car                            | Kaserne                         | `catcar.js`, `catalog.js`     |
-| V19 | Unicorn                            | not in the city yet             | `unicorn.js`, `catalog.js`    |
-| V20 | Cargo bike with a family           | not in the city yet             | `cargobike.js`, `catalog.js`  |
+| V19 | Unicorn                            | Kannenfeldpark                  | `unicorn.js`, `catalog.js`    |
+| V20 | Cargo bike with a family           | by the St. Johann ferry         | `cargobike.js`, `catalog.js`  |
 
 ## Traffic one rides along
 

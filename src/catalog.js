@@ -797,15 +797,15 @@ export const CATALOG = {
     make: driven(createCatCars),
   },
   V19: {
-    // Not in the city yet, only in the museum.
+    // In the Kannenfeldpark (WGS84 47.56515, 7.569158).
     name: "Unicorn",
-    places: [],
+    places: [{ ...at(47.56515, 7.569158), heading: 0 }],
     make: driven(createUnicorns),
   },
   V20: {
-    // Not in the city yet, only in the museum.
+    // By the St. Johann ferry (WGS84 47.568811, 7.586284).
     name: "Cargo bike",
-    places: [],
+    places: [{ ...at(47.568811, 7.586284), heading: 0 }],
     make: driven(createCargoBikes),
   },
   // Kinds src/main.js makes itself, as parts of what the city and the museum share (the traffic,
