@@ -9,10 +9,10 @@
 // https or on localhost), without altitude on the ground there, marks them instead, numbered in
 // their order, and moves the view to show them; other lines are skipped, and a clipboard without
 // any keeps the marks. Copy points copies the marks as such lines. Unticking hides the marks and
-// line. The tick and the marks, not Line, are remembered in this browser. Apart from the panel,
-// the quick copy (src/main.js: C, a right click, a held finger), but while editing, copies one
-// such line and pins its spot with a mark without a number, "Coordinates copied" above it
-// ("Release to copy" while a finger is held), until the next press.
+// line and ends editing. The tick and the marks, not Line, are remembered in this browser. Apart
+// from the panel, the quick copy (src/main.js: C, a right click, a held finger), but while editing,
+// copies one such line and pins its spot with a mark without a number, "Coordinates copied" above
+// it ("Release to copy" while a finger is held), until the next press.
 import { copy } from "./copy.js";
 import { checkLines } from "./lines.js";
 
@@ -111,13 +111,15 @@ export function createPoints(pointAt, toText, fromText, onScreen, show, overlay,
       .filter(Boolean)
       .forEach(place);
   } catch {} // storage blocked
-  // After each change: the panel while ticked; its buttons: Add, Edit points or Done; Delete last
-  // while editing, else Paste points; Delete last, Copy and Clear points disabled without marks;
-  // the marks hidden while unticked (update shows them), their numbers smaller from 100 marks on
-  // (style.css); the line rebuilt while it and Line are ticked; the pick dropped unless editing and
-  // still marked; the tick and the marks stored, unless store is false.
+  // After each change: the panel while ticked (editing ended while not); its buttons: Add, Edit
+  // points or Done (pressed); Delete last while editing, else Paste points; Delete last, Copy and
+  // Clear points disabled without marks; the marks hidden while unticked (update shows them),
+  // their numbers smaller from 100 marks on (style.css); the line rebuilt while it and Line are
+  // ticked; the pick dropped unless editing and still marked; the tick and the marks stored,
+  // unless store is false.
   const sync = (store = true) => {
     panel.hidden = !box.checked;
+    if (panel.hidden) on = false; // unticking ends editing, as Done does
     if (picked && !(on && !panel.hidden && points.includes(picked))) pick(null);
     if (route) {
       overlay.remove(route);
@@ -137,6 +139,8 @@ export function createPoints(pointAt, toText, fromText, onScreen, show, overlay,
     layer.classList.toggle("long", points.length >= 100);
     if (panel.hidden) for (const { mark } of points) mark.hidden = true;
     edit.textContent = on ? "Done" : points.length ? "Edit points" : "Add points";
+    edit.ariaPressed = on; // blue while editing, as a tool in use (style.css)
+    document.body.toggleAttribute("data-editing", on && !panel.hidden); // the Dev tools paused
     deleteLast.hidden = !on;
     paste.hidden = on;
     deleteLast.disabled = copyAll.disabled = clearAll.disabled = !points.length;

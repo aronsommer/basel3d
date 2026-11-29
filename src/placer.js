@@ -24,8 +24,9 @@ const TOOLS = [
 
 // fixedAt(raycaster): what it names but does not move, the first a ray meets ({ tag: its name or a
 // promise of it, box, mark: mark(on) shows it itself, in place of the frame round its box }), or
-// null.
-export function createPlacer({ renderer, camera, orbit, scene, figures, labels, fixedAt }) {
+// null; paused(): whether it waits, taking no clicks or keys (while points are edited,
+// src/points.js).
+export function createPlacer({ renderer, camera, orbit, scene, figures, labels, fixedAt, paused }) {
   const canvas = renderer.domElement;
   const raycaster = new THREE.Raycaster();
   const [box, part, size, spot, top] = [
@@ -250,7 +251,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
   let drag = null;
   canvas.addEventListener("pointerdown", (e) => {
     down = null;
-    if (!on || e.button !== 0 || gizmo.axis) return;
+    if (!on || paused() || e.button !== 0 || gizmo.axis) return;
     const item = asShown(() => itemAt(e.clientX, e.clientY));
     if (!item) {
       down = { x: e.clientX, y: e.clientY };
@@ -286,7 +287,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
   // seen, NUDGE px of the screen where it is; turning a figure; SHIFT times as far with Shift.
   const [ahead, aside, UP] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)];
   addEventListener("keydown", (e) => {
-    if (!picked) return;
+    if (!picked || paused()) return;
     if (e.code === "Escape") return pick(null);
     if (picked.fixed) return;
     const { object } = picked;
@@ -338,9 +339,10 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
       on = turned;
       if (!on) pick(null);
     },
-    active: () => on,
+    active: () => on && !paused(),
     // The frame round the picked one where it is now; after all that moves.
     update() {
+      gizmo.enabled = !paused(); // its handles take no clicks meanwhile
       if (!picked) return;
       if (picked.fixed) box.copy(picked.box);
       frame.visible = !(picked.fixed ? box : boxOf(picked.object)).isEmpty();

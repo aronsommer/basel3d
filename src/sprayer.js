@@ -123,9 +123,11 @@ function laid(head, value, indent, color, end) {
 export const fileOf = (entries) => `${HEAD}${laid("export default ", entries, 0, false, ";")}\n`;
 
 // scene: where new ones go; surfaces: what they may lie on (the buildings', bridges' and terrain's
-// objects); meshes(): the graffiti's meshes (createGraffiti), new ones added to it. Returns {
-// move(on, box): ticks or unticks it, its panel in box (an element); active(): whether ticked }.
-export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes }) {
+// objects); meshes(): the graffiti's meshes (createGraffiti), new ones added to it; paused():
+// whether it waits, taking no clicks or keys (while points are edited, src/points.js). Returns {
+// move(on, box): ticks or unticks it, its panel in box (an element); active(): whether ticked
+// and not paused }.
+export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes, paused }) {
   const raycaster = new THREE.Raycaster();
   const canvas = renderer.domElement;
   let state = null; // while ticked: { picked, place, drag }
@@ -455,7 +457,7 @@ export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes
   }
 
   canvas.addEventListener("pointerdown", (e) => {
-    if (!state || e.button !== 0) return;
+    if (!state || paused() || e.button !== 0) return;
     if (onCorner(e.clientX, e.clientY)) {
       const from = roundAt(e.clientX, e.clientY);
       if (!from?.far) return;
@@ -518,7 +520,7 @@ export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes
   };
   addEventListener("pointerup", letGo);
   addEventListener("keydown", (e) => {
-    if (!state?.picked) return;
+    if (!state?.picked || paused()) return;
     if (["Delete", "Backspace"].includes(e.code) && !e.repeat) return remove();
     if (e.code === "Escape" || e.code === "Enter" || e.code === "NumpadEnter") return pick(null);
     const { place } = state;
@@ -554,6 +556,6 @@ export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes
       pick(null);
       state = null;
     },
-    active: () => state !== null,
+    active: () => state !== null && !paused(),
   };
 }

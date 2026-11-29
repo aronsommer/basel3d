@@ -2711,9 +2711,9 @@ renderer.domElement.addEventListener("pointerup", (e) => {
 // "God mode" in the Dev panel: a click or tap destroys the building or bridge there; elsewhere it
 // rebuilds the destroyed one there (explosions.removedAt) by storing the others alone and loading
 // the page again, so all comes back as after "Rebuild Basel". Not while setting one down to walk
-// or walking: whether it is on.
+// or walking, nor while points are edited (src/points.js): whether it is on.
 let god = false;
-const godly = () => god && !placing && riding?.ride !== footRide;
+const godly = () => god && !placing && riding?.ride !== footRide && !pointsPanel.editing();
 // In God mode the mouse moving over the ground scares people and animals as a vehicle does
 // (danger): SCARE meters round its way since it last moved, for SCARED milliseconds after; on
 // while so (set each frame).
@@ -3161,6 +3161,7 @@ const sprayer = createSprayer({
   scene,
   surfaces: [buildings.scene, bridges.scene, terrain],
   meshes: () => graffitiMeshes,
+  paused: () => pointsPanel.editing(), // clicks mark points meanwhile
 });
 // Shows an object's meshes in PICKED (on) or their own materials again.
 const PICKED = new THREE.MeshLambertMaterial({ color: MAGENTA });
@@ -3191,6 +3192,7 @@ const placer = createPlacer({
     list: () => (museumLabels ? museumLabels.children : []),
     settle: (mesh) => settle(mesh, labelGround),
   },
+  paused: () => pointsPanel.editing(), // clicks mark points meanwhile
   // The building, bridge or tree a ray meets first, shown, as { tag, box, mark }; null if the
   // terrain or nothing. A building or bridge shows itself (mark), being more than its box, with
   // what goes with it (onRoofs) but exemplars, which are their own.

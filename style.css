@@ -440,8 +440,13 @@ body:not([data-streetmap]) #streetmap .to-city {
   background: none;
 }
 #dev .tools [aria-pressed="true"],
-#dev .tool[aria-pressed="true"] {
+#dev .tool[aria-pressed="true"],
+#points [aria-pressed="true"] {
   background: #1e90ff;
+}
+/* The Dev tool in use paused while points are edited (src/points.js). */
+body[data-editing] #dev .tool[aria-pressed="true"] {
+  opacity: 0.5;
 }
 #credits a,
 #about a {
