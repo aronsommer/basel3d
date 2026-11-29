@@ -1,7 +1,11 @@
 // The Novartis Pavillon's media facade (iart, 2022): a ring of diamond-shaped, semi-transparent
 // solar modules on a grid of tubes, an LED in each, over the upper floor, the outer roof slope and
 // the flat top, above a glazed ground floor. Here it plays light shows one after another, all around the ring.
+// Text typed into its field on the ground (createTickerField) runs round the outer roof slope.
 // Found by its place, so it needs nothing in basel.glb. All colors are linear.
+import * as THREE from "three";
+import { fromWGS84 } from "./geo.js";
+import { settle } from "./museum.js";
 // Scene x, z of the ring's middle (LV95 E 2610851 / N 1268996).
 export const PAVILION_CENTER = [-148.9, -1595.8];
 // Meters from the middle that belong to it; no other building within 30 m.
@@ -18,12 +22,50 @@ const SETTINGS = {
   columns: "180.0", // diamonds around the ring; even, so they close up
   row: "0.74", // meters between rows of diamonds
   show: "10.0", // seconds per show
+  speed: "10.0", // ticker pixels a second
 };
+// The ticker: its pixels are half-columns across (SPOTS round the ring) and half-rows up (ROWS on
+// the slope); a text repeats GAP pixels after its end, as often as fits the ring, else after as
+// many rings as it takes, so it is seamless round the ring.
+const [SPOTS, ROWS, GAP, LONGEST] = [360, 14, 40, 2048]; // LONGEST: px of text at most
+const MAX_LENGTH = 120; // characters
+// The ticker's lowest half-row of diamonds on the Pavillon, the slope's first above the upper floor.
+const TICKER_BAND = "29.0";
+const tickerCanvas = Object.assign(document.createElement("canvas"), {
+  width: LONGEST,
+  height: ROWS,
+});
+const tickerTexture = Object.assign(new THREE.CanvasTexture(tickerCanvas), {
+  minFilter: THREE.NearestFilter,
+  magFilter: THREE.NearestFilter,
+  generateMipmaps: false,
+});
+const tickerSize = { value: new THREE.Vector2() }; // px of text (0: none), px till it repeats
 
 export const pavilionTime = { value: 0 }; // seconds
 
+// The ticker runs text (shown in capitals), none if blank.
+function setTicker(text) {
+  const context = tickerCanvas.getContext("2d");
+  context.clearRect(0, 0, LONGEST, ROWS);
+  if (!text.trim()) return tickerSize.value.set(0, 1);
+  // Capitals 10 rows high, their umlauts' dots in the rows above.
+  Object.assign(context, { font: "800 14px Inter, sans-serif", fillStyle: "#fff" });
+  context.letterSpacing = "1px";
+  context.fillText(text.toUpperCase(), 0, 13);
+  const width = Math.min(Math.ceil(context.measureText(text.toUpperCase()).width), LONGEST);
+  const span = width + GAP;
+  tickerSize.value.set(
+    width,
+    span <= SPOTS ? SPOTS / Math.floor(SPOTS / span) : SPOTS * Math.ceil(span / SPOTS),
+  );
+  tickerTexture.needsUpdate = true;
+}
+
 const HELPERS = `
 uniform float pavilionTime;
+uniform sampler2D pavilionTicker;
+uniform vec2 pavilionTickerSize;
 float pavilionHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 pavilionRainbow(float t) {
   vec3 c = 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67)));
@@ -57,8 +99,10 @@ vec3 pavilionShow(int s, float a, float h, float c, float t) {
   return mix(vec3(0.0, 0.6, 1.0), vec3(1.0), step(d, 0.8)) * exp(-d * 0.25) * 1.3 + spark;
 }
 // The modules at off (meters from the ring's middle, x and z), y (scene) up, seen at mpp meters
-// per pixel: their color into diffuse, their LEDs' light added to emissive.
-void pavilionModules(vec2 off, float y, float mpp, inout vec3 diffuse, inout vec3 emissive) {
+// per pixel, the ticker from half-row band up: their color into diffuse, their LEDs' light added
+// to emissive.
+void pavilionModules(vec2 off, float y, float mpp, float band, inout vec3 diffuse,
+    inout vec3 emissive) {
   float r = length(off), a = atan(off.y, off.x), aa = mpp * 0.7;
   // Meters up the facade from the ground floor, then inwards across the top.
   float s = y - ${SETTINGS.groundFloor} + max(0.0, ${SETTINGS.rim} - r);
@@ -74,6 +118,14 @@ void pavilionModules(vec2 off, float y, float mpp, inout vec3 diffuse, inout vec
   vec3 led = mix(pavilionShow(int(mod(i, 4.0)), la, h, c, t),
     pavilionShow(int(mod(i + 1.0, 4.0)), la, h, c, t), smoothstep(0.92, 1.0, k));
   led += exp(-k * ${SETTINGS.show} * 5.0) * 0.8; // a white flash as each show begins
+  // The ticker in white over the show, rightwards as seen from outside.
+  float row = at.y * 2.0 - band;
+  if (pavilionTickerSize.x > 0.0 && row >= 0.0 && row < ${ROWS}.0) {
+    float col = mod(floor(-at.x * 2.0) + floor(t * ${SETTINGS.speed}), pavilionTickerSize.y);
+    float lit = col < pavilionTickerSize.x
+      ? step(0.5, texelFetch(pavilionTicker, ivec2(col, row), 0).a) : 0.0;
+    led = mix(led, vec3(1.0, 0.95, 0.85) * 1.5, lit);
+  }
   // unit: meters per unit of p, a diamond's side; tubes 6 cm thick along its edges.
   float unit = ${SETTINGS.row} * 0.71, detail = 1.0 - smoothstep(0.1, 0.35, mpp);
   float tube = 1.0 - smoothstep(0.03 - aa, 0.03 + aa, (0.5 - max(abs(p.x), abs(p.y))) * unit);
@@ -97,7 +149,8 @@ const PAVILION = `
     bool outwards = dot(n.xz, off) > 0.3 * r;
     bool top = abs(n.y) > 0.9 && vPavilion.y > ${SETTINGS.top};
     if (vPavilion.y > ${SETTINGS.groundFloor} && (outwards || top)) {
-      pavilionModules(off, vPavilion.y, mpp, diffuseColor.rgb, totalEmissiveRadiance);
+      pavilionModules(off, vPavilion.y, mpp, ${TICKER_BAND}, diffuseColor.rgb,
+        totalEmissiveRadiance);
     } else if (r < ${SETTINGS.rim}) {
       diffuseColor.rgb = vec3(${PAVILION_BLACK}); // inside the ring
     } else if (abs(n.y) < 0.3) {
@@ -110,9 +163,13 @@ const PAVILION = `
 }
 `;
 
-// Adds pavilionTime and pavilionModules to a shader (onBeforeCompile).
+// Adds pavilionTime, the ticker and pavilionModules to a shader (onBeforeCompile).
 export function pavilionLights(shader) {
-  shader.uniforms.pavilionTime = pavilionTime;
+  Object.assign(shader.uniforms, {
+    pavilionTime,
+    pavilionTicker: { value: tickerTexture },
+    pavilionTickerSize: tickerSize,
+  });
   shader.fragmentShader = shader.fragmentShader.replace(
     "#include <common>",
     `#include <common>\n${HELPERS}`,
@@ -131,4 +188,99 @@ export function pavilionShader(shader) {
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <common>", "#include <common>\nvarying vec3 vPavilion;")
     .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${PAVILION}`);
+}
+
+// The ticker's field north-west of it (WGS84 corners: two on a long side, then two on the other,
+// its text's foot on the latter).
+const FIELD = [
+  [47.571874, 7.582729],
+  [47.572023, 7.58258],
+  [47.572041, 7.58262],
+  [47.571889, 7.582772],
+];
+// Canvas px across it; its letters and margin in parts of its height.
+const [FIELD_WIDTH, LETTERS, PAD] = [1024, 0.6, 0.2];
+
+// The field as a black plate flat over the ground (ground(x, z): its height), as the museum's
+// labels (settle; anisotropy: the renderer's most); focus() lets one type into it, through a
+// hidden input (style.css), Enter or Escape ends it. It shows a hint, while typing the text.
+export function createTickerField(ground, anisotropy) {
+  const [a1, a2, b1, b2] = FIELD.map(([lat, lon]) => new THREE.Vector2(...fromWGS84(lat, lon)));
+  const [width, height] = [
+    a1.distanceTo(a2) + b1.distanceTo(b2),
+    a1.distanceTo(b2) + a2.distanceTo(b1),
+  ].map((sum) => sum / 2);
+  const up = a1.clone().add(a2).sub(b1).sub(b2); // from the text's foot to its top
+  const middle = a1.clone().add(a2).add(b1).add(b2).divideScalar(4);
+  const tall = Math.round((FIELD_WIDTH * height) / width);
+  const canvas = Object.assign(document.createElement("canvas"), {
+    width: FIELD_WIDTH,
+    height: tall,
+  });
+  const map = Object.assign(new THREE.CanvasTexture(canvas), {
+    colorSpace: THREE.SRGBColorSpace,
+    anisotropy,
+  });
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      map,
+      transparent: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    }),
+  );
+  plate.position.set(middle.x, 0, middle.y);
+  plate.rotation.y = Math.atan2(-up.x, -up.y); // the canvas' top up
+  settle(plate, ground);
+  const input = Object.assign(document.createElement("input"), {
+    id: "ticker-field",
+    maxLength: MAX_LENGTH,
+    enterKeyHint: "done",
+    autocomplete: "off", // no suggestions popping up
+  });
+  document.body.append(input);
+  const context = canvas.getContext("2d");
+  const [letters, pad] = [LETTERS, PAD].map((part) => Math.round(part * tall));
+  // The text in capitals, scrolled so the caret shows, while typing; else the hint.
+  const paint = () => {
+    const typing = document.activeElement === input;
+    const text = typing ? input.value.toUpperCase() : "TYPE TEXT";
+    context.clearRect(0, 0, FIELD_WIDTH, tall);
+    context.fillStyle = "#000";
+    context.beginPath();
+    context.roundRect(0, 0, FIELD_WIDTH, tall, pad);
+    context.fill();
+    context.font = `700 ${letters}px Inter, sans-serif`; // as the museum's labels
+    const wide = context.measureText(text).width;
+    const caret = typing
+      ? context.measureText(input.value.slice(0, input.selectionEnd).toUpperCase()).width
+      : 0;
+    // Centered while it fits, else left of the caret.
+    const room = FIELD_WIDTH - 2 * pad - 12; // the caret's too
+    const x = wide <= room ? (FIELD_WIDTH - wide) / 2 : pad + Math.min(0, room - caret);
+    context.save();
+    context.beginPath();
+    context.rect(pad, 0, FIELD_WIDTH - 2 * pad, tall);
+    context.clip();
+    context.fillStyle = "#fff";
+    context.textBaseline = "middle";
+    context.fillText(text, x, tall / 2);
+    if (typing) context.fillRect(x + caret + 2, (tall - letters) / 2, 8, letters);
+    context.restore();
+    map.needsUpdate = true;
+  };
+  input.addEventListener("input", () => {
+    setTicker(input.value);
+    paint();
+  });
+  // Typing here moves nothing and copies nothing.
+  input.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if ((e.key === "Enter" || e.key === "Escape") && !e.isComposing) input.blur();
+  });
+  for (const type of ["keyup", "focus", "blur"]) input.addEventListener(type, paint);
+  document.fonts.ready.then(paint); // in Inter
+  return { plate, focus: () => input.focus() };
 }

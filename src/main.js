@@ -14,7 +14,7 @@ import { PASSAGE } from "./passage.js";
 import { RHEINWEG, RHEINRUNDE } from "./rheinweg.js";
 import { createSwimmers } from "./swimmers.js";
 import { facadeShader } from "./facade.js";
-import { pavilionShader, pavilionTime } from "./pavilion.js";
+import { createTickerField, pavilionShader, pavilionTime } from "./pavilion.js";
 import { createExplosions } from "./explosions.js";
 import { createRockets } from "./rockets.js";
 import { createDriving } from "./drive.js";
@@ -1126,6 +1126,18 @@ function buttonAt(x, y, reach = 0) {
   const top = button.position.clone().setY(button.position.y + 0.375); // the button's top
   const { x: bx, y: by, front } = onScreen(top);
   return front && Math.hypot(bx - x, by - y) < reach && !hidden(top);
+}
+// The Pavillon's text field (src/pavilion.js): a click or tap on it, if in sight, or walking the
+// dot on it, lets one type; the mouse over it gets the hand cursor.
+const tickerField = createTickerField(heightAt, renderer.capabilities.getMaxAnisotropy());
+scene.add(tickerField.plate);
+function fieldAt(x, y) {
+  raycaster.setFromCamera(
+    new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1),
+    camera,
+  );
+  const hit = raycaster.intersectObject(tickerField.plate)[0];
+  return !!hit && !hidden(hit.point);
 }
 // Those on foot the cyclists (src/runners.js) keep off.
 const pedestrians = [swimmers.people, walkers.members];
@@ -2680,6 +2692,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   if (e.button !== 0) return;
   if (mouseLook()) {
     if (buttonAt(innerWidth / 2, innerHeight / 2)) return switchMuseum();
+    if (fieldAt(innerWidth / 2, innerHeight / 2)) return tickerField.focus(); // still walking
     // Gets on what the dot in the middle is on, freeing the mouse, if anything.
     const found = vehicleAt(innerWidth / 2, innerHeight / 2);
     if (!found) return;
@@ -2702,6 +2715,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   }
   if (godly()) return godAt(e.clientX, e.clientY);
   if (buttonAt(e.clientX, e.clientY, mouse ? 0 : FINGER)) return switchMuseum();
+  if (fieldAt(e.clientX, e.clientY)) return tickerField.focus();
   const label = labelAt(e.clientX, e.clientY);
   if (label) return press(label);
   const found = vehicleAt(e.clientX, e.clientY, mouse ? 0 : FINGER);
@@ -2850,6 +2864,9 @@ document.addEventListener("pointerlockchange", () => {
 let byMouse = true;
 for (const type of ["pointerdown", "pointermove"])
   addEventListener(type, (e) => (byMouse = e.pointerType === "mouse"));
+// It brings a mousedown after its pointerup too, which would take the focus from the Pavillon's
+// field just given it (tickerField).
+renderer.domElement.addEventListener("mousedown", (e) => byMouse || e.preventDefault());
 renderer.domElement.addEventListener("mousemove", (e) => {
   if (riding?.ride !== footRide || !byMouse || (e.buttons && !mouseLook())) return;
   onFoot.state.heading -= e.movementX * MOUSE_LOOK;
@@ -2925,8 +2942,8 @@ function vehicleOn(clientX, clientY) {
   return hidden(hit.point) ? null : { ride, vehicle };
 }
 
-// The vehicle under the mouse (but the one ridden), unless the museum's switch or a label with pins
-// is, shows HIGHLIGHT and gets the hand cursor, as those do;
+// The vehicle under the mouse (but the one ridden), unless the museum's switch, the Pavillon's
+// field or a label with pins is, shows HIGHLIGHT and gets the hand cursor, as those do;
 // checked at most once per frame, only after the mouse moved, and not while dragging or steering
 // nor while clicks set one down, destroy (God mode) or edit points: then it gets a crosshair.
 // Walking with the mouse captured, the one under the dot in the middle, every frame.
@@ -2939,9 +2956,12 @@ function updateHover() {
   if (!hover) return;
   const aiming = placing || godly() || pointsPanel.editing(); // clicks pick a point, not a vehicle
   const free = !pointers.size && !steered() && !aiming && !placer.active() && !onStreetMap();
-  // The museum's switch or a label with pins goes before a vehicle, as a click does.
+  // The museum's switch, the field or a label with pins goes before a vehicle, as a click does.
   const clickable =
-    free && (buttonAt(hover.x, hover.y) || (!mouseLook() && labelAt(hover.x, hover.y)));
+    free &&
+    (buttonAt(hover.x, hover.y) ||
+      fieldAt(hover.x, hover.y) ||
+      (!mouseLook() && labelAt(hover.x, hover.y)));
   const found = free && !clickable ? vehicleAt(hover.x, hover.y) : null;
   if (godly() && !onStreetMap()) scareAt(hover.x, hover.y);
   hover = null;

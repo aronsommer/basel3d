@@ -36,7 +36,7 @@ place in the museum too.
 |     | Rainbow flags on the Münster's towers     | Münster               | `pride.js`                                    |
 |     | Elisabethenkirche in rainbow stripes      | Elisabethenkirche     | `main.js`, `pride.js`                         |
 |     | A building with old-town windows          |                       | `main.js`, `facade.js`                        |
-|     | Novartis Pavillon's light show            | Novartis Campus       | `pavilion.js`                                 |
+|     | Novartis Pavillon's light show and ticker | Novartis Campus       | `pavilion.js`, `main.js`                      |
 |     | "PUMA" mown into a lawn                   | Erlenmatt             | `lawn.js`                                     |
 |     | Graffiti (FCB pieces and tags)            | GRAFFITI list         | `graffiti.js`                                 |
 |     | Whole cars and whole trams                | City and museum       | `graffiti.js`, `movers.js`                    |

@@ -1,7 +1,7 @@
 // A flying saucer hiding on the Novartis Campus, hovering low over a roof near the Pavillon,
-// slowly turning, covered in the Pavillon's light show (src/pavilion.js), wherever it is. Ridden,
-// it is flown like the helicopter and fires laser bolts; let go, it is back in its place at once,
-// as the helicopter on its circle.
+// covered in the Pavillon's light show and ticker (src/pavilion.js), turning with it. Ridden, it is
+// flown like the helicopter and fires laser bolts; let go, it is back in its place at once, as the
+// helicopter on its circle.
 import * as THREE from "three";
 import { PAVILION_BLACK, pavilionLights } from "./pavilion.js";
 import { fade, audio } from "./sound.js";
@@ -39,25 +39,19 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
   const material = new THREE.MeshLambertMaterial({ color: 0xc4cad2, vertexColors: true });
   material.onBeforeCompile = (shader) => {
     pavilionLights(shader);
-    // vUfoOff: meters from its middle, x and z, unscaled but turned as in the scene, so the show
-    // stays put while the hull turns, as on the Pavillon.
-    const varyings = "varying vec3 vUfoLocal;\nvarying vec2 vUfoOff;";
+    const varying = "varying vec3 vUfoLocal;"; // meters from its underside's middle
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${varyings}`)
-      .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-        vUfoLocal = transformed;
-        vUfoOff = (modelMatrix * vec4(transformed, 0.0)).xz / length(modelMatrix[0].xyz);`,
-      );
+      .replace("#include <common>", `#include <common>\n${varying}`)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUfoLocal = transformed;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${varyings}`)
+      .replace("#include <common>", `#include <common>\n${varying}`)
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
         #ifdef USE_COLOR
-        pavilionModules(vUfoOff, vUfoLocal.y, length(fwidth(vUfoLocal)), diffuseColor.rgb,
-          totalEmissiveRadiance);
+        // The ticker on its top (above the rim's 2.3 m), between 14.3 and 9.7 m from its middle.
+        pavilionModules(vUfoLocal.xz, vUfoLocal.y, length(fwidth(vUfoLocal)),
+          vUfoLocal.y > 2.3 ? -684.0 : 1e6, diffuseColor.rgb, totalEmissiveRadiance);
         #endif`,
       );
   };
@@ -150,7 +144,6 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
 
   const place = new THREE.Vector3(); // its place
   let nextRoof = 0; // when to look up the roof again (seconds), in case it was blown up
-  let spin = 0;
   // flown (createFlight in src/main.js) while ridden, else null.
   function update(seconds, dt, flown) {
     if (seconds >= nextRoof) {
@@ -169,8 +162,6 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
       rotation.x = rotation.z = 0;
     }
     const near = THREE.MathUtils.clamp(1 - position.distanceTo(place) / NEAR, 0, 1);
-    spin += dt * (0.3 + 1.7 * (1 - near)); // slowly in its place, fast away
-    body.rotation.y = spin;
     group.scale.setScalar(THREE.MathUtils.lerp(boost(position), 1, near));
     for (const { muzzle } of cannons) {
       muzzle.scale.multiplyScalar(Math.exp(-12 * dt));
