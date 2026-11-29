@@ -487,11 +487,12 @@ function cutLine(line) {
   return pieces.filter((p) => p.length > 1);
 }
 
-// Barriers, power lines, piers, bridges' areas and ferries, which data/osm.json leaves out: once
-// into data/osm-streetmap.json.
+// Barriers, power lines, piers, bridges' areas, ferries and administrative boundaries (their
+// lines only inside the query's box), which data/osm.json leaves out: once into
+// data/osm-streetmap.json.
 const [w, s, e, n] = BBOX_WGS84.split(",");
 const extra = await overpass(
-  `[out:json][timeout:300][bbox:${s},${w},${n},${e}];(way[barrier];way[historic=citywalls];way[power~"^(line|minor_line)$"];way[man_made~"^(pier|breakwater|groyne|bridge)$"];relation[man_made=bridge];way[route=ferry];);out geom;`,
+  `[out:json][timeout:300][bbox:${s},${w},${n},${e}];(way[barrier];way[historic=citywalls];way[power~"^(line|minor_line)$"];way[man_made~"^(pier|breakwater|groyne|bridge)$"];relation[man_made=bridge];way[route=ferry];relation[boundary=administrative][admin_level~"^([2-9]|10)$"];);out geom(${s},${w},${n},${e});`,
   join(DATA, "osm-streetmap.json"),
 );
 const BARRIERS = "chain city_wall ditch fence guard_rail handrail hedge retaining_wall wall".split(
@@ -561,10 +562,10 @@ function extraStyles(t) {
 const shapes = [];
 for (const el of extra) {
   const tags = el.tags ?? {};
-  if (el.type === "relation" || el.nodes[0] === el.nodes.at(-1)) {
+  if (el.type === "relation" ? tags.man_made === "bridge" : el.nodes[0] === el.nodes.at(-1)) {
     const lines =
       el.type === "relation"
-        ? el.members.filter((m) => m.geometry).map((m) => m.geometry)
+        ? el.members.filter((m) => m.geometry?.length).map((m) => m.geometry)
         : [el.geometry];
     const rings = joinRings(lines).map(tenths).map(cutRing).filter(Boolean);
     const styles = pierStyles(tags, true);
@@ -572,11 +573,97 @@ for (const el of extra) {
       for (const [order, style] of styles) shapes.push({ order, style, closed: true, rings });
     if (styles.length) continue;
   }
+  if (el.type === "relation") continue; // the boundaries' below
   const pieces = el.geometry && cutLine(tenths(el.geometry));
   if (pieces?.length)
     for (const [order, style, band] of [...pierStyles(tags, false), ...extraStyles(tags)])
       shapes.push({ order, style, closed: false, rings: pieces, band });
 }
+// Which side of each boundary way its areas lie on: per way, the administrative areas holding the
+// point ASIDE meters to the right of its middle, as OSM's areas say now; once into
+// data/osm-sides.json.
+const ASIDE = 2; // meters
+const boundaryWays = new Map(); // way id -> its points [lat, lon] in the query's box
+for (const el of extra)
+  if (el.type === "relation" && el.tags?.boundary === "administrative")
+    for (const m of el.members)
+      if (m.type === "way" && m.geometry?.filter(Boolean).length > 1)
+        boundaryWays.set(m.ref, m.geometry.filter(Boolean));
+const rightOf = (points) => {
+  const k = (points.length - 2) >> 1;
+  const [a, b] = [points[k], points[k + 1]];
+  const [lat, lon] = [(a.lat + b.lat) / 2, (a.lon + b.lon) / 2];
+  const east = 111320 * Math.cos((lat * Math.PI) / 180); // meters a degree of longitude
+  const [x, y] = [(b.lon - a.lon) * east, (b.lat - a.lat) * 110574];
+  const length = Math.hypot(x, y) || 1;
+  return [lat - ((x / length) * ASIDE) / 110574, lon + ((y / length) * ASIDE) / east];
+};
+const sideAnswers = await overpass(
+  `[out:json][timeout:600];${[...boundaryWays]
+    .map(([id, points]) => {
+      const [lat, lon] = rightOf(points);
+      return `is_in(${lat.toFixed(7)},${lon.toFixed(7)})->.a;area.a[boundary=administrative];out ids;make side way=${id};out;`;
+    })
+    .join("")}`,
+  join(DATA, "osm-sides.json"),
+  false,
+);
+const insides = new Map(); // way id -> the relations to its right
+let areas = new Set();
+for (const el of sideAnswers)
+  if (el.type === "area") areas.add(el.id - 3600000000);
+  else {
+    insides.set(+el.tags.way, areas);
+    areas = new Set();
+  }
+
+// Administrative boundaries as the style draws them at ZOOM: each way once, at the lowest admin
+// level of the relations it bounds (the style's white lines hide the others), its attachments'
+// lines darkening what lies below (comp-op darken), in their color mixed with white by the
+// attachment's opacity; over all but the power lines and trees.
+const levels = new Map(); // way id -> [admin level, geometry]
+for (const el of extra)
+  if (el.type === "relation" && el.tags?.boundary === "administrative")
+    for (const m of el.members)
+      if (m.type === "way" && m.geometry && !(levels.get(m.ref)?.[0] <= +el.tags.admin_level))
+        levels.set(m.ref, [+el.tags.admin_level, m.geometry]);
+// A color #rrggbb mixed with white, opacity of it kept.
+const paled = (hex, opacity) =>
+  `#${[1, 3, 5]
+    .map((i) =>
+      Math.round(255 - (255 - parseInt(hex.slice(i, i + 2), 16)) * opacity)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+for (const [level, geometry] of levels.values()) {
+  const pieces = cutLine(tenths(geometry));
+  if (!pieces.length) continue;
+  ["firstline", "wideline", "narrowline"].forEach((attachment, a) => {
+    const d = declarations(RULES.admin, {
+      layer: "admin-high-zoom",
+      attachment,
+      admin_level: String(level),
+    });
+    ["", "thin/"].forEach((part) => {
+      if (!d[`${part}line-color`] || !d[`${part}line-width`]) return;
+      const dash = d[`${part}line-dasharray`];
+      shapes.push({
+        order: 38 + a / 10,
+        style: {
+          stroke: paled(d[`${part}line-color`], d.opacity ?? 1),
+          px: d[`${part}line-width`],
+          ...(Array.isArray(dash) && { dash }),
+          darken: 1,
+        },
+        closed: false,
+        rings: pieces,
+        band: `admin ${attachment}`,
+      });
+    });
+  });
+}
+
 const elements = await osmElements();
 for (const el of elements) {
   const tags = el.tags ?? {};
@@ -797,12 +884,12 @@ const names = [];
 const nameOf = new Map();
 const labels = [];
 function textStyle(d, point) {
-  if (d["text-name"] !== "[name]" || !d["text-size"]) return null;
+  if (d["text-name"] !== "[name]") return null;
   const [weight, italic] = FACES[d["text-face-name"]];
   return {
     weight,
     ...(italic && { italic }),
-    size: meters(d["text-size"]),
+    size: meters(d["text-size"] ?? 10), // the style's default
     fill: d["text-fill"] ?? "#000000", // the style's default
     ...(d["text-halo-radius"] && {
       halo: meters(d["text-halo-radius"]),
@@ -991,6 +1078,23 @@ alongLines(
   named.filter((el) => el.tags.route === "ferry"),
   (t) => t,
 );
+// The boundaries' names along each of their ways, dy inside their area (inside: the way turned so
+// its area lies to its right), the lowest admin level first; only of areas (as the style's
+// polygons), not of relations that are a border's line only.
+const areaIds = new Set([...insides.values()].flatMap((ids) => [...ids]));
+for (const el of extra
+  .filter((el) => el.type === "relation" && areaIds.has(el.id) && el.tags.name)
+  .sort((a, b) => a.tags.admin_level - b.tags.admin_level || a.id - b.id)) {
+  const text = textStyle(textDeclarations({ layer: "admin-text", ...el.tags }));
+  if (!text) continue;
+  const style = { ...text, dy: Math.abs(text.dy ?? 0), inside: 1 };
+  for (const m of el.members) {
+    const sides = insides.get(m.ref);
+    if (m.type !== "way" || !sides) continue;
+    const way = sides.has(el.id) ? m.geometry : [...m.geometry].reverse();
+    for (const line of cutLine(tenths(way))) addLabel(style, el.tags.name, line);
+  }
+}
 
 // A style for the page: sizes in meters, a see-through color (#rrggbbaa) as color and opacity.
 const fixed = ({ px, dash, ...style }) => ({

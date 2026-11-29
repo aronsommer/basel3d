@@ -9,13 +9,14 @@ const OSM_FILE = join(DATA, "osm.json");
 // The OSM state of every download, so a new download gives the same data.
 const OSM_DATE = "2026-11-16T16:29:06Z";
 
-// The elements answering an Overpass query, downloaded once into file.
-export async function overpass(query, file) {
+// The elements answering an Overpass query, downloaded once into file; at OSM_DATE unless dated is
+// false (Overpass keeps no areas for past dates, so is_in needs the present).
+export async function overpass(query, file, dated = true) {
   if (!existsSync(file)) {
     const res = await fetch("https://overpass-api.de/api/interpreter", {
       method: "POST",
       headers: { "User-Agent": "basel3d-converter" },
-      body: new URLSearchParams({ data: `[date:"${OSM_DATE}"]${query}` }),
+      body: new URLSearchParams({ data: dated ? `[date:"${OSM_DATE}"]${query}` : query }),
     });
     if (!res.ok) throw new Error(`Overpass: ${res.status}`);
     mkdirSync(DATA, { recursive: true });

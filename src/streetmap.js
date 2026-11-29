@@ -149,15 +149,18 @@ function patternMaterial(texture, tile, opacity, heights, area) {
   });
 }
 
-// A line width meters wide, dashed [on, off] or [on, off, on, off] meters if dash, drawn with that
-// opacity; at least 1 px wide, the paler the thinner it would be.
-function strokeMaterial({ stroke, width, dash = [], opacity = 1 }, heights, area) {
+// A line width meters wide, dashed [on, off, …] (at most DASHES) meters if dash, drawn with that
+// opacity; at least 1 px wide, the paler the thinner it would be; if darken, only darkening what
+// lies below (the least of both per channel), its edges fading to white.
+const DASHES = 8;
+function strokeMaterial({ stroke, width, dash = [], opacity = 1, darken }, heights, area) {
   return new THREE.ShaderMaterial({
+    ...(darken && { defines: { DARKEN: 1 } }),
     uniforms: {
       color: { value: new THREE.Color(stroke) },
       ...streetMapUniforms(heights, area),
       radius: { value: width / 2 },
-      dash: { value: new THREE.Vector4(...[0, 1, 2, 3].map((i) => dash[i] ?? 0)) },
+      dash: { value: Array.from({ length: DASHES }, (_, i) => dash[i] ?? 0) },
       opacity: { value: opacity },
       screen: SCREEN,
     },
@@ -187,7 +190,7 @@ function strokeMaterial({ stroke, width, dash = [], opacity = 1 }, heights, area
     fragmentShader: /* glsl */ `
       ${COLOR}
       ${OFF}
-      uniform vec4 dash;
+      uniform float dash[${DASHES}];
       varying vec2 p;
       varying vec4 ends;
       varying float wide, fade, squared, start;
@@ -199,17 +202,31 @@ function strokeMaterial({ stroke, width, dash = [], opacity = 1 }, heights, area
         if ((along < 0.0 && mod(squared, 2.0) > 0.5) || (along > 1.0 && squared > 1.5)) discard;
         float t = clamp(along, 0.0, 1.0);
         float d = length(p - a - ab * t); // meters from the piece
-        float period = dash.x + dash.y + dash.z + dash.w;
+        float period = 0.0;
+        for (int i = 0; i < ${DASHES}; i++) period += dash[i];
         if (period > 0.0) {
-          float m = mod(start + t * sqrt(length2), period);
-          if (m >= dash.x && (m < dash.x + dash.y || m >= period - dash.w)) discard;
+          // Off where m falls in an odd part.
+          float m = mod(start + t * sqrt(length2), period), end = 0.0;
+          for (int i = 0; i < ${DASHES}; i++) {
+            end += dash[i];
+            if (m < end) {
+              if (i % 2 == 1) discard;
+              break;
+            }
+          }
         }
         float alpha = clamp((wide - d) / fwidth(d) + 0.5, 0.0, 1.0) * fade;
         if (alpha <= 0.0) discard;
-        gl_FragColor = colored(alpha);
+        #ifdef DARKEN
+          gl_FragColor = vec4(mix(vec3(1.0), color, alpha), 1.0);
+        #else
+          gl_FragColor = colored(alpha);
+        #endif
         #include <colorspace_fragment>
       }`,
-    alphaToCoverage: true,
+    ...(darken
+      ? { blending: THREE.CustomBlending, blendEquation: THREE.MinEquation }
+      : { alphaToCoverage: true }),
     side: THREE.DoubleSide, // its quads face down: x east, z south
     depthFunc: THREE.AlwaysDepth,
   });
@@ -368,9 +385,14 @@ async function placeLabels(list, styles, names) {
     }
     const { letters, starts, widths, width } = layout(s, names[n]);
     // Upright: along the line where it runs east, else against it; with dy, along the line dy
-    // meters off it, below the text (as the style does).
-    const ahead = line.at(-1)[0] >= line[0][0] ? line : [...line].reverse();
-    const path = style.dy ? offsetLine(ahead, style.dy) : ahead;
+    // meters off it, below the text (as the style does), or, if inside, to the line's right
+    // whichever way the text runs.
+    const upright = (l) => (l.at(-1)[0] >= l[0][0] ? l : [...l].reverse());
+    const path = style.inside
+      ? upright(offsetLine(line, style.dy))
+      : style.dy
+        ? offsetLine(upright(line), style.dy)
+        : upright(line);
     const lengths = [0];
     for (let i = 1; i < path.length; i++)
       lengths.push(
