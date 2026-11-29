@@ -3106,7 +3106,7 @@ document.body.dataset.mode = "orbit";
 // layer TRAMS, with the lights).
 const EXPOSURE = renderer.toneMappingExposure;
 const TRAMS = 1;
-let shownLayer = 0; // the layer drawn: 0, or STREET_MAP while "Street map" is ticked
+let shownLayer = 0; // the layer drawn: 0, or STREET_MAP while the street map is shown
 // Whether the street map is shown: then nothing is ridden, walked, pressed or highlighted (ride,
 // the clicks, updateHover), as none of it is seen.
 const onStreetMap = () => shownLayer !== 0;
@@ -3352,55 +3352,58 @@ nightBox.addEventListener("change", () => {
   } catch {} // storage blocked
 });
 
-// "Street map" in the menu: the street map of src/streetmap.js on the terrain, built on first use,
-// with the single trees as dots, the roofs flat on it as the buildings and the names on the ground
-// (updateNames); of the rest only the sky and the lights (all on layer STREET_MAP). As last chosen
-// in this browser, else not.
+// The button "Street map" (#streetmap): the street map of src/streetmap.js on the terrain, built on
+// first use, with the single trees as dots, the roofs flat on it as the buildings and the names on
+// the ground (updateNames); of the rest only the sky and the lights (all on layer STREET_MAP). As
+// last chosen in this browser, else not.
 const STREET_MAP = 2;
 const STREET_MAP_KEY = "basel3d.streetmap"; // "1" (on) or "0"
-const streetMapBox = document.getElementById("streetmap-box");
+const streetMapButton = document.getElementById("streetmap");
+let streetMapWanted = false; // the last choice, kept while the street map loads
 for (const o of [hemisphere, sun, sky]) o.layers.enable(STREET_MAP);
 let [streetMap, treeDots] = [null, null];
 async function showStreetMap(on) {
+  streetMapWanted = on;
   if (on && !streetMap) {
     const { x0, z0, chunk, columns, rows } = terrainInfo;
     const area = [x0, z0, columns * chunk, rows * chunk];
     const heights = streetMapHeights(area, heightAt);
     const [bytes] = await load(["streetmap.bin"], () => {});
-    streetMap = createStreetMap(bytes, area, heights);
-    // The single trees (not those set on the photo's crowns) as dots over the street map's lines,
-    // under the buildings.
+    streetMap = createStreetMap(bytes, area, heights, (path) =>
+      load([path], () => {}).then(([file]) => file),
+    );
+    // The single trees (not those set on the photo's crowns) as dots with the rows of trees.
     const singles = Array.from(treePositions, (v, i) => (i % 2 ? z0 : x0) + v / 8);
-    treeDots = streetMapTrees(singles, heights, area);
-    Object.assign(treeDots, { renderOrder: streetMap.children.length + 1 });
+    treeDots = streetMapTrees(singles, streetMap.userData.tree, heights, area);
+    Object.assign(treeDots, { renderOrder: streetMap.userData.treeOrder });
     treeDots.layers.set(STREET_MAP);
     scene.add(treeDots);
-    // The roofs' own geometry, flat on the terrain in the buildings' color, over the street map.
+    // The roofs' own geometry, flat on the terrain in the buildings' color, as its buildings.
     const flat = streetMapMaterial(streetMap.userData.building, heights, area);
     buildings.scene.traverse((o) => {
       if (!o.isMesh || o.material !== materials.roof) return;
       const roofs = new THREE.Mesh(o.geometry, flat);
-      Object.assign(roofs, { renderOrder: streetMap.children.length + 2, frustumCulled: false });
+      Object.assign(roofs, { renderOrder: streetMap.userData.roofOrder, frustumCulled: false });
       roofs.layers.set(STREET_MAP);
       o.add(roofs);
     });
     for (const mesh of streetMap.children) mesh.layers.set(STREET_MAP);
     scene.add(streetMap);
   }
-  const shown = on && streetMapBox.checked;
+  const shown = streetMapWanted;
+  streetMapButton.setAttribute("aria-pressed", shown);
   if (shown && riding) getOff();
   if (shown) setPlacing(false);
   document.body.toggleAttribute("data-streetmap", shown); // no button to walk (style.css)
   camera.layers.set((shownLayer = shown ? STREET_MAP : 0));
 }
 try {
-  streetMapBox.checked = localStorage.getItem(STREET_MAP_KEY) === "1";
+  if (localStorage.getItem(STREET_MAP_KEY) === "1") showStreetMap(true);
 } catch {} // storage blocked
-if (streetMapBox.checked) showStreetMap(true);
-streetMapBox.addEventListener("change", () => {
-  showStreetMap(streetMapBox.checked);
+streetMapButton.addEventListener("click", () => {
+  showStreetMap(!streetMapWanted);
   try {
-    localStorage.setItem(STREET_MAP_KEY, streetMapBox.checked ? "1" : "0");
+    localStorage.setItem(STREET_MAP_KEY, streetMapWanted ? "1" : "0");
   } catch {} // storage blocked
 });
 

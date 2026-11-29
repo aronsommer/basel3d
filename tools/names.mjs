@@ -1,7 +1,7 @@
 // Names to show over the scene (src/main.js): the quarters of Basel and the towns and villages
-// around (OSM place=suburb, town, village) and landmarks chosen by hand by their OSM element, all
-// inside the area. Downloaded once into data/osm-names.json (delete it after changing LANDMARKS);
-// writes public/names.json:
+// around (OSM place=suburb, town, village) and landmarks chosen and named by hand (not from OSM),
+// at their OSM element, all inside the area. Downloaded once into data/osm-names.json (delete it
+// after changing LANDMARKS); writes public/names.json:
 // [{ name, kind ("place" or "landmark"), x, z }] in scene meters, a landmark at the center of its
 // element.
 import { writeFileSync } from "node:fs";

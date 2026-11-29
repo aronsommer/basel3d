@@ -11,6 +11,7 @@
   --button: 36px;
   --gap: 8px;
   --radius: 10px;
+  --glass: 10, 15, 40; /* the glass's color (red, green, blue), also in the counter's shadow */
   --magenta: #ff00ff;
 }
 html,
@@ -42,9 +43,11 @@ canvas.aiming {
 p {
   margin: 0;
 }
-/* Glass: dark, translucent, blurring the scene behind it. */
+/* Glass: dark, translucent, blurring the scene behind it, rounded by RADIUS; how all of it looks
+   is here, nowhere else. */
 #off,
 #walk,
+#streetmap,
 #north,
 #menu,
 #dev,
@@ -54,9 +57,10 @@ p {
 #where,
 #esc,
 #steer button {
-  background: rgba(10, 15, 40, 0.5);
-  -webkit-backdrop-filter: blur(32px) saturate(200%); /* Safari before 18 */
-  backdrop-filter: blur(32px) saturate(200%);
+  background: rgba(var(--glass), 0.5);
+  -webkit-backdrop-filter: blur(12px) saturate(200%); /* Safari before 18 */
+  backdrop-filter: blur(12px) saturate(200%);
+  border-radius: var(--radius);
 }
 /* A white outlined bar on black, in the middle; #progress fills it (src/main.js). */
 #loading {
@@ -88,6 +92,7 @@ p {
    steering buttons on desktop. */
 #off,
 #walk,
+#streetmap,
 #north,
 #menu,
 #dev,
@@ -101,14 +106,15 @@ p {
   color: inherit;
   text-align: center;
   border: 0;
-  border-radius: var(--radius);
 }
-/* Right: the closed menu, below it the button to get off (riding) or to walk (else), below that
-   the one to look straight down, north up; each only an icon in a square, as the steering
-   buttons; the open menu covers them. Left: the counter. All out of the notch and the rounded
-   corners (viewport-fit=cover in index.html). */
+/* Right: the closed menu; below it, riding, the button to get off; else the one to switch the
+   street map on and off, below it the one to look straight down, north up, and below that, but
+   on the street map, the one to walk; each only an icon in a square, as the steering buttons;
+   the open menu covers them. Left: the counter. All out of the notch and the rounded corners
+   (viewport-fit=cover in index.html). */
 #off,
 #walk,
+#streetmap,
 #north,
 #menu,
 #counter,
@@ -118,12 +124,14 @@ p {
 }
 #off,
 #walk,
+#streetmap,
 #north,
 #menu {
   width: var(--button);
 }
 #off,
 #walk,
+#streetmap,
 #north {
   padding-inline: 10px;
 }
@@ -135,6 +143,7 @@ p {
 }
 #off svg,
 #walk svg,
+#streetmap svg,
 #north svg,
 #menu summary svg {
   display: block;
@@ -152,6 +161,7 @@ p {
 }
 #off,
 #walk,
+#streetmap,
 #north,
 #menu {
   right: calc(env(safe-area-inset-right) + var(--edge));
@@ -168,17 +178,32 @@ p {
   top: calc(env(safe-area-inset-top) + 6px);
 }
 #off,
-#walk {
+#streetmap {
   top: calc(env(safe-area-inset-top) + var(--edge) + var(--button) + var(--gap));
   cursor: pointer;
+}
+/* The map's and the cube's icons filled, as drawn; each where it leads: the map in the city, the
+   cube on the street map. */
+#streetmap svg {
+  fill: currentColor;
+  stroke: none;
+}
+body[data-streetmap] #streetmap .to-map,
+body:not([data-streetmap]) #streetmap .to-city {
+  display: none;
 }
 /* Pressed: the next click or tap sets one down. */
 #walk[aria-pressed="true"] {
   color: #0ff;
 }
-/* Below the button to walk. */
+/* Below the button for the street map. */
 #north {
   top: calc(env(safe-area-inset-top) + var(--edge) + 2 * (var(--button) + var(--gap)));
+  cursor: pointer;
+}
+/* Below the button to look north. */
+#walk {
+  top: calc(env(safe-area-inset-top) + var(--edge) + 3 * (var(--button) + var(--gap)));
   cursor: pointer;
 }
 /* A compass needle (red north, white south, each half light and dark), turned to the north. */
@@ -595,6 +620,18 @@ p {
   background: #1d242b;
   box-shadow: 0 0 0 2px #fff;
 }
+/* On the street map the names as its labels: dark letters with a white halo 2px wide, no plate;
+   the dots alike, dark in their white ring. */
+body[data-streetmap] #names div {
+  background: none;
+  box-shadow: none;
+  color: #222;
+  -webkit-text-stroke: 4px #fff; /* centered on the outline: 2px outside */
+  paint-order: stroke fill; /* the halo behind the letters */
+}
+body[data-streetmap] #names .landmark::after {
+  background: #222;
+}
 /* The trams' line numbers (updateBadges in src/main.js), below the buttons and the menu. */
 #badges {
   position: absolute;
@@ -705,7 +742,6 @@ p {
   padding: 8px 14px;
   line-height: 20px;
   white-space: nowrap;
-  border-radius: var(--radius);
   pointer-events: none;
 }
 /* Where the helicopter's rockets would hit (shoot in src/main.js): a ring with a dot, white
@@ -787,7 +823,6 @@ p {
   font-size: 18px;
   color: inherit;
   border: 0;
-  border-radius: var(--radius);
   cursor: pointer;
   pointer-events: auto;
   touch-action: none;
@@ -852,7 +887,8 @@ p {
   line-height: 17px;
   color: #fff;
   font-variant-numeric: tabular-nums;
-  filter: drop-shadow(0 1px 2px rgba(10, 15, 40, 0.8)) drop-shadow(0 0 8px rgba(10, 15, 40, 0.5));
+  filter: drop-shadow(0 1px 2px rgba(var(--glass), 0.8))
+    drop-shadow(0 0 8px rgba(var(--glass), 0.5));
 }
 #counter p {
   display: flex;
@@ -872,6 +908,7 @@ body[data-mode="loading"] #menu,
 body:not([data-mode="ride"]) #off,
 body:not([data-mode="orbit"]) #walk,
 body[data-streetmap] #walk,
+body:not([data-mode="orbit"]) #streetmap,
 body:not([data-mode="orbit"]) #north,
 body[data-mode="loading"] #counter {
   display: none;

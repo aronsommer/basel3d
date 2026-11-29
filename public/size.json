@@ -323,13 +323,93 @@
   "size": 2688,
   "hash": "7c66cfa9"
  },
+ "patterns/allotments.svg": {
+  "size": 135,
+  "hash": "e6603f29"
+ },
+ "patterns/beach_coarse.png": {
+  "size": 51829,
+  "hash": "7ccedb5e"
+ },
+ "patterns/dog_park.svg": {
+  "size": 2899,
+  "hash": "d163e090"
+ },
+ "patterns/flowerbed_high_zoom.svg": {
+  "size": 97618,
+  "hash": "d64331dc"
+ },
+ "patterns/grave_yard_generic.svg": {
+  "size": 176,
+  "hash": "12d77191"
+ },
+ "patterns/grave_yard_jewish.svg": {
+  "size": 207,
+  "hash": "fcfda077"
+ },
+ "patterns/grey_vertical_hatch.svg": {
+  "size": 171,
+  "hash": "e239a7c7"
+ },
+ "patterns/leaftype_broadleaved.svg": {
+  "size": 24283,
+  "hash": "57ae0f71"
+ },
+ "patterns/leaftype_mixed.svg": {
+  "size": 15182,
+  "hash": "11946d2c"
+ },
+ "patterns/leaftype_needleleaved.svg": {
+  "size": 9733,
+  "hash": "40bbe6b8"
+ },
+ "patterns/leaftype_unknown.svg": {
+  "size": 19793,
+  "hash": "69eeab0b"
+ },
+ "patterns/military_red_hatch.svg": {
+  "size": 339,
+  "hash": "0742bd4a"
+ },
+ "patterns/orchard.svg": {
+  "size": 128,
+  "hash": "e515fddc"
+ },
+ "patterns/plant_nursery.svg": {
+  "size": 406,
+  "hash": "e900464c"
+ },
+ "patterns/quarry.svg": {
+  "size": 29096,
+  "hash": "958a56b1"
+ },
+ "patterns/rock_overlay.png": {
+  "size": 97723,
+  "hash": "7b79bc35"
+ },
+ "patterns/scrub.png": {
+  "size": 12580,
+  "hash": "efef88a2"
+ },
+ "patterns/vineyard.svg": {
+  "size": 386,
+  "hash": "4a8ad06c"
+ },
+ "patterns/wetland.png": {
+  "size": 2698,
+  "hash": "8440f7fd"
+ },
+ "patterns/wetland_marsh.png": {
+  "size": 32247,
+  "hash": "5f0c0c27"
+ },
  "ships.bin": {
   "size": 30672,
   "hash": "1b5c0e39"
  },
  "streetmap.bin": {
-  "size": 855798,
-  "hash": "19653ee3"
+  "size": 1217534,
+  "hash": "2fe0eb28"
  },
  "terrain/terrain.bin": {
   "size": 750071,
