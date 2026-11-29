@@ -20,6 +20,7 @@ place in the museum too.
 | Trees (single and from the photo's crowns), none at UNTREED and by fountains | whole area           | `trees.js`, `main.js`                     |
 | Sky, sun, day and night                                                      |                      | `sky.js`, `daylight.js`                   |
 | Names of quarters, towns and landmarks                                       | whole area           | `main.js`                                 |
+| Street map (menu): on the terrain, the roofs as the buildings                | whole area           | `streetmap.js`, `main.js`                 |
 
 ## Landmarks and decorations
 
@@ -47,6 +48,7 @@ place in the museum too.
 | A1  | Zoo: giraffes, elephants, zebras, rhinos, penguins, hippos, seals, flamingos (by the hippos and amid the seals)                                                                               | Zoo Basel                       | `zoo.js`, `catalog.js`      |
 | A1  | A crocodile                                                                                                                                                                                   | Merian Gärten                   | `zoo.js`, `catalog.js`      |
 | A1  | Wild boars, foxes, a wildcat, red deer, chamois, swans with cygnets, ducks, geese, goats (twice), small monkeys, a lynx, donkeys, wolves (twice), a howling wolf, wisents with a calf (twice) | Lange Erlen                     | `zoo.js`, `catalog.js`      |
+| A1  | Gray herons, a great egret, cormorants (one drying its wings), a white roe deer                                                                                                               | not in the city yet             | `zoo.js`, `catalog.js`      |
 | S1  | A swan family, fed by the old man                                                                                                                                                             | Rhine bank, St. Johann          | `zoo.js` (createSwans)      |
 | A4  | 12 flocks of birds                                                                                                                                                                            | bridges, parks, squares         | `birds.js`, `catalog.js`    |
 | A2  | Whale families among the ships                                                                                                                                                                | Rhine                           | `ships.js`                  |
@@ -97,6 +99,8 @@ place in the museum too.
 | V16 | Police speedboat                   | Rhine                           | `boats.js`, `catalog.js`      |
 | V17 | Traxxas DCB M41 and its crew       | Rhine off the Novartis Campus   | `m41.js`, `catalog.js`        |
 | V18 | Cat Car                            | Kaserne                         | `catcar.js`, `catalog.js`     |
+| V19 | Unicorn                            | not in the city yet             | `unicorn.js`, `catalog.js`    |
+| V20 | Cargo bike with a family           | not in the city yet             | `cargobike.js`, `catalog.js`  |
 
 ## Traffic one rides along
 
@@ -163,6 +167,10 @@ the bigger plate "Pins" pins or unpins all at once, below the biggest, "Museum".
 | A1-22 | Howling wolf                                             |
 | A1-23 | Wolf (twice in the city)                                 |
 | A1-24 | Wisents                                                  |
+| A1-25 | Gray herons                                              |
+| A1-26 | Great egrets                                             |
+| A1-27 | Cormorants                                               |
+| A1-28 | White roe deer                                           |
 | A2    | Whales (passing with the ships)                          |
 | A3    | Sea serpent                                              |
 | A4    | Birds                                                    |
@@ -188,6 +196,8 @@ the bigger plate "Pins" pins or unpins all at once, below the biggest, "Museum".
 | V16   | Police boat                                              |
 | V17   | Traxxas DCB M41                                          |
 | V18   | Cat Car                                                  |
+| V19   | Unicorn                                                  |
+| V20   | Cargo bike                                               |
 | T1-1  | Car                                                      |
 | T1-2  | SUV                                                      |
 | T1-3  | Sports car                                               |

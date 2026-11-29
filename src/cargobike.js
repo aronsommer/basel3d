@@ -1,0 +1,472 @@
+// An electric cargo bike, low-poly, long and flat as a racer: a white frame with its battery, a
+// long platform between a small front wheel and the big rear one on black disc wheels with a blue
+// ring along the tire and a blue three-pointed star; on it a low white body with a gray floor
+// where a young father in a cap and before him the mother with long hair lie back in red bucket
+// seats, their legs stretched out ahead, his hands on the top of her seat's back; a head light, a
+// red tail light under the saddle and blue lights on the body's stern; ridden by their little
+// daughter in a pink cap, her hands on a handlebar swept back to them (driver, shown while it is
+// driven, src/main.js), pedalling. Driven as in src/drive.js, fast and nimble, leaning hard into
+// turns and its tail sliding out a little, the rings brighter the faster it goes; fire (Space,
+// the Boost button or the mouse) shoots it off ahead, pressed ahead or not, the parents waving
+// their arms up, the stern's lights glowing and trailing blue tails along its way, the view wider
+// (fov); stop (Q, the Near button) looks from close behind the girl, and back. The camera follows
+// behind, swinging out in turns and falling back with speed.
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { TIRE, part } from "./parts.js";
+import { createDriving } from "./drive.js";
+import { CRANKSET } from "./bike.js";
+import { CRANKS, HAND_Y, PIVOTS, RIDE_ARM, createCrowd, turnArm } from "./people.js";
+
+const WHITE = 0xf2f2f0;
+const BLACK = 0x1d1f22;
+const GRAY = 0x6c7480;
+const RED = 0xd8323c;
+const BLUE = 0x3d8bff;
+const TAIL = 0xff2020;
+// The axles' z (the rear clear of the girl's heels) and the wheels' radii, built with the middle
+// between the axles at MID.
+const [REAR, FRONT] = [-1.12, 2.6];
+const MID = (REAR + FRONT) / 2;
+const [R_REAR, R_FRONT] = [0.33, 0.25];
+// The rear tire is FAT meters thick round (the front's 0.03), its rim as the front's: its axle
+// AXLE meters up, the tire on the ground.
+const FAT = 0.04;
+const AXLE = R_REAR - 0.06 + 2 * FAT;
+const HEAD = [0, 0.42, 2.48]; // the head tube's foot, where the fork turns
+const STEM = [0, 0.8, -0.2]; // where the handlebar's column turns
+// The body round the seats, from the stern to its front before the front wheel: [z, half its
+// width, its bottom's and top's y] along it.
+const BODY = [
+  [0, 0.34, 0.35, 0.52],
+  [0.35, 0.5, 0.35, 0.5],
+  [1.85, 0.5, 0.35, 0.5],
+  [2.2, 0.42, 0.35, 0.52],
+];
+// The parents in their seats, the father behind, lying back RECLINE radians, their hips SEAT meters
+// up: [z of the hips, size, radians the arms reach on ahead (his down to her seat's back's top,
+// hers relaxed)] each.
+// Boosting, their arms go CHEER radians on ahead (over their heads), waving WAVE radians either way.
+const [SEAT, RECLINE] = [0.5, 0.4];
+const PARENTS = [
+  [0.6, 1, 0.5],
+  [1.35, 0.92, 0.1],
+];
+const [CHEER, WAVE] = [2.3, 0.3];
+// The girl leans LEAN radians (about her feet), SIZE as big as made, her hips on the saddle (HIPS:
+// y, z); the handlebar's middle at BAR.
+const [LEAN, SIZE, HIPS, BAR] = [0.25, 0.62, [0.75, -0.75], [0, 0.93, -0.27]];
+// Where one is placed, [y, z], with its hips at hips ([y, z]), size as big, tilted ahead tilt
+// radians about its feet.
+const seated = ([y, z], size, tilt) => [
+  y - PIVOTS[0] * size * Math.cos(tilt),
+  z - PIVOTS[0] * size * Math.sin(tilt),
+];
+const RIDER = seated(HIPS, SIZE, LEAN);
+// Where a point of her body's frame ([y, z]) is, as she is placed: [y, z].
+const onRider = ([y, z]) => {
+  const [c, n] = [Math.cos(LEAN), Math.sin(LEAN)];
+  return [RIDER[0] + SIZE * (y * c - z * n), RIDER[1] + SIZE * (y * n + z * c)];
+};
+// Her right hand ([x, y, z]; the left mirrored): a woman's at x 0.235 (src/people.js), her arms
+// RIDE_ARM ahead; where the pedals turn (BB): ride's cranks (src/people.js, CRANKS).
+const HAND = [0.235 * SIZE, ...onRider(turnArm(-RIDE_ARM, HAND_Y))];
+const BB = [0, ...onRider(CRANKS.ride)];
+const MOTHER = {
+  skin: 0xf1c7a5,
+  hair: 0x6a4020,
+  top: 0x7fb8a0,
+  bottom: 0x2f3b55,
+  shoes: 0xffffff,
+  head: "long",
+};
+const FATHER = {
+  skin: 0xe0b090,
+  hair: 0x3a2a1c,
+  top: 0xffffff,
+  bottom: 0x3a3f47,
+  shoes: 0xf2f2f2,
+  hat: 0x222222,
+  head: "cap",
+};
+const GIRL = {
+  skin: 0xf1c7a5,
+  hair: 0x6a4020,
+  top: 0xffd24a,
+  bottom: 0xf28fb0,
+  shoes: 0xffffff,
+  hat: 0xff5fa8,
+  head: "longcap",
+};
+const CADENCE = 5; // radians a second the pedals turn while it speeds up, the motor helping
+const SPIN = 0.2; // radians a wheel is shown turning per frame at most
+// Radians it leans into a turn and its tail slides out at most, from FIRM m/s on.
+const [ROLL, SLIDE, FIRM] = [0.35, 0.12, 6];
+// Boosting, eased to it EASE times a second: the view KICK degrees wider; the rings RING more bright
+// at top speed.
+const [EASE, RING, KICK] = [4, 0.4, 10];
+// The tails behind the stern's lights: a point every STEP meters gone, TRAIL of them kept, at most
+// LENGTH meters long, BROAD meters wide at the light, narrowing and fading to nothing at the end.
+const [TRAIL, STEP, LENGTH] = [20, 0.2, 3.5];
+// The stern's blue lights, long and thin, on the body's slanted stern corners (its sides from
+// BODY's first point to its second) a third of the way along, half way up, just out of them: the
+// middle [x, y, z] of the one at +x and the radians it is turned (the other mirrored); LIGHT meters
+// long, BROAD of it across, as wide as the tails start; DIM as bright but boosting.
+const STERN = (() => {
+  const [[z0, w0, bottom, top], [z1, w1]] = BODY;
+  const [dx, dz] = [w1 - w0, z1 - z0];
+  const [out, along] = [0.008 / Math.hypot(dx, dz), 0.3];
+  const at = [w0 + along * dx + out * dz, (bottom + top) / 2, z0 + along * dz - out * dx];
+  return { at, turn: Math.atan2(-dz, dx) };
+})();
+const [LIGHT, DIM] = [0.16, 0.5];
+const BROAD = LIGHT * Math.cos(STERN.turn);
+const SPEC = {
+  max: 22,
+  back: 2,
+  accelerate: 12,
+  brake: 20,
+  roll: 2,
+  steer: 0.8,
+  grip: 250,
+  spin: 0,
+  react: 8,
+  axles: FRONT - REAR,
+  half: 2.2,
+  width: 1,
+};
+const BOOST = { ...SPEC, max: 40, accelerate: 30 };
+// The camera's eye and where it looks, following behind and close behind the girl, in its frame;
+// following, it swings out SWAY radians at most as it turns, back behind LAG times a second, and
+// falls back PULL times as far more at top speed.
+const BEHIND = { eye: [0, 4.5, -8], ahead: [0, 0.6, 5] };
+const EYES = { eye: [0, 2.6, -6], ahead: [0, 0.2, 2.5] };
+const [SWAY, LAG, PULL] = [0.8, 1.5, 0.35];
+
+// A tube of radius r from one point to another.
+const UP = new THREE.Vector3(0, 1, 0);
+function tube(from, to, r, color) {
+  const [a, b] = [new THREE.Vector3(...from), new THREE.Vector3(...to)];
+  const turn = new THREE.Quaternion().setFromUnitVectors(UP, b.clone().sub(a).normalize());
+  const geometry = new THREE.CylinderGeometry(r, r, a.distanceTo(b), 6).applyQuaternion(turn);
+  return part(geometry, color, a.add(b).multiplyScalar(0.5).toArray());
+}
+const box = (w, h, d, color, at) => part(new THREE.BoxGeometry(w, h, d), color, at);
+// A quad through the corners a, b, c, d ([x, y, z] each, in turn round it), seen from both sides.
+const quad = (a, b, c, d, color) =>
+  part(
+    new THREE.BufferGeometry().setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute([a, b, c, a, c, d, a, c, b, a, d, c].flat(), 3),
+    ),
+    color,
+    [0, 0, 0],
+  );
+// A wheel of rim radius r across x, its middle at the origin: a tire tire meters thick round (sides
+// round it) and the black disc; on both of the disc's faces a blue ring along the tire and inside
+// it a three-pointed star, to see it turn (unlit, apart).
+const wheel = (r, tire = 0.03, sides = 5) => [
+  mergeGeometries([
+    part(
+      new THREE.TorusGeometry(r - 0.06 + tire, tire, sides, 24).rotateY(Math.PI / 2),
+      TIRE,
+      [0, 0, 0],
+    ),
+    part(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 8).rotateZ(Math.PI / 2), BLACK, [0, 0, 0]), // axle
+    part(
+      new THREE.CylinderGeometry(r - 0.04, r - 0.04, 0.03, 18).rotateZ(Math.PI / 2),
+      BLACK,
+      [0, 0, 0],
+    ),
+  ]),
+  mergeGeometries(
+    [-1, 1].flatMap((s) => [
+      part(new THREE.RingGeometry(r - 0.09, r - 0.055, 18).rotateY((s * Math.PI) / 2), BLUE, [
+        s * 0.018,
+        0,
+        0,
+      ]),
+      ...[0, 1, 2].map((k) =>
+        part(
+          new THREE.BoxGeometry(0.004, r - 0.09, 0.03)
+            .translate(0, (r - 0.09) / 2, 0)
+            .rotateX((k * 2 * Math.PI) / 3),
+          BLUE,
+          [s * 0.019, 0, 0],
+        ),
+      ),
+    ]),
+  ),
+];
+// Parts merged and moved so that pivot is their origin.
+const around = (parts, [x, y, z]) => mergeGeometries(parts).translate(-x, -y, -z);
+// The body (BODY): its sides and floor, its stern and front.
+function body() {
+  const parts = BODY.slice(1).flatMap(([z, w, bottom, top], k) => {
+    const [z0, w0, bottom0, top0] = BODY[k];
+    return [
+      ...[-1, 1].map((s) =>
+        quad([s * w0, bottom0, z0], [s * w, bottom, z], [s * w, top, z], [s * w0, top0, z0], WHITE),
+      ),
+      quad([-w0, bottom0, z0], [w0, bottom0, z0], [w, bottom, z], [-w, bottom, z], GRAY),
+    ];
+  });
+  for (const [z, w, bottom, top] of [BODY[0], BODY.at(-1)])
+    parts.push(quad([-w, bottom, z], [w, bottom, z], [w, top, z], [-w, top, z], WHITE));
+  return parts;
+}
+// A bucket seat for hips at y, z, lying back RECLINE radians: its pan and back, SEAT_WIDE meters
+// wide, wider than a man (0.44, src/people.js), so no side of theirs lies on another.
+const SEAT_WIDE = 0.5;
+function bucket(y, z) {
+  const [uy, uz] = [Math.cos(RECLINE), -Math.sin(RECLINE)]; // up along the back
+  return [
+    box(SEAT_WIDE, y - 0.34, 0.46, RED, [0, (y + 0.34) / 2, z - 0.05]), // from under the floor
+    // Its back, its front 0.1 m behind the hips' line, so the backs sink into it a little rather
+    // than lying just before it, flickering.
+    part(new THREE.BoxGeometry(SEAT_WIDE, 0.45, 0.08).rotateX(-RECLINE), RED, [
+      0,
+      y + 0.24 * uy + 0.14 * uz,
+      z + 0.24 * uz - 0.14 * uy,
+    ]),
+  ];
+}
+
+// One per place ({ x, y, z, heading }), each { group, material, update, half, width, eye, ahead,
+// fov (degrees wider the view), driver, wheels (those splashing, src/splash.js) }; boost and world
+// as for the police cars (src/police.js).
+export function createCargoBikes(places, boost, world) {
+  const frame = mergeGeometries([
+    ...[-1, 1].flatMap((s) => [
+      // From the rear axle wide of the tire and pedals: to the platform's end and up to the saddle.
+      tube([s * 0.07, AXLE, REAR], [s * 0.22, 0.3, -0.3], 0.018, WHITE), // chainstay
+      tube([s * 0.07, AXLE, REAR], [s * 0.07, 0.6, -0.72], 0.016, WHITE), // seat stay
+      tube([s * 0.14, 0.8, -0.2], [s * 0.22, 0.33, -0.2], 0.03, WHITE), // arch
+      box(0.05, 0.1, 2.67, WHITE, [s * 0.22, 0.295, 1.035]), // platform rail, just under the floor
+      tube([s * 0.2, 0.33, 2.34], [0, 0.62, 2.46], 0.03, WHITE), // up to the head tube
+    ]),
+    // Thin and narrow by the pedals, so her shoes pass them.
+    tube(BB, [0, 0.62, -0.7], 0.011, WHITE), // seat tube
+    box(0.16, 0.025, 0.025, WHITE, [0, 0.6, -0.72]), // the seat stays' bridge
+    tube([0, 0.62, -0.7], [0, 0.68, -0.73], 0.016, BLACK), // seat post
+    box(0.12, 0.04, 0.2, BLACK, [0, 0.7, -0.75]), // saddle
+    box(0.3, 0.08, 0.26, 0x3a3f47, [0, 0.31, -0.15]), // battery, between the rails
+    box(0.3, 0.05, 0.05, WHITE, [0, 0.8, -0.2]), // the arch's top
+    tube(BB, [0, 0.32, -0.3], 0.011, WHITE), // down to the platform
+    ...[-0.3, 2.36].map((z) => box(0.49, 0.1, 0.05, WHITE, [0, 0.295, z])), // platform ends
+    tube(HEAD, [0, 0.7, 2.46], 0.035, WHITE), // head tube
+    part(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 10).rotateZ(Math.PI / 2), BLACK, BB), // motor
+    ...body(),
+    ...PARENTS.flatMap(([z]) => bucket(SEAT, z)),
+  ]);
+  // Unlit, so they shine: the head and tail lights.
+  const lit = mergeGeometries([
+    box(0.08, 0.05, 0.03, 0xffffff, [0, 0.62, 2.52]),
+    box(0.12, 0.04, 0.03, TAIL, [0, 0.7, -0.86]),
+  ]);
+  // The stern's blue lights, apart: brighter boosting.
+  const nozzles = mergeGeometries(
+    [-1, 1].map((s) => {
+      const [x, y, z] = STERN.at;
+      return part(new THREE.BoxGeometry(LIGHT, 0.025, 0.015).rotateY(s * STERN.turn), BLUE, [
+        s * x,
+        y,
+        z,
+      ]);
+    }),
+  );
+  const fork = around(
+    [-1, 1].map((s) =>
+      tube([s * 0.05, ...HEAD.slice(1)], [s * 0.05, R_FRONT, FRONT], 0.016, WHITE),
+    ),
+    HEAD,
+  );
+  // The handlebar across its column's top, its ends swept back to grips in her hands.
+  const bar = around(
+    [
+      tube(STEM, BAR, 0.02, BLACK), // column
+      box(0.4, 0.03, 0.03, BLACK, BAR),
+      ...[-1, 1].flatMap((s) => {
+        const [x, y, z] = HAND;
+        return [
+          tube([s * 0.2, BAR[1], BAR[2]], [s * x, y, z + 0.05], 0.015, BLACK),
+          box(0.035, 0.035, 0.1, BLACK, [s * x, y, z]), // grip
+        ];
+      }),
+    ],
+    STEM,
+  );
+  const wheels = [wheel(R_REAR, FAT, 8), wheel(R_FRONT)];
+  const litMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
+
+  return places.map((place) => {
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const rings = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    const glowing = new THREE.MeshBasicMaterial({ vertexColors: true });
+    const tails = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    // group follows the ground (and the camera it), model leans and slides in it.
+    const group = new THREE.Group();
+    group.rotation.order = "YXZ"; // heading first, then pitch
+    const model = new THREE.Group();
+    group.add(model);
+    const mesh = (geometry, at, own = material) => {
+      const m = new THREE.Mesh(geometry, own);
+      m.position.set(...at);
+      return m;
+    };
+    const steered = mesh(fork, HEAD);
+    const handlebar = mesh(bar, STEM);
+    const crank = mesh(CRANKSET, BB);
+    const spinning = [
+      [[0, AXLE, REAR], AXLE],
+      [[0, R_FRONT - HEAD[1], FRONT - HEAD[2]], R_FRONT],
+    ].map(([at, r], k) => {
+      const turning = mesh(wheels[k][0], at);
+      turning.add(new THREE.Mesh(wheels[k][1], rings));
+      return [turning, r];
+    });
+    steered.add(spinning[1][0]);
+    const parents = [
+      ["man", FATHER],
+      ["woman", MOTHER],
+    ].map(([body, look]) => {
+      const crowd = createCrowd(body, 1, false);
+      crowd.dress(0, look, "straddle");
+      return crowd;
+    });
+    const girl = createCrowd("woman", 1, false);
+    girl.dress(0, GIRL, "ride");
+    const driver = new THREE.Group();
+    driver.add(girl.mesh);
+    for (const crowd of [...parents, girl]) crowd.mesh.frustumCulled = false; // it moves
+    const inner = new THREE.Group(); // its parts, the middle between the axles at the origin
+    inner.position.z = -MID;
+    inner.add(mesh(frame, [0, 0, 0]), mesh(lit, [0, 0, 0], litMaterial), steered, handlebar);
+    inner.add(mesh(nozzles, [0, 0, 0], glowing), crank);
+    inner.add(spinning[0][0], ...parents.map(({ mesh }) => mesh), driver);
+    model.add(inner);
+    // The tails: each its light (in inner), the points it passed (in the world, latest first) and
+    // its mesh, drawn in group's frame.
+    const trails = [-1, 1].map((side) => {
+      const light = new THREE.Object3D();
+      light.position.set(side * STERN.at[0], STERN.at[1], STERN.at[2]);
+      inner.add(light);
+      const geometry = new THREE.BufferGeometry();
+      for (const name of ["position", "color"]) {
+        const a = new THREE.BufferAttribute(new Float32Array(6 * TRAIL), 3);
+        geometry.setAttribute(name, a.setUsage(THREE.DynamicDrawUsage));
+      }
+      geometry.setIndex(
+        [...Array(TRAIL - 1)].flatMap((_, i) => {
+          const k = 2 * i;
+          return [k, k + 1, k + 2, k + 1, k + 3, k + 2];
+        }),
+      );
+      const tail = new THREE.Mesh(geometry, tails);
+      tail.frustumCulled = false;
+      group.add(tail);
+      return { light, points: [], tail };
+    });
+    const [at, color, toLocal] = [new THREE.Vector3(), new THREE.Color(), new THREE.Matrix4()];
+    // Its points in group's frame and meters along it from the light.
+    const local = Array.from({ length: TRAIL }, () => new THREE.Vector3());
+    const along = new Float32Array(TRAIL);
+    // A tail from its light back along the points it passed (kept while driven, on), as bright as
+    // shown.
+    function draw({ light, points, tail }, on, shown) {
+      light.getWorldPosition(at);
+      if (!on) points.length = 0;
+      else if (!points.length || points[0].distanceTo(at) > STEP)
+        points.unshift(points.length < TRAIL - 1 ? at.clone() : points.pop().copy(at));
+      tail.visible = shown > 0.01 && points.length > 0;
+      if (!tail.visible) return;
+      local[0].copy(at).applyMatrix4(toLocal);
+      let n = 1;
+      for (; n <= points.length && along[n - 1] < LENGTH; n++) {
+        const [p, q] = [local[n - 1], local[n].copy(points[n - 1]).applyMatrix4(toLocal)];
+        const d = p.distanceTo(q);
+        if (along[n - 1] + d > LENGTH) q.lerpVectors(p, q, (LENGTH - along[n - 1]) / d); // cut there
+        along[n] = Math.min(LENGTH, along[n - 1] + d);
+      }
+      const { position, color: colors } = tail.geometry.attributes;
+      for (let i = 0; i < n; i++) {
+        const [p, q] = [local[Math.max(i - 1, 0)], local[Math.min(i + 1, n - 1)]];
+        const t = along[i] / (along[n - 1] || 1);
+        const w = ((BROAD / 2) * (1 - t)) / (Math.hypot(q.x - p.x, q.z - p.z) || 1);
+        const [ox, oz] = [(q.z - p.z) * w, (p.x - q.x) * w];
+        const { x, y, z } = local[i];
+        position.setXYZ(2 * i, x + ox, y, z + oz);
+        position.setXYZ(2 * i + 1, x - ox, y, z - oz);
+        color.set(BLUE).multiplyScalar(shown * (1 - t) ** 2);
+        for (const k of [2 * i, 2 * i + 1]) colors.setXYZ(k, color.r, color.g, color.b);
+      }
+      tail.geometry.setDrawRange(0, 6 * (n - 1));
+      position.needsUpdate = colors.needsUpdate = true;
+    }
+
+    const spec = { ...SPEC };
+    const driving = createDriving(place, spec, world);
+    const s = driving.state;
+    const [eye, ahead] = [[...BEHIND.eye], [...BEHIND.ahead]];
+    // s.rolled at the last frame; the pedals' radians; its heading at the last frame and radians
+    // the following camera is turned off behind it; how far boosting shows (0 to 1).
+    let [rolled, pedals, heading, swing, up] = [0, 0, 0, 0, 0];
+
+    // Driven by input (createDriving), else in its place.
+    function update(seconds, dt, input) {
+      const boosting = !!input?.fire;
+      Object.assign(spec, boosting ? BOOST : SPEC);
+      const steer = boosting ? { ...input, climb: 1 } : input; // boosting, full speed ahead
+      driving.step(dt, steer);
+      group.position.set(s.x, s.y, s.z);
+      group.rotation.set(s.pitch, s.heading, 0);
+      group.scale.setScalar(boost(group.position));
+      const firm = Math.min(1, Math.abs(s.speed) / FIRM);
+      model.rotation.set(0, s.turn * SLIDE * firm, -s.turn * ROLL * firm);
+      const turned = s.rolled - rolled;
+      rolled = s.rolled;
+      for (const [wheel, r] of spinning)
+        wheel.rotation.x += THREE.MathUtils.clamp(turned / r, -SPIN, SPIN);
+      steered.rotation.y = handlebar.rotation.y = s.steer;
+      if (steer?.climb > 0 && s.speed > 0) pedals += CADENCE * dt;
+      crank.rotation.x = pedals;
+      girl.place(0, 0, ...RIDER, 0, pedals, SIZE, LEAN);
+      up += ((boosting ? 1 : 0) - up) * Math.min(1, EASE * dt);
+      parents.forEach((crowd, k) => {
+        const [z, size, reach] = PARENTS[k];
+        const arms = reach + up * (CHEER - reach + WAVE * Math.sin(6 * seconds + 2 * k));
+        crowd.place(0, 0, ...seated([SEAT, z], size, -RECLINE), 0, arms, size, -RECLINE);
+      });
+      group.updateMatrixWorld(true);
+      toLocal.copy(group.matrixWorld).invert();
+      for (const trail of trails) draw(trail, !!input, up);
+      rings.color.setScalar(1 - RING + RING * Math.min(1, Math.max(0, s.speed) / BOOST.max));
+      glowing.color.setScalar(DIM + (1 - DIM) * up);
+      bike.fov = KICK * up;
+      // Following: left behind as it turns, the way it faced.
+      swing = input ? THREE.MathUtils.clamp(swing + s.heading - heading, -SWAY, SWAY) : 0;
+      swing *= 1 - Math.min(1, LAG * dt);
+      heading = s.heading;
+      if (input?.stop) eye.splice(0, 3, ...EYES.eye);
+      else {
+        const far = 1 + (PULL * Math.max(0, s.speed)) / BOOST.max;
+        const [x, y, z] = BEHIND.eye;
+        const [c, n] = [Math.cos(swing), Math.sin(swing)];
+        eye.splice(0, 3, (x * c - z * n) * far, y * far, (x * n + z * c) * far);
+      }
+      ahead.splice(0, 3, ...(input?.stop ? EYES : BEHIND).ahead);
+    }
+    const bike = { group, material, update, half: SPEC.half, width: SPEC.width, eye, ahead };
+    // Its rear wheel alone splashes (src/splash.js), so none flies through it from the front: ahead
+    // of its middle, out to either side.
+    Object.assign(bike, { fov: 0, driver, wheels: [[REAR - MID, FAT]] });
+    update(0, 0, null); // in place before the first frame
+    return bike;
+  });
+}

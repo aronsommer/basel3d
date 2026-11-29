@@ -70,6 +70,13 @@ import { createShips } from "./ships.js";
 import { CELL, CELLS, WARN, carCell, createMovers } from "./movers.js";
 import { createFlight } from "./aircraft.js";
 import { createTrees } from "./trees.js";
+import {
+  SCREEN,
+  createStreetMap,
+  streetMapHeights,
+  streetMapMaterial,
+  streetMapTrees,
+} from "./streetmap.js";
 
 // The UI's font (style.css, fonts/Inter.woff2) asked for now, while the city loads, so it is there
 // when the UI shows after the loading bar (no text before needs it).
@@ -126,15 +133,16 @@ const scene = new THREE.Scene();
 const figures = [];
 function build(id, city) {
   const { name, places, make } = CATALOG[id];
-  const all = [...places, ...exhibitsOf(id, name, places)];
+  const placed = places.filter(({ x }) => x !== undefined); // the others only in the museum
+  const all = [...placed, ...exhibitsOf(id, name, places)];
   const built = make(all, city);
   const { objects } = built;
   if (objects.length !== all.length)
     throw new Error(`${id}: make must return one object per place`);
   const parts = objects.map((object, k) => ({ place: all[k], objects: [object].flat(), k }));
   // Its tags (below): kind-variant as on the plates, .number among a variant's in the city.
-  const variants = places.map(variantOf);
-  const order = [...new Set(variants)];
+  const variants = placed.map(variantOf);
+  const order = [...new Set(places.map(variantOf))];
   const plate = (v) => (order.length > 1 ? `${id}-${v + 1}` : id);
   for (const { place, objects, k } of parts) {
     if (!objects.length) continue;
@@ -174,8 +182,8 @@ function build(id, city) {
     };
     // anchor: the place in the group's frame, where it is saved (the Transform tool moves the
     // middle); tag: which one it is (the museum has one of each variant, in their order).
-    let tag = `${plate(k - places.length)} museum`;
-    if (k < places.length) {
+    let tag = `${plate(k - placed.length)} museum`;
+    if (k < placed.length) {
       const same = variants.filter((v) => v === variants[k]);
       const n = variants.slice(0, k + 1).filter((v) => v === variants[k]).length;
       tag = `${plate(order.indexOf(variants[k]))}${same.length > 1 ? `.${n}` : ""} city`;
@@ -940,7 +948,8 @@ const labels = [
   })),
 ].map(({ name, kind, x, z, range = kind === "place" ? Infinity : LANDMARK_RANGE }) => {
   // A landmark's on what is highest there: the ground, or a roof or bridge.
-  const at = new THREE.Vector3(x, heightAt(x, z), z);
+  const foot = new THREE.Vector3(x, heightAt(x, z), z); // where it is on the street map
+  const at = foot.clone();
   if (kind === "landmark") at.y = Math.max(at.y, structures.top(x, z, Infinity, -Infinity, true));
   const element = Object.assign(document.createElement("div"), {
     textContent: name,
@@ -949,7 +958,7 @@ const labels = [
   });
   // Its rank (quarters and towns first), whether shown, and, once first shown, its size in px.
   const rank = kind === "place" ? 0 : 1;
-  const label = { at, range, rank, shown: false, width: 0, height: 0 };
+  const label = { at, foot, range, rank, shown: false, width: 0, height: 0 };
   return Object.assign(label, { element: nameLayer.appendChild(element) });
 });
 // The UFO (src/catalog.js) hovers over the highest roof there, or the ground.
@@ -994,6 +1003,7 @@ const motorcycles = build("V4", { parked, boost, world }).vehicles;
 const quads = build("V5", { parked, boost, world }).vehicles;
 const xrts = build("V6", { parked, boost, world }).vehicles;
 const catCars = build("V18", { parked, boost, world }).vehicles;
+const cargoBikes = build("V20", { parked, boost, world }).vehicles;
 const fromLV95 = ([e, n]) => ({ x: e - LV95[0], z: LV95[1] - n });
 // Meters the towels' tops are above the ground at the feet, so uneven ground does not cover them.
 const TOWEL = 0.06;
@@ -1513,6 +1523,7 @@ const lawn = createLawn(
 scene.add(lawn);
 const tanks = build("V7", { parked, boost, world }).vehicles;
 const dinos = build("V9", { parked, boost, world, danger }).vehicles;
+const unicorns = build("V19", { parked, boost, world, danger }).vehicles;
 // The drone flies down to roofs (structures.top) as well.
 const drones = build("V8", {
   heightAt,
@@ -1546,8 +1557,9 @@ function updateNames() {
   if (!on && !namesOn) return; // all hidden already
   namesOn = on;
   for (const label of labels) {
-    const { x, y, inside } = onScreen(label.at);
-    const far = camera.position.distanceTo(label.at);
+    const at = shownLayer ? label.foot : label.at; // on the ground on the street map
+    const { x, y, inside } = onScreen(at);
+    const far = camera.position.distanceTo(at);
     Object.assign(label, { x, y, far, wanted: on && inside && far < label.range });
   }
   labels.sort((a, b) => a.rank - b.rank || b.shown - a.shown || a.far - b.far);
@@ -1591,6 +1603,51 @@ function updateTrees() {
   }
 }
 
+const SHORE = 2; // meters the water fades in over at its edge
+// The water's surface (GLSL, with water's uniforms): two copies of a wave pattern carried
+// downstream as waterMask's green and blue say (waterMaskAt); its red is meters to the water's
+// edge.
+const WATER_SURFACE = /* glsl */ `
+  uniform sampler2D waterMask;
+  uniform float waterTime;
+  uniform vec4 waterArea;
+  uniform vec3 waterDark, waterLight;
+  // Smooth value noise in [0, 1] (hash without sine, stable for large coordinates).
+  float hash(vec2 p) {
+    vec3 q = fract(p.xyx * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
+      mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  }
+  // A coarse and a fine layer; the fine one fades out far away against shimmering.
+  float waterPattern(vec2 q, float fine) {
+    return 0.65 * noise(q * 0.03) + 0.35 * mix(0.5, noise(q * 0.1 + 17.0), fine);
+  }
+  vec4 waterMaskAt(vec3 world) {
+    return texture(waterMask, vec2(world.x - waterArea.x, waterArea.y + waterArea.w - world.z) / waterArea.zw);
+  }
+  vec3 waterSurface(vec3 world, vec4 mask) {
+    vec2 p = world.xz;
+    float fine = 1.0 / (1.0 + length(cameraPosition - world) / 500.0);
+    // Downstream direction; still water without a river drifts slowly.
+    vec2 flow = mask.gb * 2.0 - 1.0;
+    flow = mix(vec2(0.15, 0.05), flow, smoothstep(0.1, 0.4, length(flow)));
+    // Two copies carried 80 m downstream every 4 s, each restarting while the other is fully
+    // shown, so the pattern never stretches at bends.
+    float phase = fract(waterTime * 0.25);
+    float shade = mix(
+      waterPattern(p - flow * phase * 80.0, fine),
+      waterPattern(p - flow * fract(phase + 0.5) * 80.0 + 37.0, fine),
+      abs(2.0 * phase - 1.0));
+    return mix(waterDark, waterLight, shade) + 0.35 * smoothstep(0.66, 0.8, shade);
+  }`;
+
 // cut: whether it leaves out the terrain in the passage's area, where createPassage lays its own.
 function addWater(shader, cut) {
   const { a, ux, uz, length, half } = passage;
@@ -1608,11 +1665,8 @@ function addWater(shader, cut) {
   shader.fragmentShader = shader.fragmentShader
     .replace(
       "void main() {",
-      `uniform sampler2D waterMask;
+      `${WATER_SURFACE}
       uniform bool passageCut;
-      uniform float waterTime;
-      uniform vec4 waterArea;
-      uniform vec3 waterDark, waterLight;
       uniform sampler2D squareMap0, squareMap1, squareMap2;
       uniform vec4 squareRect0, squareRect1, squareRect2;
       varying vec3 vWorld;
@@ -1627,23 +1681,6 @@ function addWater(shader, cut) {
         float inside = rect.w * smoothstep(0.0, 0.06, min(edge.x, edge.y));
         if (inside <= 0.0) return under;
         return mix(under, textureGrad(squareMap, at, across, down).rgb, inside);
-      }
-      // Smooth value noise in [0, 1] (hash without sine, stable for large coordinates).
-      float hash(vec2 p) {
-        vec3 q = fract(p.xyx * 0.1031);
-        q += dot(q, q.yzx + 33.33);
-        return fract((q.x + q.y) * q.z);
-      }
-      float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-          mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-      }
-      // A coarse and a fine layer; the fine one fades out far away against shimmering.
-      float waterPattern(vec2 q, float fine) {
-        return 0.65 * noise(q * 0.03) + 0.35 * mix(0.5, noise(q * 0.1 + 17.0), fine);
       }
       void main() {
       if (passageCut) {
@@ -1662,25 +1699,12 @@ function addWater(shader, cut) {
     )
     .replace(
       "#include <opaque_fragment>",
-      `vec2 waterUv = vec2(vWorld.x - waterArea.x, waterArea.y + waterArea.w - vWorld.z) / waterArea.zw;
-      vec4 mask = texture2D(waterMask, waterUv);
-      float wet = smoothstep(0.3, 0.7, mask.r);
-      if (wet > 0.0) {
-        vec2 p = vWorld.xz;
-        float fine = 1.0 / (1.0 + length(cameraPosition - vWorld) / 500.0);
-        // Downstream direction; still water without a river drifts slowly.
-        vec2 flow = mask.gb * 2.0 - 1.0;
-        flow = mix(vec2(0.15, 0.05), flow, smoothstep(0.1, 0.4, length(flow)));
-        // Two copies carried 80 m downstream every 4 s, each restarting while the other is fully
-        // shown, so the pattern never stretches at bends.
-        float phase = fract(waterTime * 0.25);
-        float shade = mix(
-          waterPattern(p - flow * phase * 80.0, fine),
-          waterPattern(p - flow * fract(phase + 0.5) * 80.0 + 37.0, fine),
-          abs(2.0 * phase - 1.0));
-        vec3 surface = mix(waterDark, waterLight, shade) + 0.35 * smoothstep(0.66, 0.8, shade);
-        outgoingLight = mix(outgoingLight, surface, wet);
-      }
+      `vec4 mask = waterMaskAt(vWorld);
+      // Meters to the water's edge (tools/map.mjs); the water fades in over SHORE meters there,
+      // or a pixel if that is wider.
+      float edge = (mask.r * 255.0 - 128.0) / 16.0;
+      float wet = clamp(edge / max(${SHORE.toFixed(1)}, fwidth(edge)) + 0.5, 0.0, 1.0);
+      if (wet > 0.0) outgoingLight = mix(outgoingLight, waterSurface(vWorld, mask), wet);
       #include <opaque_fragment>`,
     );
 }
@@ -2153,7 +2177,7 @@ const jetRides = jets.map(({ group, material }) =>
   riders([{ object: group, materials: [material], eye: [0, 8, -48], ahead: [0, 2.6, 40] }]),
 );
 // What is driven or flown by their own rules, each [vehicles, ride]: the police cars, the ambulance, the fire truck, the
-// motorcycles, the quads, the cat car, the XRT, the tanks, the dinosaur and the boats, from behind and above; the fire truck from its own eye
+// motorcycles, the quads, the cat car, the XRT, the tanks, the dinosaur and the boats, from behind and above; the fire truck, the unicorn and the cargo bike from their own eye
 // and ahead; the XRT and the drones through their own camera (look).
 const drives = [
   [police, [0, 3, -8.5], [0, 1.2, 8]],
@@ -2165,6 +2189,8 @@ const drives = [
   [xrts],
   [tanks, [0, 5, -16], [0, 2, 14]],
   [dinos, [0, 30, -55], [0, 8, 20]],
+  [unicorns],
+  [cargoBikes],
   [fireboats, [0, 9, -30], [0, 1, 20]],
   [policeBoats, [0, 5, -17], [0, 1, 12]],
   [m41s, [0, 4.5, -22], [0, 1.5, 16]],
@@ -2181,9 +2207,22 @@ const drives = [
   if (vehicles[0]?.look) ride.cab = (v, view) => vehicles[v].look(view);
   return [vehicles, ride];
 });
-// Water splashing round the wheels of the road vehicles and dinos on the Rhine (src/splash.js).
+// Water splashing round the wheels of the road vehicles, dinos, unicorns and cargo bikes on the
+// Rhine (src/splash.js).
 const splash = createSplash(
-  [police, ambulances, fireTrucks, motorcycles, quads, catCars, xrts, tanks, dinos].flat(),
+  [
+    police,
+    ambulances,
+    fireTrucks,
+    motorcycles,
+    quads,
+    catCars,
+    xrts,
+    tanks,
+    dinos,
+    unicorns,
+    cargoBikes,
+  ].flat(),
   inRhine,
   WATER,
 );
@@ -2427,6 +2466,8 @@ const armed = () => (flying() && !pilot().unarmed) || gunner() !== null;
 const droneRide = drives.find(([vehicles]) => vehicles === drones)[1];
 const fireRide = drives.find(([vehicles]) => vehicles === fireTrucks)[1];
 const flipRide = drives.find(([vehicles]) => vehicles === xrts)[1];
+const cargoRide = drives.find(([vehicles]) => vehicles === cargoBikes)[1];
+const unicornRide = drives.find(([vehicles]) => vehicles === unicorns)[1];
 // Walking oneself: after the button with the figure, a click or tap on the ground or a bridge
 // (not a building or the water) sets one down there, facing as the camera; walked as driven in
 // src/drive.js, at most a run, the water a wall, always the way one looks; seen from EYE_HEIGHT,
@@ -2514,12 +2555,17 @@ addEventListener("keydown", (e) => {
 // ←/→ turn; the buttons at the bottom hold the arrow keys while pressed. Q or the stop button
 // stops or goes on. The police cars, motorcycles, the quad, the XRT and the tank are driven with the same
 // keys and buttons, without stop (the tank with fire); the fire truck with both, stop switching to
-// its ladder and back, fire spraying water; the XRT with fire as Flip, a backflip.
+// its ladder and back, fire spraying water; the XRT with fire as Flip, a backflip; the cargo bike
+// with both, stop as Near, the view close behind its rider, fire as Boost; the unicorn with fire as
+// Fly and, flying, Land.
 const keys = new Set(); // codes of the keys held
 addEventListener("keydown", (e) => {
   keys.add(e.code);
   // Fires, sprays or flips, presses nothing else.
-  if (e.code === "Space" && (armed() || [fireRide, flipRide].includes(riding?.ride)))
+  if (
+    e.code === "Space" &&
+    (armed() || [fireRide, flipRide, cargoRide, unicornRide].includes(riding?.ride))
+  )
     e.preventDefault();
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
@@ -2537,19 +2583,26 @@ for (const button of steerBox.querySelectorAll("[data-key]")) {
   button.addEventListener("contextmenu", (e) => e.preventDefault()); // long press on phones
 }
 let stopped = false;
+// What the stop button switches between on the rides where it switches, off and on.
+const TOGGLES = new Map([
+  [fireRide, ["Work", "Drive"]],
+  [cargoRide, ["Near", "Far"]],
+]);
 const stopButton = document.getElementById("stop");
 const fireButton = steerBox.querySelector('[data-key="Space"]');
-// On the fire truck it switches to its ladder and back, the water button there only then.
+// On the fire truck it switches to its ladder and back, the water button there only then; on the
+// cargo bike to its near view and back.
 function stop(on) {
   stopped = on;
   const ladder = riding?.ride === fireRide;
-  stopButton.firstChild.data = ladder ? (on ? "Drive" : "Work") : on ? "Go" : "Stop";
+  stopButton.firstChild.data = (TOGGLES.get(riding?.ride) ?? ["Stop", "Go"])[+on];
   if (ladder) fireButton.hidden = !on;
 }
 stopButton.addEventListener("click", () => stop(!stopped));
 addEventListener("keydown", (e) => {
   const hovers = (flying() && !pilot().plane) || riding?.ride === droneRide;
-  if (e.code === "KeyQ" && (hovers || riding?.ride === fireRide) && !e.repeat) stop(!stopped);
+  const toggles = TOGGLES.has(riding?.ride);
+  if (e.code === "KeyQ" && (hovers || toggles) && !e.repeat) stop(!stopped);
 });
 function steering() {
   const held = (...codes) => (codes.some((code) => keys.has(code)) ? 1 : 0);
@@ -2578,7 +2631,8 @@ const BOLT_GAP = 0.12; // seconds
 const SHELL_GAP = 1; // seconds
 const AHEAD = 900; // meters along a craft's nose, the point its crosshair is aimed through
 renderer.domElement.addEventListener("pointerdown", (e) => {
-  const aims = armed() || ladderView(); // the fire truck's water too
+  // The fire truck's water, the cargo bike's boost and the unicorn's flight too.
+  const aims = armed() || ladderView() || [cargoRide, unicornRide].includes(riding?.ride);
   if (aims && e.pointerType === "mouse" && e.button === 0) keys.add("Mouse");
 });
 addEventListener("pointerup", (e) => {
@@ -2713,7 +2767,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
     held = null;
     return;
   }
-  if (pointsPanel.click(e.clientX, e.clientY)) return;
+  if (pointsPanel.click(e.clientX, e.clientY) || onStreetMap()) return;
   if (placing) {
     setDown(e.clientX, e.clientY);
     if (mouse && riding?.ride === footRide) captureMouse();
@@ -2755,6 +2809,7 @@ function godAt(clientX, clientY) {
 }
 // Rides found ({ ride, vehicle }), clicked or tapped at a screen point.
 function ride(found, clientX, clientY) {
+  if (onStreetMap()) return;
   if (!riding) {
     before = { position: camera.position.clone(), target: orbit.target.clone() };
     orbit.enabled = false;
@@ -2767,13 +2822,21 @@ function ride(found, clientX, clientY) {
   const driving = found.ride === footRide || drives.some(([, ride]) => ride === found.ride);
   steerBox.hidden = !pilots.has(found.ride) && !driving;
   stopButton.hidden = driving
-    ? ![droneRide, fireRide].includes(found.ride)
+    ? ![droneRide, fireRide, cargoRide].includes(found.ride)
     : !!pilots.get(found.ride)?.plane;
   fireButton.hidden = driving
-    ? ![tankRide, flipRide].includes(found.ride)
+    ? ![tankRide, flipRide, cargoRide, unicornRide].includes(found.ride)
     : !!pilots.get(found.ride)?.unarmed;
   fireButton.firstChild.data =
-    found.ride === fireRide ? "Water" : found.ride === flipRide ? "Flip" : "Fire";
+    found.ride === fireRide
+      ? "Water"
+      : found.ride === flipRide
+        ? "Flip"
+        : found.ride === cargoRide
+          ? "Boost"
+          : found.ride === unicornRide
+            ? "Fly" // and Land while it flies (animate)
+            : "Fire";
   stop(false);
   flown = null; // from where it is
   hover = { x: clientX, y: clientY }; // clears the highlight, as it is the one ridden now
@@ -2948,12 +3011,12 @@ function updateHover() {
   if (mouseLook()) hover = { x: innerWidth / 2, y: innerHeight / 2 };
   if (!hover) return;
   const aiming = placing || godly() || pointsPanel.editing(); // clicks pick a point, not a vehicle
-  const free = !pointers.size && !steered() && !aiming && !placer.active();
+  const free = !pointers.size && !steered() && !aiming && !placer.active() && !onStreetMap();
   // The museum's switch or a label with pins goes before a vehicle, as a click does.
   const clickable =
     free && (buttonAt(hover.x, hover.y) || (!mouseLook() && labelAt(hover.x, hover.y)));
   const found = free && !clickable ? vehicleAt(hover.x, hover.y) : null;
-  if (godly()) scareAt(hover.x, hover.y);
+  if (godly() && !onStreetMap()) scareAt(hover.x, hover.y);
   hover = null;
   for (const ride of rides) ride.highlight(found?.ride === ride ? found.vehicle : -1);
   renderer.domElement.style.cursor = godly() // a bold plus in God mode, as it is special
@@ -3020,10 +3083,12 @@ function updateOrbit(dt) {
   );
 }
 
+SCREEN.value = innerHeight; // for the street map's lines (src/streetmap.js)
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  SCREEN.value = innerHeight;
 });
 
 // --- The view in the URL, as web maps write it, with bearing and pitch:
@@ -3113,6 +3178,10 @@ document.body.dataset.mode = "orbit";
 // layer TRAMS, with the lights).
 const EXPOSURE = renderer.toneMappingExposure;
 const TRAMS = 1;
+let shownLayer = 0; // the layer drawn: 0, or STREET_MAP while "Street map" is ticked
+// Whether the street map is shown: then nothing is ridden, walked, pressed or highlighted (ride,
+// the clicks, updateHover), as none of it is seen.
+const onStreetMap = () => shownLayer !== 0;
 const [tramMesh] = trams.meshes; // trams have one model
 for (const object of [tramMesh, hemisphere, sun]) object.layers.enable(TRAMS);
 const lighten = new FullScreenQuad(
@@ -3135,9 +3204,10 @@ function render(gray = tramLinesShown()) {
     scene.matrixWorldAutoUpdate = false; // updated by the pass before
     renderer.render(scene, camera);
     scene.matrixWorldAutoUpdate = true;
-    camera.layers.set(0);
   }
+  camera.layers.set(0); // the check lines also on the street map
   renderer.render(overlay, camera);
+  camera.layers.set(shownLayer);
   renderer.autoClear = true;
 }
 // Once before the first frame, so the first switch to gray does not stutter: compiles the white's
@@ -3245,9 +3315,10 @@ const drawFrame = createDev(
   render,
   [
     ["Sky", () => [sky]],
-    ["Terrain", () => [terrain]],
+    // On the street map its ground is the terrain and its dots the trees.
+    ["Terrain", () => [terrain, ...(streetMap ? [streetMap] : [])]],
     ["Buildings", () => [buildings.scene, bridges.scene]],
-    ["Trees", () => tree.meshes],
+    ["Trees", () => [...tree.meshes, ...(treeDots ? [treeDots] : [])]],
     // All other 3D models in the scene now, but the lights; not what the menu shows over it.
     [
       "Objects",
@@ -3255,7 +3326,15 @@ const drawFrame = createDev(
         scene.children.filter(
           (o) =>
             !o.isLight &&
-            ![buildings.scene, bridges.scene, terrain, sky, ...tree.meshes].includes(o),
+            ![
+              buildings.scene,
+              bridges.scene,
+              terrain,
+              sky,
+              ...tree.meshes,
+              streetMap,
+              treeDots,
+            ].includes(o),
         ),
     ],
   ],
@@ -3340,6 +3419,58 @@ nightBox.addEventListener("change", () => {
   daylight.set(nightBox.checked);
   try {
     localStorage.setItem(NIGHT_KEY, nightBox.checked ? "1" : "0");
+  } catch {} // storage blocked
+});
+
+// "Street map" in the menu: the street map of src/streetmap.js on the terrain, built on first use,
+// with the single trees as dots, the roofs flat on it as the buildings and the names on the ground
+// (updateNames); of the rest only the sky and the lights (all on layer STREET_MAP). As last chosen
+// in this browser, else not.
+const STREET_MAP = 2;
+const STREET_MAP_KEY = "basel3d.streetmap"; // "1" (on) or "0"
+const streetMapBox = document.getElementById("streetmap-box");
+for (const o of [hemisphere, sun, sky]) o.layers.enable(STREET_MAP);
+let [streetMap, treeDots] = [null, null];
+async function showStreetMap(on) {
+  if (on && !streetMap) {
+    const { x0, z0, chunk, columns, rows } = terrainInfo;
+    const area = [x0, z0, columns * chunk, rows * chunk];
+    const heights = streetMapHeights(area, heightAt);
+    const [bytes] = await load(["streetmap.bin"], () => {});
+    streetMap = createStreetMap(bytes, area, heights);
+    // The single trees (not those set on the photo's crowns) as dots over the street map's lines,
+    // under the buildings.
+    const singles = Array.from(treePositions, (v, i) => (i % 2 ? z0 : x0) + v / 8);
+    treeDots = streetMapTrees(singles, heights, area);
+    Object.assign(treeDots, { renderOrder: streetMap.children.length + 1 });
+    treeDots.layers.set(STREET_MAP);
+    scene.add(treeDots);
+    // The roofs' own geometry, flat on the terrain in the buildings' color, over the street map.
+    const flat = streetMapMaterial(streetMap.userData.building, heights, area);
+    buildings.scene.traverse((o) => {
+      if (!o.isMesh || o.material !== materials.roof) return;
+      const roofs = new THREE.Mesh(o.geometry, flat);
+      Object.assign(roofs, { renderOrder: streetMap.children.length + 2, frustumCulled: false });
+      roofs.layers.set(STREET_MAP);
+      o.add(roofs);
+    });
+    for (const mesh of streetMap.children) mesh.layers.set(STREET_MAP);
+    scene.add(streetMap);
+  }
+  const shown = on && streetMapBox.checked;
+  if (shown && riding) getOff();
+  if (shown) setPlacing(false);
+  document.body.toggleAttribute("data-streetmap", shown); // no button to walk (style.css)
+  camera.layers.set((shownLayer = shown ? STREET_MAP : 0));
+}
+try {
+  streetMapBox.checked = localStorage.getItem(STREET_MAP_KEY) === "1";
+} catch {} // storage blocked
+if (streetMapBox.checked) showStreetMap(true);
+streetMapBox.addEventListener("change", () => {
+  showStreetMap(streetMapBox.checked);
+  try {
+    localStorage.setItem(STREET_MAP_KEY, streetMapBox.checked ? "1" : "0");
   } catch {} // storage blocked
 });
 
@@ -3468,6 +3599,14 @@ renderer.setAnimationLoop((time) => {
   birds.update(time / 1000);
   if (riding) {
     riding.ride.cab(riding.vehicle, camera); // after all that moves
+    if (riding.ride === unicornRide) {
+      const name = unicorns[riding.vehicle].flying ? "Land" : "Fly";
+      if (fireButton.firstChild.data !== name) fireButton.firstChild.data = name;
+    }
+    if (riding.ride === cargoRide) {
+      camera.fov = FOV + cargoBikes[riding.vehicle].fov; // wider boosting
+      camera.updateProjectionMatrix();
+    }
     turnHead();
   }
   if (OPEN && !museumChecked) checkMuseum();

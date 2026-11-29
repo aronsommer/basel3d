@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { part } from "./parts.js";
-import { createCrowd } from "./people.js";
+import { CRANKS, createCrowd } from "./people.js";
 
 const PINK = 0xff5fa8;
 const BLUE = 0x1e88e5;
@@ -46,6 +46,10 @@ function tube(from, to, r, color) {
   return part(geometry, color, a.add(b).multiplyScalar(0.5).toArray());
 }
 const box = (w, h, d, color, at) => part(new THREE.BoxGeometry(w, h, d), color, at);
+// A pedal: round across x, so it looks the same however its crank turns, its top PEDAL_TOP above
+// its middle (as src/people.js's CRANKS have it).
+const PEDAL_TOP = 0.01;
+const pedal = () => new THREE.CylinderGeometry(PEDAL_TOP, PEDAL_TOP, 0.05, 6).rotateZ(Math.PI / 2);
 // A wheel of radius r across x = x, its middle at the origin, with two spokes across.
 const wheel = (r, x = 0) => [
   part(new THREE.TorusGeometry(r - 0.025, 0.025, 5, 14).rotateY(Math.PI / 2), 0x1d1d1d, [x, 0, 0]),
@@ -87,22 +91,35 @@ export const BIKE = {
   size: 0.62,
   lean: 0.25,
   pose: "ride",
+  crank: BIKE_PEDALS, // where its cranks turn
 };
+// A bike's cranks with their pedals, turning about x at the origin, as big as ride's (src/people.js,
+// CRANKS) at the girl's size; a side's pedal (x positive or negative) at the top or bottom.
+export const CRANKSET = (() => {
+  const r = CRANKS.ride[2] * BIKE.size;
+  return mergeGeometries([
+    box(0.1, 0.02, 0.02, GRAY, [0, 0, 0]), // axle
+    ...[-1, 1].flatMap((s) => [
+      box(0.012, r, 0.02, GRAY, [s * 0.04, (s * r) / 2, 0]),
+      part(pedal(), 0x222222, [s * 0.065, s * r, 0]),
+    ]),
+  ]);
+})();
 // The tricycle's pedals are on its front wheel, so they turn with it.
 const [F, B] = [0.16, 0.1]; // meters, its front and back wheels' radii
 const TRIKE_FORK = [0, 0.4, 0.4];
-const TRIKE_BAR = [0, 0.43, 0.37];
+const TRIKE_BAR = [0, 0.4, 0.44];
 const TRICYCLE = {
   frame: mergeGeometries([
     tube([0, F, 0.48], TRIKE_FORK, 0.018, BLUE),
     tube(TRIKE_FORK, TRIKE_BAR, 0.015, GRAY),
     tube([0, 0.3, 0.44], [0, 0.11, 0.02], 0.025, BLUE),
-    tube([0, 0.12, 0.06], [0, 0.27, 0.1], 0.02, BLUE),
+    tube([0, 0.15, 0.1], [0, 0.27, 0.22], 0.02, BLUE),
     box(0.3, 0.025, 0.025, GRAY, TRIKE_BAR),
     ...[-1, 1].map((s) =>
       box(0.035, 0.035, 0.035, 0xffffff, [s * 0.15, TRIKE_BAR[1], TRIKE_BAR[2]]),
     ), // grips
-    box(0.12, 0.04, 0.12, 0x222222, [0, 0.29, 0.1]), // saddle
+    box(0.12, 0.04, 0.12, 0x222222, [0, 0.29, 0.22]), // saddle
   ]),
   wheels: [
     [
@@ -110,7 +127,7 @@ const TRICYCLE = {
         ...wheel(F),
         ...[-1, 1].flatMap((s) => [
           box(0.015, 0.07, 0.02, GRAY, [s * 0.06, s * 0.035, 0]), // cranks
-          box(0.05, 0.02, 0.04, 0x222222, [s * 0.08, s * 0.07, 0]), // pedals
+          part(pedal(), 0x222222, [s * 0.065, s * 0.07, 0]),
         ]),
       ]),
       F,
@@ -125,7 +142,7 @@ const TRICYCLE = {
       [0, B, 0],
     ],
   ],
-  seat: [-0.093, 0.06],
+  seat: [-0.093, 0.18],
   size: 0.45,
   lean: 0.1,
   pose: "trike",
@@ -153,6 +170,12 @@ export function createBike([from, to], ground, danger) {
     const group = new THREE.Group();
     group.rotation.order = "YXZ"; // heading first, then pitch and wheelie
     group.add(new THREE.Mesh(frame, material));
+    // The bike's cranks (the tricycle's are on its front wheel).
+    const crank = k ? null : new THREE.Mesh(CRANKSET, material);
+    if (crank) {
+      crank.position.set(...BIKE.crank);
+      group.add(crank);
+    }
     const spinning = wheels.map(([geometry, r, at]) => {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(...at);
@@ -167,6 +190,7 @@ export function createBike([from, to], ground, danger) {
     return {
       group,
       wheels: spinning,
+      crank,
       crowd,
       seat,
       size,
@@ -219,6 +243,7 @@ export function createBike([from, to], ground, danger) {
     r.x += Math.sin(r.heading) * step;
     r.z += Math.cos(r.heading) * step;
     r.pedals += step * r.gear;
+    if (r.crank) r.crank.rotation.x = r.pedals;
     for (const [mesh, radius] of r.wheels) mesh.rotation.x += step / radius;
     // Pitched as the ground under its rear and front wheels.
     const y = ground(r.x, r.z);

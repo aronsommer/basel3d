@@ -11,9 +11,11 @@ import { E_MIN, E_MAX, CHUNK } from "./area.mjs";
 const TEXTURE = 1024; // px per tile unless given: compressed mipmaps need sizes divisible by 4
 
 // Encodes a square RGBA raster whose size is a power of two; quality 1 to 255 (smaller files).
-export const encodeTexture = (data, size, quality = 255) =>
+// exact: UASTC with lossless supercompression, for values that are no colors (water.ktx2).
+export const encodeTexture = (data, size, quality = 255, exact = false) =>
   encodeToKTX2(data, {
-    isUASTC: false,
+    isUASTC: exact,
+    ...(exact && { needSupercompression: true, isPerceptual: false, enableRDO: true }),
     qualityLevel: quality,
     isYFlip: true,
     imageDecoder: async () => ({ width: size, height: size, data }),

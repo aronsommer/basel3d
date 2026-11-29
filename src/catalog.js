@@ -1,6 +1,6 @@
 // The catalog: what is placed in the city (INVENTORY.md), each kind once, under an id given to no
 // other, ever (L landmarks, A animals, S scenes, P people moving, V what one drives or flies, T
-// traffic): its name, its places in the city (scene x, z, …) and make(places, city), which builds
+// traffic): its name, its places in the city (scene x, z, …; one without x, z only in the museum) and make(places, city), which builds
 // it there and returns { objects: for the scene, one per place (an object or an array of them),
 // … what else others need of it }; city: what the maker takes from src/main.js. src/main.js
 // builds each at its places (build); those without make it builds itself (see below).
@@ -11,6 +11,7 @@ import { createBasilisk } from "./basilisk.js";
 import { createBike } from "./bike.js";
 import { FLOCKS, createBirds } from "./birds.js";
 import { createBoats } from "./boats.js";
+import { createCargoBikes } from "./cargobike.js";
 import { createCatCars } from "./catcar.js";
 import { createDinos } from "./dino.js";
 import { createDrones } from "./drone.js";
@@ -33,6 +34,7 @@ import { FOUNTAINS } from "./sites-data.js";
 import { createTanks } from "./tank.js";
 import { createTripoint } from "./tripoint.js";
 import { PLACE as UFO, createUfo } from "./ufo.js";
+import { createUnicorns } from "./unicorn.js";
 import { createXrts } from "./xrt.js";
 import { createSwans, createZoo } from "./zoo.js";
 
@@ -441,6 +443,10 @@ const ANIMALS = [
   ["wisents", 2612861.8, 1269335.7, 0.3],
   ["wisents", 2612915.8, 1269373.7, -1.4],
 ].map(([group, e, n, heading]) => ({ group, ...lv95([e, n]), heading }));
+// Groups not in the city yet, only in the museum (no x, z).
+const UNPLACED = ["gray herons", "great egrets", "cormorants", "white roe deer"].map((group) => ({
+  group,
+}));
 
 // The Rega's helipads: the H's upright about from LV95 2610964.8, 1267835.8 towards 2610973.9,
 // 1267829.9.
@@ -567,7 +573,7 @@ export const CATALOG = {
   },
   A1: {
     name: "Animals",
-    places: ANIMALS,
+    places: [...ANIMALS, ...UNPLACED],
     make(places, { heightAt, clear, danger }) {
       const zoo = createZoo(places, heightAt, clear, danger);
       return { objects: zoo.meshes, update: zoo.update };
@@ -787,6 +793,18 @@ export const CATALOG = {
     name: "Cat Car",
     places: [{ ...at(47.563303, 7.590998), heading: (3 * Math.PI) / 4 }],
     make: driven(createCatCars),
+  },
+  V19: {
+    // Not in the city yet, only in the museum.
+    name: "Unicorn",
+    places: [],
+    make: driven(createUnicorns),
+  },
+  V20: {
+    // Not in the city yet, only in the museum.
+    name: "Cargo bike",
+    places: [],
+    make: driven(createCargoBikes),
   },
   // Kinds src/main.js makes itself, as parts of what the city and the museum share (the traffic,
   // the ways on foot and the Rhine): without make, only their plates in the museum (platesOf), a

@@ -5,7 +5,7 @@
 // lawn where gardens and courtyards are green and the patches of the green areas.
 // Also writes public/canopy.bin (trees on the photo's crowns, not on the buildings of
 // public/basel.glb, so run tools/buildings.mjs first) and public/water.ktx2 for the water shader
-// in src/main.js: red marks all visible water, green and blue the downstream direction.
+// in src/main.js: red the meters to the water's edge, green and blue the downstream direction.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
@@ -13,7 +13,7 @@ import { NodeIO } from "@gltf-transform/core";
 import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
 import { E_MIN, E_MAX, N_MIN, N_MAX, CHUNK, PUBLIC, TREE_GRID, toX, toZ } from "./area.mjs";
-import { osmElements, toLV95, roadWidth, SIDEWALK_WIDTH, onBridge } from "./osm.mjs";
+import { osmElements, toLV95, roadWidth, SIDEWALK_WIDTH, onBridge, joinRings } from "./osm.mjs";
 import { underBridges, BRIDGES_FILE } from "./bsbridges.mjs";
 import { PASSAGE } from "../src/passage.js";
 import { inPassage, passageEnds } from "./passage.mjs";
@@ -161,26 +161,6 @@ const ring = (points) =>
     return [Math.round((e - E_MIN) * 10), Math.round((N_MAX - n) * 10)];
   }); // nodes outside the query box are null
 
-// Joins a multipolygon's member ways into rings by matching end points.
-function rings(lines) {
-  const open = lines.map((l) => l.slice());
-  const same = (a, b) => a.lat === b.lat && a.lon === b.lon;
-  const result = [];
-  while (open.length) {
-    let ring = open.pop();
-    for (let i = 0; i < open.length && !same(ring[0], ring.at(-1)); i++) {
-      const l = open[i];
-      if (same(ring.at(-1), l[0])) ring = ring.concat(l.slice(1));
-      else if (same(ring.at(-1), l.at(-1))) ring = ring.concat(l.slice(0, -1).reverse());
-      else continue;
-      open.splice(i, 1);
-      i = -1; // start over with the longer ring
-    }
-    result.push(ring);
-  }
-  return result;
-}
-
 // Per shape its style and geometry: { rings, closed }, shared by the styles of a way.
 const shapes = [];
 for (const el of elements) {
@@ -189,7 +169,7 @@ for (const el of elements) {
     const style = areaStyle(tags);
     const ways = el.members.filter((m) => m.type === "way" && m.geometry).map((m) => m.geometry);
     if (style && ways.length)
-      shapes.push({ ...style, geometry: { rings: rings(ways).map(ring), closed: true } });
+      shapes.push({ ...style, geometry: { rings: joinRings(ways).map(ring), closed: true } });
     continue;
   }
   if (!el.geometry) continue;
@@ -312,6 +292,43 @@ const d = ({ rings, closed }) =>
     .map((r) => "M" + r.map(([x, y]) => `${x / 10} ${y / 10}`).join("L") + (closed ? "Z" : ""))
     .join("");
 // The ground's shapes in order as SVG, each in the color paint(color, shape) gives.
+// Per pixel of a size × size grid the squared distance in pixels to the nearest one where target
+// holds (Felzenszwalb and Huttenlocher's exact transform, by rows then columns).
+function distances(size, target) {
+  const d = new Float32Array(size * size);
+  for (let i = 0; i < d.length; i++) d[i] = target(i) ? 0 : 1e20;
+  const f = new Float64Array(size);
+  const out = new Float64Array(size);
+  const v = new Int32Array(size);
+  const z = new Float64Array(size + 1);
+  const pass = (at) => {
+    for (let q = 0; q < size; q++) f[q] = d[at(q)];
+    let k = 0;
+    v[0] = 0;
+    z[0] = -Infinity;
+    z[1] = Infinity;
+    for (let q = 1; q < size; q++) {
+      let s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      while (s <= z[k]) {
+        k--;
+        s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      }
+      k++;
+      v[k] = q;
+      z[k] = s;
+      z[k + 1] = Infinity;
+    }
+    k = 0;
+    for (let q = 0; q < size; q++) {
+      while (z[k + 1] < q) k++;
+      out[q] = (q - v[k]) ** 2 + f[v[k]];
+    }
+    for (let q = 0; q < size; q++) d[at(q)] = out[q];
+  };
+  for (let row = 0; row < size; row++) pass((q) => row * size + q);
+  for (let col = 0; col < size; col++) pass((q) => q * size + col);
+  return d;
+}
 const svg = (size, background, paint) => `<svg xmlns="http://www.w3.org/2000/svg"
   width="${size[0]}" height="${size[1]}" viewBox="0 0 ${E_MAX - E_MIN} ${N_MAX - N_MIN}">
   <rect width="100%" height="100%" fill="${background}"/>
@@ -507,9 +524,30 @@ for (let row = 0; row < (N_MAX - N_MIN) / TREE_SPACING; row++)
   }
 writeFileSync(join(PUBLIC, "canopy.bin"), new Uint16Array(planted));
 console.log(`${planted.length / 3} trees on crowns`);
-// Water white, everything else black, in the same order, so roads drawn over water stay dry.
-const mask = svg([MASK_SIZE, MASK_SIZE], "#000", (c) => (c === WATER ? "#fff" : "#000"));
-const maskData = await render(mask).ensureAlpha().raw().toBuffer();
+// Red: meters to the water's edge, 128 + 16 per meter in the water, less on land, from water white
+// and everything else black in the same order (so roads drawn over water stay dry), drawn FINE
+// times finer and its distances averaged.
+const FINE = 2;
+const fine = MASK_SIZE * FINE;
+const wet = await render(svg([fine, fine], "#000", (c) => (c === WATER ? "#fff" : "#000")))
+  .extractChannel(0)
+  .raw()
+  .toBuffer();
+const toLand = distances(fine, (i) => wet[i] < 128);
+const toWater = distances(fine, (i) => wet[i] >= 128);
+const meters = (E_MAX - E_MIN) / fine; // a fine pixel
+const maskData = Buffer.alloc(MASK_SIZE * MASK_SIZE * 4, 255);
+for (let row = 0; row < MASK_SIZE; row++)
+  for (let col = 0; col < MASK_SIZE; col++) {
+    let sum = 0;
+    for (let dy = 0; dy < FINE; dy++)
+      for (let dx = 0; dx < FINE; dx++) {
+        const i = (row * FINE + dy) * fine + col * FINE + dx;
+        sum += wet[i] >= 128 ? Math.sqrt(toLand[i]) - 0.5 : 0.5 - Math.sqrt(toWater[i]);
+      }
+    const edge = (sum / FINE ** 2) * meters;
+    maskData[4 * (row * MASK_SIZE + col)] = Math.max(0, Math.min(255, Math.round(128 + edge * 16)));
+  }
 
 // Flow: OSM rivers and streams point downstream. Each segment is drawn wide in a color for its
 // direction (green = east, blue = south, 128 = none), rivers over streams, then blurred so bends
@@ -535,11 +573,13 @@ const flowSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${MASK_SIZE}" he
   viewBox="0 0 ${E_MAX - E_MIN} ${N_MAX - N_MIN}"><rect width="100%" height="100%"
   fill="rgb(0,128,128)"/>${segments.join("")}</svg>`;
 const flow = await render(flowSvg).removeAlpha().blur(6).raw().toBuffer();
+// On land further than red reaches no flow, so the file packs small.
 for (let i = 0; i < MASK_SIZE * MASK_SIZE; i++) {
-  maskData[4 * i + 1] = flow[3 * i + 1];
-  maskData[4 * i + 2] = flow[3 * i + 2];
+  const dry = maskData[4 * i] === 0;
+  maskData[4 * i + 1] = dry ? 128 : flow[3 * i + 1];
+  maskData[4 * i + 2] = dry ? 128 : flow[3 * i + 2];
 }
-writeFileSync(join(PUBLIC, "water.ktx2"), await encodeTexture(maskData, MASK_SIZE));
+writeFileSync(join(PUBLIC, "water.ktx2"), await encodeTexture(maskData, MASK_SIZE, 255, true));
 console.timeEnd("map");
 
 // 255 where a roof of public/basel.glb covers a pixel of the map, else 0.

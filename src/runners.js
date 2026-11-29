@@ -4,7 +4,7 @@
 // else keeps behind it; they brake for traffic and wait.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { BIKE, bikeFrame, PEDAL } from "./bike.js";
+import { BIKE, CRANKSET, bikeFrame, PEDAL } from "./bike.js";
 import { part } from "./parts.js";
 import { createCrowd, mix } from "./people.js";
 import { PATIENCE } from "./space.js";
@@ -262,7 +262,7 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
   };
 
   // Riders, men and women in turn, on each kind of vehicle (RIDES); its frames in one mesh, for the
-  // bikes their wheels in another.
+  // bikes their wheels in another and their cranks in a third.
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const color = new THREE.Color();
   const kinds = Object.entries(RIDES).map(([name, ride]) => {
@@ -302,8 +302,14 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
     }
     const wheels =
       ride === RIDES.bike && new THREE.InstancedMesh(BIKE.wheels[0][0], material, 2 * count);
-    const meshes = [frames, crowds.man.mesh, crowds.woman.mesh, ...(wheels ? [wheels] : [])];
-    return { ride, riders, frames, wheels, meshes };
+    const cranks = wheels && new THREE.InstancedMesh(CRANKSET, material, count);
+    const meshes = [
+      frames,
+      crowds.man.mesh,
+      crowds.woman.mesh,
+      ...(wheels ? [wheels, cranks] : []),
+    ];
+    return { ride, riders, frames, wheels, cranks, meshes };
   });
   const meshes = kinds.flatMap((kind) => kind.meshes);
   for (const mesh of meshes) mesh.frustumCulled = false; // they move
@@ -334,7 +340,7 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
           const k = key(p.x, p.z);
           (cells.get(k) ?? cells.set(k, []).get(k)).push(p);
         }
-      for (const { ride, riders, frames, wheels } of kinds) {
+      for (const { ride, riders, frames, wheels, cranks } of kinds) {
         const { size, base, seat: at, rider, lean } = ride;
         scale.setScalar(size);
         riders.forEach((r, k) => {
@@ -367,22 +373,26 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
           quaternion.setFromEuler(turn);
           matrix.compose(position.set(r.x, r.y, r.z), quaternion, scale);
           frames.setMatrixAt(k, matrix);
-          if (wheels)
+          const pedals = (r.rolled * PEDAL) / size;
+          if (wheels) {
             BIKE.wheels.forEach(([, radius, middle], w) => {
               spin.makeRotationX(r.rolled / (radius * size));
               wheel.makeTranslation(...middle).multiply(spin);
               wheels.setMatrixAt(2 * k + w, wheel.premultiply(matrix));
             });
+            spin.makeRotationX(pedals);
+            wheel.makeTranslation(...BIKE.crank).multiply(spin);
+            cranks.setMatrixAt(k, wheel.premultiply(matrix));
+          }
           seat
             .set(0, ...at)
             .multiplyScalar(size)
             .applyEuler(turn)
             .add(position);
-          const pedals = (r.rolled * PEDAL) / size;
           r.crowd.place(r.index, ...seat, r.heading, pedals, rider * size, lean + turn.x);
         });
         frames.instanceMatrix.needsUpdate = true;
-        if (wheels) wheels.instanceMatrix.needsUpdate = true;
+        if (wheels) wheels.instanceMatrix.needsUpdate = cranks.instanceMatrix.needsUpdate = true;
       }
     },
   };

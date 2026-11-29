@@ -15,6 +15,7 @@
     "ships": "node tools/ships.mjs && node tools/size.mjs && node tools/data.mjs",
     "walks": "node tools/walks.mjs && node tools/size.mjs && node tools/data.mjs",
     "names": "node tools/names.mjs && node tools/size.mjs && node tools/data.mjs",
+    "streetmap": "node tools/streetmap.mjs && node tools/size.mjs && node tools/data.mjs",
     "sites": "node tools/sites.mjs && npx prettier --write src/sites-data.js && node tools/data.mjs",
     "accept-data": "node tools/data.mjs accept",
     "inventory": "node tools/inventory.mjs",

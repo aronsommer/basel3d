@@ -7,7 +7,8 @@
 // wildcat looking round; red deer (a stag with antlers) grazing, chamois looking round; swans with
 // cygnets, mallards and geese swimming round in rings, goats grazing, small monkeys hopping about
 // and a lynx looking round, donkeys grazing, wolves looking round or howling, wisents (a calf among them)
-// grazing. Apart from them, swans at given
+// grazing; gray herons and a great egret striking down, cormorants looking round (one drying its
+// wings), a white roe deer grazing. Apart from them, swans at given
 // places pecking now and then (createSwans). All flee from traffic as people do (src/people.js),
 // the zoo's swinging their legs as they go.
 import * as THREE from "three";
@@ -74,6 +75,7 @@ const PALE = 0xd8d0c4;
 const WOLF = 0x7a7670;
 const WISENT = 0x4a3324;
 const SHAG = 0x33231a;
+const CORMORANT = 0x1e221f;
 // Two eyes, w wide and high and d deep, x to each side of the middle, at y, z.
 const eyes = (w, d, x, y, z, color = BLACK) =>
   [-1, 1].map((s) => part(box(w, w, d), color, [s * x, y, z]));
@@ -640,6 +642,90 @@ KINDS.drake = bird(0x8a8070, 0x1f6b3a, 0xe0c020, 1);
 KINDS.drake.body.push(part(box(0.125, 0.03, 0.125), WHITE, [0, 0.13, 0.2])); // collar
 KINDS.duck = bird(0x7a5c3c, 0x7a5c3c, ORANGE, 1);
 KINDS.goose = bird(0x8c8c84, 0x8c8c84, ORANGE, 1.7);
+// A heron on its long legs, its neck neck long, striking down now and then; a black stripe over
+// its eye trailing a plume if crested.
+const heron = (body, wing, leg, neck, crested) => {
+  const [y, z] = [neck * Math.cos(0.25), neck * Math.sin(0.25)]; // the neck's top
+  return {
+    body: [
+      part(box(0.26, 0.28, 0.55), body, [0, 0.74, 0]),
+      ...[-1, 1].map((x) => part(box(0.04, 0.2, 0.5), wing, [x * 0.14, 0.76, -0.05])), // wings
+      part(box(0.18, 0.06, 0.22).rotateX(0.4), wing, [0, 0.7, -0.33]), // tail
+      ...legs(0.035, 0.6, 0.06, 0, leg),
+    ],
+    swing: {
+      geometry: mergeGeometries([
+        part(
+          box(0.06, neck + 0.06, 0.06)
+            .translate(0, neck / 2, 0)
+            .rotateX(0.25),
+          WHITE,
+          [0, 0, 0],
+        ),
+        part(box(0.07, 0.08, 0.16), WHITE, [0, y, z + 0.04]), // head
+        part(box(0.03, 0.03, 0.2), 0xd8b030, [0, y - 0.01, z + 0.21]), // beak
+        ...eyes(0.02, 0.02, 0.037, y + 0.015, z + 0.07, 0xd8c030),
+        ...(crested
+          ? [
+              part(box(0.075, 0.02, 0.16), BLACK, [0, y + 0.04, z + 0.02]), // stripe
+              part(box(0.015, 0.015, 0.2), BLACK, [0, y + 0.03, z - 0.13]), // plume
+            ]
+          : []),
+      ]),
+      pivot: [0, 0.82, 0.24],
+      rest: 0.2,
+      amount: 0.4,
+      speed: 0.5,
+    },
+  };
+};
+KINDS.heron = heron(0x9aa0a6, 0x6f757c, 0xb09a58, 0.42, true); // gray heron
+KINDS.egret = heron(WHITE, 0xe2e2de, BLACK, 0.55, false); // great egret
+// Cormorants standing upright on their short legs, looking round, one drying its wings spread.
+const cormorant = (spread) => ({
+  body: [
+    part(box(0.24, 0.5, 0.26).rotateX(0.35), CORMORANT, [0, 0.45, 0]),
+    part(box(0.14, 0.04, 0.26).rotateX(-0.5), CORMORANT, [0, 0.22, -0.2]), // tail
+    ...[-1, 1].map((x) =>
+      spread
+        ? part(box(0.5, 0.3, 0.04).rotateZ(x * 0.25), 0x2a2e2a, [x * 0.36, 0.55, -0.02])
+        : part(box(0.04, 0.34, 0.2).rotateX(0.35), 0x2a2e2a, [x * 0.13, 0.46, -0.02]),
+    ), // wings
+    ...legs(0.04, 0.2, 0.06, 0, BLACK),
+  ],
+  swing: {
+    geometry: mergeGeometries([
+      part(box(0.07, 0.18, 0.07).translate(0, 0.08, 0), CORMORANT, [0, 0, 0]), // neck
+      part(box(0.09, 0.09, 0.15), CORMORANT, [0, 0.18, 0.04]), // head
+      part(box(0.095, 0.04, 0.06), WHITE, [0, 0.15, 0.03]), // cheeks
+      part(box(0.05, 0.04, 0.06), 0xd8a040, [0, 0.14, 0.09]), // throat
+      part(box(0.03, 0.03, 0.12), 0x3a3a38, [0, 0.17, 0.17]), // beak
+      part(box(0.03, 0.03, 0.03), 0x3a3a38, [0, 0.15, 0.22]), // its hook
+      ...eyes(0.02, 0.02, 0.046, 0.2, 0.08, 0x30a0a0),
+    ]),
+    pivot: [0, 0.66, 0.12],
+    axis: "y",
+    amount: 0.7,
+    speed: 0.5,
+  },
+});
+KINDS.cormorant = cormorant(false);
+KINDS.cormorantDrying = cormorant(true);
+// A white roe deer with red eyes and a pink nose, grazing.
+KINDS.whiteRoe = {
+  body: [part(box(0.36, 0.42, 0.95), WHITE, [0, 0.85, 0]), ...legs(0.07, 0.68, 0.12, 0.34, WHITE)],
+  swing: {
+    ...deerSwing,
+    pivot: [0, 0.98, 0.4],
+    geometry: mergeGeometries([
+      part(box(0.16, 0.45, 0.2).translate(0, 0.22, 0).rotateX(0.35), WHITE, [0, 0, 0]), // neck
+      part(box(0.17, 0.17, 0.3), WHITE, [0, 0.45, 0.22]), // head
+      part(box(0.1, 0.08, 0.07), 0xe8a0a8, [0, 0.42, 0.39]), // muzzle
+      ...eyes(0.04, 0.04, 0.088, 0.49, 0.28, 0xd02020),
+      ...[-1, 1].map((x) => part(box(0.1, 0.05, 0.08), WHITE, [x * 0.11, 0.56, 0.12])), // ears
+    ]),
+  },
+};
 // Piglets: striped along their sides.
 KINDS.piglet = {
   ...KINDS.boar,
@@ -693,6 +779,11 @@ const REACH = {
   wolf: 0.6,
   howler: 0.6,
   wisent: 1.5,
+  heron: 0.35,
+  egret: 0.35,
+  cormorant: 0.3,
+  cormorantDrying: 0.5,
+  whiteRoe: 0.7,
 };
 
 // Each group: its animals as [kind, x, z (meters from its place, facing along its heading, before
@@ -829,6 +920,18 @@ const GROUPS = {
     ["wisent", 1, -2.6, 2.6, 1],
     ["wisent", 2.6, -2, 1.2, 0.45], // a calf
   ],
+  "gray herons": [
+    ["heron", 0, 0, 0, 1],
+    ["heron", 1.2, 0.8, 1.1, 0.95],
+  ],
+  "great egrets": [["egret", 0, 0, 0, 1.1]],
+  cormorants: [
+    ["cormorantDrying", 0, 0, 0, 1],
+    ["cormorant", 1, 0.5, 0.6, 1],
+    ["cormorant", -0.9, 0.7, -0.5, 0.95],
+    ["cormorant", 0.3, -0.9, 2.6, 1],
+  ],
+  "white roe deer": [["whiteRoe", 0, 0, 0, 1]],
 };
 
 // The groups at their places ({ group, x, z, heading }); ground(x, z): the height there; clear(x,

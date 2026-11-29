@@ -327,6 +327,10 @@
   "size": 30672,
   "hash": "7f3dcc4f"
  },
+ "streetmap.bin": {
+  "size": 855752,
+  "hash": "4bc9a3d6"
+ },
  "terrain/terrain.bin": {
   "size": 749842,
   "hash": "a551777d"
@@ -360,7 +364,7 @@
   "hash": "01095144"
  },
  "water.ktx2": {
-  "size": 227833,
-  "hash": "57a025a3"
+  "size": 372678,
+  "hash": "61a19a5d"
  }
 }

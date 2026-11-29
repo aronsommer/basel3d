@@ -10,8 +10,9 @@ export const peopleTime = { value: 0 }; // seconds
 // and nose its hair.
 const SLOTS = ["skin", "hair", "top", "bottom", "shoes", "hat", "white", "black", "gray"];
 // What a look may have: its head (short hair, long hair, a cap with its peak ahead or back, or a
-// beanie, all of hat color), a long dress (of bottom color) and its face (glasses or
-// sunglasses, black) and forearm crutches with a plaster cast on the right lower leg.
+// beanie, all of hat color, or longcap: a higher cap with long hair below it), a long dress (of
+// bottom color) and its face (glasses or sunglasses, black) and forearm crutches with a plaster
+// cast on the right lower leg.
 const OPTIONS = [
   "hair",
   "long",
@@ -22,6 +23,7 @@ const OPTIONS = [
   "glasses",
   "shades",
   "crutches",
+  "longcap",
 ];
 // Radians: the legs and arms swing by LEG and ARM each way while walking; standing, the arms by
 // SWING each way around FORWARD ahead.
@@ -33,6 +35,7 @@ const [RUN_LEG, RUN_ARM, RUN_FORWARD, BOUNCE] = [0.75, 0.7, 0.3, 0.06];
 // Radians fleeing: the arms UP_ARM ahead (up over the head), flailing by FLAIL each way.
 export const UP_ARM = 2.7;
 const FLAIL = 0.3;
+export const RIDE_ARM = 1.1; // radians a rider's arms reach ahead to the handlebar
 // Radians steering: the arms STEER[0] ahead, opened STEER[1] out about the shoulders.
 export const STEER = [1.1, 0.15];
 // Radians cheering: the raised arms (UP_ARM) opened CHEER[0] out, the legs CHEER[1] apart, each
@@ -68,7 +71,10 @@ const FORWARD = 0.2;
 // shoulders and turned SHOULDERS[2] out round the neck; lift, as running with the arms held still
 // up over the head (UP_ARM), holding something up; steer, as ride with the legs still and the
 // arms opened out (STEER), as to a wide steering wheel; cheer, standing a little astride, the arms
-// up over the head (UP_ARM), opened out (CHEER) and swaying together (SWAY).
+// up over the head (UP_ARM), opened out (CHEER) and swaying together (SWAY); straddle, sitting
+// astride, the legs STRADDLE[0] radians ahead and STRADDLE[1] out to either side, hanging, the
+// arms STRADDLE[2] ahead and its phase more, turned in about the shoulders up to STRADDLE[3] the
+// further they reach on, fully from STRADDLE[4] of it.
 const POSES = [
   "stand",
   "walk",
@@ -96,7 +102,9 @@ const POSES = [
   "lift",
   "steer",
   "cheer",
+  "straddle",
 ];
+const STRADDLE = [1, 0.6, 0.4, 0.3, 0.5];
 const SHOULDERS = [0.6, 1.2, 0.6];
 const CRUTCH = [0.2, 0.3];
 const CAST = 0.3;
@@ -108,6 +116,21 @@ const LIE = 0.12;
 // rolling), the arms of one sitting in it (walking, pushing the rims: ROW radians ahead, either way,
 // strokes per turn of the wheels).
 export const PIVOTS = [0.9, 1.41, 0.34, 0.34, 1.15];
+// Meters up the knees bend, as built, and where the feet push, on the soles under the balls of the
+// feet (FOOT: [y, z]). Pedalling (ride, trike), the feet stand on their pedals round CRANKS: per
+// pose its [y, z, radius] in a body's frame, the radians its pedals are turned there (the rider's
+// lean back), how far their tops are above their middles and how much wider apart the legs are, on
+// to their pedals and clear of the frame, where the bikes (src/bike.js) put them.
+export const KNEE = 0.5;
+const FOOT = [0, 0.08];
+export const CRANKS = {
+  ride: [0.378, 0.436, 0.145, -0.25, 0.016, 0.03],
+  trike: [0.626, 0.607, 0.156, -0.1, 0.022, 0.045],
+};
+// The thigh's and (from the knee to FOOT) the shin's lengths, and the radians FOOT is ahead of the
+// shin's line.
+const [THIGH, SHIN] = [PIVOTS[0] - KNEE, Math.hypot(KNEE - FOOT[0], FOOT[1])];
+const BALL = Math.atan2(FOOT[1], KNEE - FOOT[0]);
 // Meters up the hanging arms end, at the hands (every body's but night's).
 export const HAND_Y = 0.87;
 // Where a point of an arm, y meters up and z ahead as built, is with the arm turned a radians
@@ -168,9 +191,10 @@ export const TOSS = 1.5;
 export const TWIST = 0.4;
 
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-// A part at [x, y, z] in a color slot; limb: ±1 a leg, ±2 an arm (±2.5 its forearm, which piping
-// bends up), ±3 a dog's leg, 4 a wheelchair's wheel, 5 an arm in a wheelchair, the sign its side (or for a dog's leg its
-// pair, the diagonal ones moving together); shown only with one of these options, if any given.
+// A part at [x, y, z] in a color slot; limb: ±1 a leg (±1.5 its shin and shoe, which pedalling
+// bends back), ±2 an arm (±2.5 its forearm, which piping bends up), ±3 a dog's leg, 4 a
+// wheelchair's wheel, 5 an arm in a wheelchair, the sign its side (or for a dog's leg its pair,
+// the diagonal ones moving together); shown only with one of these options, if any given.
 function piece(geometry, slot, [x, y, z], limb = 0, options = []) {
   const g = geometry.toNonIndexed();
   g.deleteAttribute("normal");
@@ -186,8 +210,14 @@ function piece(geometry, slot, [x, y, z], limb = 0, options = []) {
 const heads = (y) => [
   piece(box(0.24, 0.08, 0.27), "hair", [0, y + 0.02, -0.01], 0, ["hair", "long"]),
   piece(box(0.22, 0.4, 0.08), "hair", [0, y - 0.17, -0.14], 0, ["long"]),
+  // Under a cap: closed round the back of the head and up into the cap, a little narrower.
+  piece(box(0.23, 0.39, 0.08), "hair", [0, y - 0.195, -0.145], 0, ["longcap"]),
+  ...[-1, 1].map((s) =>
+    piece(box(0.04, 0.14, 0.18), "hair", [s * 0.095, y - 0.07, -0.06], 0, ["longcap"]),
+  ),
   piece(box(0.24, 0.08, 0.27), "hat", [0, y + 0.02, -0.01], 0, ["cap", "backcap"]),
-  piece(box(0.2, 0.02, 0.12), "hat", [0, y - 0.01, 0.17], 0, ["cap"]),
+  piece(box(0.24, 0.11, 0.27), "hat", [0, y + 0.035, -0.01], 0, ["longcap"]), // higher
+  piece(box(0.2, 0.02, 0.12), "hat", [0, y - 0.01, 0.17], 0, ["cap", "longcap"]),
   piece(box(0.2, 0.02, 0.12), "hat", [0, y - 0.01, -0.19], 0, ["backcap"]),
   piece(box(0.25, 0.14, 0.27), "hat", [0, y + 0.03, -0.01], 0, ["beanie"]),
 ];
@@ -267,13 +297,22 @@ const stroller = (parts) =>
     ...parts,
   ]);
 
+// A leg w wide and d deep from bottom up to the hip, at x on side s (its shoe the shin's, 1.5 * s),
+// in two at the knee (KNEE), so the shin bends whole (pedalling), the thigh reaching on over it
+// by half its depth, so it covers the bent knee.
+const leg = (w, d, bottom, x, s) => [
+  piece(box(w, PIVOTS[0] - KNEE + d / 2, d), "bottom", [x, (PIVOTS[0] + KNEE - d / 2) / 2, 0], s),
+  piece(box(w, KNEE - bottom, d), "bottom", [x, (KNEE + bottom) / 2, 0], 1.5 * s),
+];
+// Numbers as GLSL floats, listed.
+const floats = (values) => values.map((v) => v.toFixed(3)).join(", ");
 // The bodies, facing +z, standing on y = 0.
 const BODIES = {
   // Trousers, a T-shirt, bare arms.
   man: mergeGeometries([
     ...[-1, 1].flatMap((s) => [
-      piece(box(0.14, 0.08, 0.28), "shoes", [s * 0.1, 0.04, 0.03], s),
-      piece(box(0.16, 0.82, 0.18), "bottom", [s * 0.1, 0.49, 0], s),
+      piece(box(0.14, 0.08, 0.28), "shoes", [s * 0.1, 0.04, 0.03], 1.5 * s),
+      ...leg(0.16, 0.18, 0.08, s * 0.1, s),
       piece(box(0.13, 0.2, 0.15), "top", [s * 0.28, 1.39, 0], 2 * s),
       // The bare arm in two at the elbow (ELBOW), so the forearm bends whole (piping), the upper
       // reaching on over it by half its depth, so it covers the bent elbow.
@@ -295,8 +334,8 @@ const BODIES = {
   // Slimmer and smaller: trousers or a long dress, a T-shirt, bare arms.
   woman: mergeGeometries([
     ...[-1, 1].flatMap((s) => [
-      piece(box(0.11, 0.07, 0.24), "shoes", [s * 0.085, 0.035, 0.03], s),
-      piece(box(0.13, 0.83, 0.15), "bottom", [s * 0.085, 0.48, 0], s),
+      piece(box(0.11, 0.07, 0.24), "shoes", [s * 0.085, 0.035, 0.03], 1.5 * s),
+      ...leg(0.13, 0.15, 0.065, s * 0.085, s),
       piece(box(0.11, 0.18, 0.13), "top", [s * 0.235, 1.38, 0], 2 * s),
       piece(
         box(0.085, 1.29 - ELBOW + 0.05, 0.1),
@@ -492,6 +531,7 @@ material.onBeforeCompile = (shader) => {
           : pose == 24 ? (limb == 2 ? -${STEER[0]} : -0.4)
           : pose == 23 ? (limb == 2 ? -${UP_ARM} : -${RUN_LEG} * sin(phase) * side)
           : pose == 22 ? -(limb == 2 ? ${SHOULDERS[0]} : ${SHOULDERS[1]})
+          : pose == 26 ? -(limb == 2 ? ${STRADDLE[2].toFixed(2)} + phase : ${STRADDLE[0].toFixed(2)})
           : pose >= 19 ? (limb == 2 ? (pose == 19 ? -${PUSH}
               : -${CRUTCH[0]} - (pose == 20 ? ${CRUTCH[1]} * sin(phase) : 0.0))
             : pose == 19 ? 0.0 : side > 0.0 ? -${CAST} : pose == 20 ? ${LEG} * sin(phase) : 0.0)
@@ -507,8 +547,8 @@ material.onBeforeCompile = (shader) => {
           : pose == 4 && limb == 2 ? -1.6 - 0.8 * sin(t * 4.0 + phase + side * 1.6)
           : pose == 4 ? 0.3 * sin(t * 4.0 + phase) * side
           : pose == 5 ? -1.5708
-          : pose == 7 ? (limb == 2 ? -1.1 : -0.4 + 0.3 * sin(phase) * side)
-          : pose == 8 ? (limb == 2 ? -1.0 : -1.1 + 0.25 * sin(phase) * side)
+          : pose == 7 ? (limb == 2 ? -${RIDE_ARM} : 0.0)
+          : pose == 8 ? (limb == 2 ? -1.0 : 0.0)
           : pose == 9 && limb == 2 ? (side < 0.0 ? -float(${TOSS_ARM[0]}) - ${TOSS_ARM[1]} * sin(t * ${TOSS} + phase) : -0.3)
           : pose == 9 ? -1.5708
           : pose == 12 ? (limb == 2 ? -1.5708 : 0.2 * sin(t * 2.0 + phase) * side)
@@ -528,22 +568,45 @@ material.onBeforeCompile = (shader) => {
           transformed.yz = vec2(e.x * cos(b) - e.y * sin(b), e.x * sin(b) + e.y * cos(b))
             + vec2(${PIPE_ARMS[0]}, 0.0);
         }
+        if ((pose == 7 || pose == 8) && limb == 1) {
+          // Pedalling: the thigh turned and the shin bent at the knee so the foot stands on its
+          // pedal.
+          bool bike = pose == 7;
+          vec4 crank = bike ? vec4(${floats(CRANKS.ride.slice(0, 4))}) : vec4(${floats(CRANKS.trike.slice(0, 4))});
+          float top = bike ? ${CRANKS.ride[4].toFixed(3)} : ${CRANKS.trike[4].toFixed(3)};
+          transformed.x += side * (bike ? ${CRANKS.ride[5].toFixed(3)} : ${CRANKS.trike[5].toFixed(3)});
+          float th = phase + crank.w;
+          vec2 foot = crank.xy + vec2(top, 0.0) + side * crank.z * vec2(cos(th), sin(th))
+            - vec2(pivot, 0.0);
+          float thigh = ${THIGH.toFixed(3)}, shin = ${SHIN.toFixed(3)};
+          float d = clamp(length(foot), abs(thigh - shin) + 0.001, thigh + shin - 0.001);
+          a = atan(-foot.y, -foot.x) - acos((thigh * thigh + d * d - shin * shin) / (2.0 * thigh * d));
+          if (abs(piece.y) > 1.25) {
+            float b = 3.14159 - acos((thigh * thigh + shin * shin - d * d) / (2.0 * thigh * shin))
+              + ${BALL.toFixed(3)};
+            vec2 k = transformed.yz - vec2(${KNEE.toFixed(3)}, 0.0);
+            transformed.yz = vec2(k.x * cos(b) - k.y * sin(b), k.x * sin(b) + k.y * cos(b))
+              + vec2(${KNEE.toFixed(3)}, 0.0);
+          }
+        }
         vec2 p = transformed.yz - vec2(pivot, 0.0);
         if (pose == 12 && limb == 2) p *= ${REACH_ARMS}; // swimming: reaching far to the bag
         transformed.yz = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a))
           + vec2(pivot, 0.0);
-        if (pose == 24 && limb == 2) {
-          // Opened out about the shoulder.
-          float b = side * ${STEER[1]};
+        if ((pose == 24 || pose == 26) && limb == 2) {
+          // Opened out (or straddling, in) about the shoulder.
+          float b = side * (pose == 24 ? ${STEER[1]}
+            : -${STRADDLE[3].toFixed(2)} * clamp(phase / ${STRADDLE[4].toFixed(2)}, 0.0, 1.0));
           vec2 joint = vec2(side * 0.2, 0.0);
           vec2 q = transformed.xz - joint;
           transformed.xz = joint + vec2(q.x * cos(b) + q.y * sin(b), q.y * cos(b) - q.x * sin(b));
         }
-        if (pose == 6 || pose == 25) {
+        if (pose == 6 || pose == 25 || pose == 26 && limb == 1) {
           // Out to its side in the body's plane, about the shoulder or hip of a slim body (the
-          // arms of one cheering raised, so turned the other way).
+          // arms of one cheering raised, so turned the other way; the legs of one straddling).
           float spread = 0.5 - 0.5 * cos(t * 1.5 + phase);
-          float b = pose == 25
+          float b = pose == 26 ? side * ${STRADDLE[1].toFixed(2)}
+            : pose == 25
             ? (limb == 2 ? ${SWAY[0]} * sin(t * ${SWAY[1]} + phase) - side * ${CHEER[0]}
               : side * ${CHEER[1]})
             : side * (limb == 2 ? 0.2 + 2.2 * spread : 0.05 + 0.45 * spread);
@@ -571,7 +634,7 @@ material.onBeforeCompile = (shader) => {
       if (int(more.w + 0.5) == 10 || int(more.w + 0.5) == 17)
         transformed.y += ${BOUNCE} * abs(sin(phase));
       if (int(more.w + 0.5) == 9) {
-        if (abs(piece.y) != 1.0) {
+        if (int(abs(piece.y)) != 1) {
           // All but the legs back about the hips.
           float l = ${LEAN};
           vec2 q = transformed.yz - vec2(${PIVOTS[0]}, 0.0);

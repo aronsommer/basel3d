@@ -859,6 +859,7 @@ body:not([data-mode="loading"]) #loading-icon,
 body[data-mode="loading"] #menu,
 body:not([data-mode="ride"]) #off,
 body:not([data-mode="orbit"]) #walk,
+body[data-streetmap] #walk,
 body:not([data-mode="orbit"]) #north,
 body[data-mode="loading"] #counter {
   display: none;

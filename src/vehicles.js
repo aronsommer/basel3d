@@ -76,8 +76,8 @@ export function tramCar() {
 
 // Train cars as tramCar, 3 m wide, on bogies, with dark ends (gangways) and a light roof. The first
 // car has a pantograph and the three headlights of Swiss trains, the last one tail lights.
-// Coaches after the SBB: a window band, a red stripe below it, a door at each end per side; goods
-// wagons: closed, with a sliding door per side.
+// Coaches after the SBB: a window band, a red stripe below it between the doors, a door at each
+// end per side; goods wagons: closed, with a sliding door per side.
 export function trainCar(goods) {
   const w = 1.5;
   return mergeGeometries([
@@ -91,7 +91,7 @@ export function trainCar(goods) {
       ? [block(-w - 0.02, 0.25, -0.12, w + 0.02, 0.95, 0.12, LIGHT)]
       : [
           block(-w - 0.02, 0.55, -0.41, w + 0.02, 0.82, 0.41, GLASS),
-          block(-w - 0.02, 0.45, -0.5, w + 0.02, 0.5, 0.5, 0xc8102e),
+          block(-w - 0.02, 0.45, -0.425, w + 0.02, 0.5, 0.425, 0xc8102e), // between the doors
           ...[-1, 1].map((s) =>
             block(-w - 0.02, 0.24, s * 0.45 - 0.025, w + 0.02, 0.82, s * 0.45 + 0.025, GLASS),
           ),

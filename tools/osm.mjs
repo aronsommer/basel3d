@@ -33,6 +33,26 @@ export function osmElements() {
   return overpass(query, OSM_FILE);
 }
 
+// Joins a multipolygon's member ways into rings by matching end points.
+export function joinRings(lines) {
+  const open = lines.map((l) => l.slice());
+  const same = (a, b) => a.lat === b.lat && a.lon === b.lon;
+  const result = [];
+  while (open.length) {
+    let ring = open.pop();
+    for (let i = 0; i < open.length && !same(ring[0], ring.at(-1)); i++) {
+      const l = open[i];
+      if (same(ring.at(-1), l[0])) ring = ring.concat(l.slice(1));
+      else if (same(ring.at(-1), l.at(-1))) ring = ring.concat(l.slice(0, -1).reverse());
+      else continue;
+      open.splice(i, 1);
+      i = -1; // start over with the longer ring
+    }
+    result.push(ring);
+  }
+  return result;
+}
+
 // WGS84 → LV95 [E, N] with swisstopo's approximate formulas (about 1 m).
 export function toLV95({ lat, lon }) {
   const p = (lat * 3600 - 169028.66) / 10000;

@@ -1,7 +1,7 @@
 // The museum on two empty industrial sites in Klybeck, by Novartis, and round them: every kind
 // placed in the city (INVENTORY.md), built by the same code there, each with its id on a plate on
 // the ground (createLabels): all one can drive or fly oneself (AT) on a parking east of
-// the people's site, the dinosaur among them; on the southern site the catalog's other kinds
+// the people's site, the dinosaur among them, the unicorn and the cargo bike north of it; on the southern site the catalog's other kinds
 // (exhibitsOf); east of it an airliner and beyond it the
 // Rega's helicopters on their pads, the attack helicopter circling high over them; north of it
 // the jet and the UFO; on the Rhine east of it the boats, the serpent, a ferry, the ships and
@@ -157,6 +157,9 @@ const AT = {
   V7: [spot(8, back(8, 2))],
   V8: [spot(9, back(9, 2))],
   V9: [spot(11, point(47.581937, 7.581548))],
+  // North of the parking, side by side, facing west.
+  V19: [{ ...point(47.582205, 7.581141), heading: -1.684 }],
+  V20: [{ ...point(47.582193, 7.581313), heading: -1.684 }],
   ...(() => {
     const at = ([lat, lon]) => [{ ...point(lat, lon), heading: UPSTREAM }];
     return { V15: at(BOATS[0]), V16: at(BOATS[1]) };
@@ -180,7 +183,7 @@ const IN_PLACE = { V17: 12, L2: 70 };
 // heading; one if it keeps to no place), each marked museum (for makers laying it out otherwise
 // there), if one drives or flies it (V) at its place in AT, else on the next free spot; else on
 // the site of the scenes (SCENES; LAYOUT, the animals' groups ZOO: meters west and south of its
-// middle, its label's meters south of it) or, not there, in a row SCENES_ROW meters south of the
+// middle, its label's meters south of it; or at ZOO_AT) or, not there, in a row SCENES_ROW meters south of the
 // vehicles' site's middle, from SCENE_FROM meters west (east negative) on east, SCENE meters apart;
 // in the order asked, all facing south. Each one's label in LABELS (label): "id name", of a kind with more
 // variants "id-k name" (k from 1, in the order of its places), a group's name (animals) instead of
@@ -234,18 +237,23 @@ const ZOO_ROWS = [
     ["crocodile", 4.8, 3],
     ["monkeys", 3.1, 1.7],
   ],
-  [
-    ["penguins", 7.8, 7.3],
-    ["swans", 7.9, 6.7],
-    ["ducks", 5.8, 5.3],
-    ["geese", 6.4, 5.5],
-    ["wildcat", 1.5, 1],
-    ["lynx", 1.6, 1.5],
-    ["howling wolf", 2.1, 2],
-    ["wolf", 2.1, 1.9],
-  ],
-  [["wisents", 10.3, 6.2]],
 ];
+// The other groups in a third row, where the Transform tool put them (WGS84).
+const ZOO_AT = {
+  penguins: [47.577716, 7.578741],
+  swans: [47.577717, 7.579038],
+  ducks: [47.577702, 7.579307],
+  geese: [47.57769, 7.579548],
+  wildcat: [47.577674, 7.579744],
+  lynx: [47.57767, 7.579862],
+  "howling wolf": [47.577667, 7.579981],
+  wolf: [47.577663, 7.580112],
+  wisents: [47.577672, 7.580296],
+  "gray herons": [47.577692, 7.58049],
+  "great egrets": [47.577697, 7.580637],
+  cormorants: [47.577696, 7.580743],
+  "white roe deer": [47.577699, 7.580865],
+};
 const [ZOO_FROM, ZOO_ROW, GAP, LABEL_BEYOND, PLATE] = [40, 38, 3, 3.5, 7];
 const ZOO = Object.fromEntries(
   ZOO_ROWS.flatMap((row, r) => {
@@ -275,12 +283,14 @@ function label(text, x, z, more) {
   const [lx, lz] = at ? fromWGS84(...at) : [x, z];
   LABELS.push({ text, x: lx, z: lz, ...more });
 }
-// Places, but none within APART meters of one kept before, so a group gets one pin.
+// Places in the city, but none within APART meters of one kept before, so a group gets one pin.
 const APART = 30;
 const apart = (places) =>
   places.reduce(
     (kept, { x, z }) =>
-      kept.some((k) => Math.hypot(k.x - x, k.z - z) < APART) ? kept : [...kept, { x, z }],
+      x === undefined || kept.some((k) => Math.hypot(k.x - x, k.z - z) < APART)
+        ? kept
+        : [...kept, { x, z }],
     [],
   );
 // [x, z] d meters ahead of a place ({ x, z, heading }).
@@ -323,6 +333,11 @@ export function exhibitsOf(id, name, places) {
     if (fixed || id.startsWith("V")) {
       const at = { ...museum, ...(fixed ?? spot(SPOTS.findIndex((_, s) => !taken.has(s)))) };
       label(text, ...ahead(at, AHEAD), more);
+      return at;
+    }
+    if (rest.group in ZOO_AT) {
+      const at = { ...point(...ZOO_AT[rest.group]), heading: SCENES.heading, ...museum };
+      label(text, at.x, at.z, more); // where LABEL_AT has it
       return at;
     }
     const layout = LAYOUT[id] ?? ZOO[rest.group];

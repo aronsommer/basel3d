@@ -26,6 +26,7 @@ The converters download their raw data once into `data/` (not in git) and then u
 | Bridges                                         | Kanton Basel-Stadt, 3D bridges of the Amtliche Vermessung; the rest from swissTLM3D | `bsbridges.mjs`, `bridges.mjs`                   |
 | Map, routes                                     | OpenStreetMap, via the Overpass API                                                 | `map.mjs`, `paths.mjs`, `walks.mjs`, `ships.mjs` |
 | Names                                           | OpenStreetMap, via the Overpass API; landmarks' names by hand                       | `names.mjs`                                      |
+| Street map (in the menu)                        | OpenStreetMap, via the Overpass API                                                 | `streetmap.mjs`                                  |
 | Basiliskbrunnen                                 | IWB, list of fountains (data.bs.ch, dataset 100008)                                 | `sites.mjs`                                      |
 | Ferries                                         | OpenStreetMap, via the Overpass API                                                 | `sites.mjs`                                      |
 
