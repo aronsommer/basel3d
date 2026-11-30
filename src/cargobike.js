@@ -107,7 +107,7 @@ const GIRL = {
 const CADENCE = 5; // radians a second the pedals turn while it speeds up, the motor helping
 const SPIN = 0.2; // radians a wheel is shown turning per frame at most
 // Radians it leans into a turn and its tail slides out at most, from FIRM m/s on.
-const [ROLL, SLIDE, FIRM] = [0.35, 0.12, 6];
+const [ROLL, SLIDE, FIRM] = [0.26, 0.12, 6];
 // Boosting, eased to it EASE times a second: the view KICK degrees wider; the rings RING more bright
 // at top speed.
 const [EASE, RING, KICK] = [4, 0.4, 10];
@@ -128,8 +128,8 @@ const STERN = (() => {
 const [LIGHT, DIM] = [0.16, 0.5];
 const BROAD = LIGHT * Math.cos(STERN.turn);
 const SPEC = {
-  max: 22,
-  back: 2,
+  max: 28,
+  back: 5,
   accelerate: 12,
   brake: 20,
   roll: 2,
@@ -143,11 +143,14 @@ const SPEC = {
 };
 const BOOST = { ...SPEC, max: 40, accelerate: 30 };
 // The camera's eye and where it looks, following behind and close behind the girl, in its frame;
-// following, it swings out SWAY radians at most as it turns, back behind LAG times a second, and
-// falls back PULL times as far more at top speed.
+// following, it swings out SWAY radians at most as it turns, back behind LAG times a second (BACK
+// times steering let go), and falls back PULL times as far more at top speed. Hidden from there, it
+// is seen from close behind till HOLD seconds after; between the two the view eases NEAR times a
+// second.
 const BEHIND = { eye: [0, 4.5, -8], ahead: [0, 0.6, 5] };
 const EYES = { eye: [0, 2.6, -6], ahead: [0, 0.2, 2.5] };
-const [SWAY, LAG, PULL] = [0.8, 1.5, 0.35];
+const [SWAY, LAG, BACK, PULL] = [0.8, 1.5, 4, 0.35];
+const [HOLD, NEAR] = [1, 6];
 
 // A tube of radius r from one point to another.
 const UP = new THREE.Vector3(0, 1, 0);
@@ -468,9 +471,11 @@ export function createCargoBikes(places, boost, world) {
     const driving = createDriving(place, spec, world);
     const s = driving.state;
     const [eye, ahead] = [[...BEHIND.eye], [...BEHIND.ahead]];
+    const from = new THREE.Vector3();
     // s.rolled at the last frame; the pedals' radians; its heading at the last frame and radians
-    // the following camera is turned off behind it; how far boosting shows (0 to 1).
-    let [rolled, pedals, heading, swing, up] = [0, 0, 0, 0, 0];
+    // the following camera is turned off behind it; how far boosting shows and the view is near (0
+    // to 1); seconds it stays near.
+    let [rolled, pedals, heading, swing, up, near, hold] = [0, 0, 0, 0, 0, 0, 0];
 
     // Driven by input (createDriving), else in its place.
     function update(seconds, dt, input) {
@@ -506,16 +511,21 @@ export function createCargoBikes(places, boost, world) {
       bike.fov = KICK * up;
       // Following: left behind as it turns, the way it faced.
       swing = input ? THREE.MathUtils.clamp(swing + s.heading - heading, -SWAY, SWAY) : 0;
-      swing *= 1 - Math.min(1, LAG * dt);
+      swing *= 1 - Math.min(1, THREE.MathUtils.lerp(BACK, LAG, Math.abs(s.turn)) * dt);
       heading = s.heading;
-      if (input?.stop) eye.splice(0, 3, ...EYES.eye);
-      else {
-        const far = 1 + (PULL * Math.max(0, s.speed)) / BOOST.max;
-        const [x, y, z] = BEHIND.eye;
-        const [c, n] = [Math.cos(swing), Math.sin(swing)];
-        eye.splice(0, 3, (x * c - z * n) * far, y * far, (x * n + z * c) * far);
+      const far = 1 + (PULL * Math.max(0, s.speed)) / BOOST.max;
+      const [x, y, z] = BEHIND.eye;
+      const [c, n] = [Math.cos(swing), Math.sin(swing)];
+      const behind = [(x * c - z * n) * far, y * far, (x * n + z * c) * far];
+      from.fromArray(behind).applyMatrix4(group.matrixWorld);
+      at.set(0, 1, 0).applyMatrix4(group.matrixWorld);
+      hold = input && !input.stop && world.hides(from, at) ? HOLD : Math.max(0, hold - dt);
+      const goal = input?.stop || hold > 0 ? 1 : 0;
+      near = input ? near + (goal - near) * Math.min(1, NEAR * dt) : 0;
+      for (let k = 0; k < 3; k++) {
+        eye[k] = THREE.MathUtils.lerp(behind[k], EYES.eye[k], near);
+        ahead[k] = THREE.MathUtils.lerp(BEHIND.ahead[k], EYES.ahead[k], near);
       }
-      ahead.splice(0, 3, ...(input?.stop ? EYES : BEHIND).ahead);
     }
     const bike = { group, material, update, half: SPEC.half, width: SPEC.width, eye, ahead };
     // Its rear wheel alone splashes (src/splash.js), so none flies through it from the front: ahead

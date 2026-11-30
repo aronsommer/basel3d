@@ -1001,6 +1001,7 @@ const world = {
   },
   blocked: (from, to) => structures.wall(from, to),
   intoArea,
+  hides,
 };
 // The places ({ x, z, heading: radians from south towards east }) on the bridge or ground there.
 const parked = (places) =>
@@ -2923,17 +2924,17 @@ function vehicleAt(clientX, clientY, reach = 0) {
     }
   return null;
 }
-// Whether the terrain (looked up every SIGHT meters), a building or a bridge is between the camera
-// and a point.
+// Whether the terrain (looked up every SIGHT meters), a building or a bridge is between two points,
+// and between the camera and one.
 const SIGHT = 5; // meters
 const sight = new THREE.Vector3();
-function hidden(point) {
-  const length = camera.position.distanceTo(point);
+function hides(from, to) {
+  const length = from.distanceTo(to);
   for (let d = SIGHT; d < length; d += SIGHT)
-    if (sight.lerpVectors(camera.position, point, d / length).y < heightAt(sight.x, sight.z))
-      return true;
-  return structures.between(camera.position, point);
+    if (sight.lerpVectors(from, to, d / length).y < heightAt(sight.x, sight.z)) return true;
+  return structures.between(from, to);
 }
+const hidden = (point) => hides(camera.position, point);
 // The { ride, vehicle } at a screen point, if visible: not in a tunnel under the terrain or
 // behind a building or bridge; not the one ridden.
 function vehicleOn(clientX, clientY) {
