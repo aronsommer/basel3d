@@ -3047,6 +3047,7 @@ addEventListener("resize", () => {
 // a move keeps it, and not when the view did not move, so it does not creep by rounding; read at
 // the start and when the URL changes.
 const VIEW_EVERY = 500;
+const HASH_KEY = "basel3d.lastHash"; // the hash writeView last wrote
 // Camera distance (meters) <-> web map zoom at a latitude, for the window's height.
 const EARTH = 40075016.686; // meters around the equator
 const perZoom = (lat) =>
@@ -3090,6 +3091,9 @@ function writeView(time) {
   const hash = `#map=${zoom.toFixed(2)}/${lat.toFixed(6)}/${lon.toFixed(6)}/${bearing}/${pitch}`;
   [viewShown, viewWritten] = [shown, time];
   if (hash !== location.hash) history.replaceState(null, "", hash);
+  try {
+    localStorage.setItem(HASH_KEY, hash);
+  } catch {} // storage blocked
 }
 addEventListener("hashchange", readView);
 // Puts the view looking straight down on all of the museum (src/museum.js, OVERVIEW), north up,
@@ -3112,7 +3116,11 @@ function switchMuseum() {
   toggleMuseum();
 }
 
-// Start where the URL says, else above the city, looking at the Münster.
+// Start where the URL says, else at the last view in this browser (null, if none, leaves the URL
+// as it is), else above the city, looking at the Münster.
+try {
+  if (!location.hash) history.replaceState(null, "", localStorage.getItem(HASH_KEY));
+} catch {} // storage blocked
 if (!readView()) {
   orbit.target.set(537, heightAt(537, 99) + CENTER, 99);
   camera.position.copy(orbit.target).add(new THREE.Vector3(-1500, 1400, 2200));
