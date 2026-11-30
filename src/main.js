@@ -85,7 +85,8 @@ import {
 document.fonts.load('12px "Inter"');
 
 const FLING_FRICTION = 3; // per second: how fast the view stops gliding after a drag
-const CENTER = 2; // meters the view's center (turned round, zoomed to) is above the terrain
+const CENTER = 1; // meters the view's center (turned round, zoomed to) is above the terrain
+const CLEARANCE = 0.3; // meters the camera at least is above it
 const FOLLOW = 4; // per second: how fast the view's center follows the terrain's height
 const TREE_DETAIL = 300; // meters from a chunk within which its trees get a trunk and a rounder crown
 // Meters from a chunk beyond which its trees are only a three-sided cone, and fewer further away.
@@ -216,7 +217,7 @@ const camera = new THREE.PerspectiveCamera(FOV);
 const orbit = new MapControls(camera, renderer.domElement);
 orbit.enableDamping = true;
 orbit.maxPolarAngle = 1.45;
-orbit.minDistance = 3;
+orbit.minDistance = 0.5;
 // Fits the camera to the window: the farthest zoom shows the whole area from above, with a margin,
 // and the camera sees from there to the area's far corner.
 function fitCamera() {
@@ -3033,12 +3034,14 @@ function updateOrbit(dt) {
   lastTarget.copy(orbit.target);
   camera.position.y = Math.max(
     camera.position.y,
-    heightAt(camera.position.x, camera.position.z) + 1,
+    heightAt(camera.position.x, camera.position.z) + CLEARANCE,
   );
   // Less than 1 m close up, so nothing is cut off; more from far away, against flicker.
   const r = camera.position.distanceTo(orbit.target);
   camera.near = Math.max(Math.min(r / 10, 1), r / 1000);
   camera.updateProjectionMatrix();
+  // Scrolling zooms up to twice as fast close up; dragging and touch as usual.
+  orbit.zoomSpeed = pointers.size ? 1 : 1 + 50 / (50 + r);
 }
 
 SCREEN.value = innerHeight; // for the street map's lines (src/streetmap.js)
