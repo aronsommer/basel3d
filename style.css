@@ -523,14 +523,16 @@ body[data-paused] #tag {
     display: none;
   }
 }
-/* One grid for all entries, as narrow as three in a row (triples) need: two in a row (pairs) the
-   first and the rest; the tram lines and the lines across all columns. */
+/* One grid for all entries: three in a row (triples), two in a row (pairs) the first and the rest;
+   the tram lines and the lines across all columns. Below the first, third and fifth of the tram
+   lines' five columns, each --column wide but the last; two hold "Swimmers". */
 #entries {
+  --column: 36px;
   display: grid;
-  grid-template-columns: repeat(3, auto);
+  grid-template-columns: repeat(2, calc(2 * var(--column) + 8px)) auto;
   justify-content: start;
   align-items: center;
-  column-gap: 16px;
+  column-gap: 8px;
 }
 #entries > hr,
 #tram-lines,
@@ -568,11 +570,11 @@ body[data-paused] #tag {
 #menu .triples {
   display: contents;
 }
-/* "Trams", then the tram lines in even columns, as many as fit in the menu's width. */
+/* "Trams" across two of five columns, then the tram lines. */
 #tram-lines {
   contain: inline-size;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  grid-template-columns: repeat(4, var(--column)) auto;
   column-gap: 8px;
   font-variant-numeric: tabular-nums;
 }

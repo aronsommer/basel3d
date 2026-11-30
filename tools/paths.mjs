@@ -230,6 +230,20 @@ function route(e, target, then) {
 // with its parts: from which node of the ring on each line runs.
 function lines() {
   const byId = new Map(ways.map((way) => [way.id, way]));
+  // Of a roundabout, a closed way, only from node `from` on to where the next way leaves it; null if
+  // it is none or entered and left at the same node.
+  const arc = (way, from, next) => {
+    if (way[0] !== way.at(-1)) return null;
+    const circle = way.slice(0, -1);
+    const [i, j] = [from, [next[0], next.at(-1)].find((id) => circle.includes(id))].map((id) =>
+      circle.indexOf(id),
+    );
+    if (i < 0 || j < 0 || i === j) return null;
+    return [...circle.slice(i), ...circle.slice(0, i)].slice(
+      0,
+      ((j - i + circle.length) % circle.length) + 1,
+    );
+  };
   // The stretches inside the area of a relation: runs of node ids.
   const stretches = (relation) => {
     const members = relation.members
@@ -242,7 +256,7 @@ function lines() {
       const joinsNext = (id) => id === next[0] || id === next.at(-1);
       const turned =
         last === way.at(-1) || (last !== way[0] && !joinsNext(way.at(-1)) && joinsNext(way[0]));
-      const ordered = turned ? way.toReversed() : way;
+      const ordered = arc(way, last, next) ?? (turned ? way.toReversed() : way);
       ids.push(...(ordered[0] === last ? ordered.slice(1) : ordered));
     });
     const runs = [[]];
