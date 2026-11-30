@@ -104,7 +104,8 @@ const GIRL = {
   hat: 0xff5fa8,
   head: "longcap",
 };
-const CADENCE = 5; // radians a second the pedals turn while it speeds up, the motor helping
+// Radians a second the pedals turn while it speeds up, the motor helping, and more per m/s.
+const [CADENCE, FASTER] = [2, 0.25];
 const SPIN = 0.2; // radians a wheel is shown turning per frame at most
 // Radians it leans into a turn and its tail slides out at most, from FIRM m/s on.
 const [ROLL, SLIDE, FIRM] = [0.26, 0.12, 6];
@@ -494,7 +495,7 @@ export function createCargoBikes(places, boost, world) {
         wheel.rotation.x += THREE.MathUtils.clamp(turned / r, -SPIN, SPIN);
       steered.rotation.y = s.steer;
       handlebar.rotation.y = s.steer / 8; // little, its grips staying in her hands
-      if (steer?.climb > 0 && s.speed > 0) pedals += CADENCE * dt;
+      if (steer?.climb > 0 && s.speed > 0) pedals += (CADENCE + FASTER * s.speed) * dt;
       crank.rotation.x = pedals;
       girl.place(0, 0, ...RIDER, 0, pedals, SIZE, LEAN);
       up += ((boosting ? 1 : 0) - up) * Math.min(1, EASE * dt);
