@@ -26,14 +26,18 @@ const BLUE = 0x3d8bff;
 const TAIL = 0xff2020;
 // The axles' z (the rear clear of the girl's heels) and the wheels' radii, built with the middle
 // between the axles at MID.
-const [REAR, FRONT] = [-1.12, 2.6];
+const [REAR, FRONT] = [-1.12, 2.68];
 const MID = (REAR + FRONT) / 2;
 const [R_REAR, R_FRONT] = [0.33, 0.25];
 // The rear tire is FAT meters thick round (the front's 0.03), its rim as the front's: its axle
 // AXLE meters up, the tire on the ground.
 const FAT = 0.04;
 const AXLE = R_REAR - 0.06 + 2 * FAT;
-const HEAD = [0, 0.42, 2.48]; // the head tube's foot, where the fork turns
+// The head tube in line with the fork: its point y meters up, its foot (HEAD) where the fork turns,
+// clear of the tire, and where the frame meets it (NECK).
+const NECK = [0, 0.62, 2.46];
+const onFork = (y) => [0, y, FRONT + ((y - R_FRONT) * (NECK[2] - FRONT)) / (NECK[1] - R_FRONT)];
+const HEAD = onFork(0.51);
 const STEM = [0, 0.8, -0.2]; // where the handlebar's column turns
 // The body round the seats, from the stern to its front before the front wheel: [z, half its
 // width, its bottom's and top's y] along it.
@@ -43,6 +47,7 @@ const BODY = [
   [1.85, 0.5, 0.35, 0.5],
   [2.2, 0.42, 0.35, 0.52],
 ];
+const WALL = 0.025; // the body's walls' thickness, out from BODY
 // The parents in their seats, the father behind, lying back RECLINE radians, their hips SEAT meters
 // up: [z of the hips, size, radians the arms reach on ahead (his down to her seat's back's top,
 // hers relaxed)] each.
@@ -115,7 +120,7 @@ const [TRAIL, STEP, LENGTH] = [20, 0.2, 3.5];
 const STERN = (() => {
   const [[z0, w0, bottom, top], [z1, w1]] = BODY;
   const [dx, dz] = [w1 - w0, z1 - z0];
-  const [out, along] = [0.008 / Math.hypot(dx, dz), 0.3];
+  const [out, along] = [(WALL + 0.008) / Math.hypot(dx, dz), 0.3];
   const at = [w0 + along * dx + out * dz, (bottom + top) / 2, z0 + along * dz - out * dx];
   return { at, turn: Math.atan2(-dz, dx) };
 })();
@@ -132,8 +137,8 @@ const SPEC = {
   spin: 0,
   react: 8,
   axles: FRONT - REAR,
-  half: 2.2,
-  width: 1,
+  half: 2.25,
+  width: 1.05,
 };
 const BOOST = { ...SPEC, max: 40, accelerate: 30 };
 // The camera's eye and where it looks, following behind and close behind the girl, in its frame;
@@ -200,20 +205,65 @@ const wheel = (r, tire = 0.03, sides = 5) => [
 ];
 // Parts merged and moved so that pivot is their origin.
 const around = (parts, [x, y, z]) => mergeGeometries(parts).translate(-x, -y, -z);
-// The body (BODY): its sides and floor, its stern and front.
+// The body (BODY): its floor and its walls, WALL thick.
 function body() {
-  const parts = BODY.slice(1).flatMap(([z, w, bottom, top], k) => {
-    const [z0, w0, bottom0, top0] = BODY[k];
-    return [
-      ...[-1, 1].map((s) =>
-        quad([s * w0, bottom0, z0], [s * w, bottom, z], [s * w, top, z], [s * w0, top0, z0], WHITE),
-      ),
-      quad([-w0, bottom0, z0], [w0, bottom0, z0], [w, bottom, z], [-w, bottom, z], GRAY),
-    ];
+  // Outward normals ([x, z]) of the stern, the sides at +x and the front.
+  const normals = [
+    [0, -1],
+    ...BODY.slice(1).map(([z, w], k) => {
+      const [dx, dz] = [w - BODY[k][1], z - BODY[k][0]];
+      return [dz / Math.hypot(dx, dz), -dx / Math.hypot(dx, dz)];
+    }),
+    [0, 1],
+  ];
+  // Per point of BODY the wall's edges at side s: inner bottom and top, outer top and bottom.
+  const edges = (s) =>
+    BODY.map(([z, w, bottom, top], k) => {
+      const [[ax, az], [bx, bz]] = [normals[k], normals[k + 1]];
+      const out = WALL / (1 + ax * bx + az * bz);
+      const [x, ox, oz] = [s * w, s * (w + out * (ax + bx)), z + out * (az + bz)];
+      return [
+        [x, bottom, z],
+        [x, top, z],
+        [ox, top, oz],
+        [ox, bottom, oz],
+      ];
+    });
+  const [right, left] = [edges(1), edges(-1)];
+  const ring = [...right, ...left.toReversed()];
+  return [
+    ...ring.flatMap((from, k) => {
+      const to = ring[(k + 1) % ring.length];
+      return from.map((p, i) => {
+        const j = (i + 1) % 4;
+        return quad(p, to[i], to[j], from[j], WHITE);
+      });
+    }),
+    ...right.slice(1).map(([p], k) => quad(left[k][0], right[k][0], p, left[k + 1][0], GRAY)),
+  ];
+}
+// The arch under the handlebar: one tube of radius r, mitered at its corners.
+function arch(r) {
+  const path = [
+    [0.22, 0.33],
+    [0.14, 0.8],
+    [-0.14, 0.8],
+    [-0.22, 0.33],
+  ];
+  // Across each stretch, in its plane.
+  const across = path.slice(1).map(([x, y], k) => {
+    const [dx, dy] = [x - path[k][0], y - path[k][1]];
+    return [-dy / Math.hypot(dx, dy), dx / Math.hypot(dx, dy)];
   });
-  for (const [z, w, bottom, top] of [BODY[0], BODY.at(-1)])
-    parts.push(quad([-w, bottom, z], [w, bottom, z], [w, top, z], [-w, top, z], WHITE));
-  return parts;
+  const geometry = new THREE.CylinderGeometry(r, r, 3, 6, 3, true); // a ring per point of path
+  const { position } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const k = Math.round(1.5 - position.getY(i));
+    const [[ax, ay], [bx, by]] = [across[Math.max(k - 1, 0)], across[Math.min(k, 2)]];
+    const out = position.getX(i) / (1 + ax * bx + ay * by);
+    position.setXY(i, path[k][0] + out * (ax + bx), path[k][1] + out * (ay + by));
+  }
+  return part(geometry, WHITE, [0, 0, STEM[2]]);
 }
 // A bucket seat for hips at y, z, lying back RECLINE radians: its pan and back, SEAT_WIDE meters
 // wide, wider than a man (0.44, src/people.js), so no side of theirs lies on another.
@@ -221,13 +271,14 @@ const SEAT_WIDE = 0.5;
 function bucket(y, z) {
   const [uy, uz] = [Math.cos(RECLINE), -Math.sin(RECLINE)]; // up along the back
   return [
-    box(SEAT_WIDE, y - 0.34, 0.46, RED, [0, (y + 0.34) / 2, z - 0.05]), // from under the floor
+    // From under the floor to under the thighs, where the hips' lowest edge is.
+    box(SEAT_WIDE, y - 0.39, 0.46, RED, [0, (y + 0.29) / 2, z - 0.05]),
     // Its back, its front 0.1 m behind the hips' line, so the backs sink into it a little rather
     // than lying just before it, flickering.
-    part(new THREE.BoxGeometry(SEAT_WIDE, 0.45, 0.08).rotateX(-RECLINE), RED, [
+    part(new THREE.BoxGeometry(SEAT_WIDE, 0.49, 0.08).rotateX(-RECLINE), RED, [
       0,
-      y + 0.24 * uy + 0.14 * uz,
-      z + 0.24 * uz - 0.14 * uy,
+      y + 0.22 * uy + 0.14 * uz,
+      z + 0.22 * uz - 0.14 * uy,
     ]),
   ];
 }
@@ -241,9 +292,8 @@ export function createCargoBikes(places, boost, world) {
       // From the rear axle wide of the tire and pedals: to the platform's end and up to the saddle.
       tube([s * 0.07, AXLE, REAR], [s * 0.22, 0.3, -0.3], 0.018, WHITE), // chainstay
       tube([s * 0.07, AXLE, REAR], [s * 0.07, 0.6, -0.72], 0.016, WHITE), // seat stay
-      tube([s * 0.14, 0.8, -0.2], [s * 0.22, 0.33, -0.2], 0.03, WHITE), // arch
       box(0.05, 0.1, 2.67, WHITE, [s * 0.22, 0.295, 1.035]), // platform rail, just under the floor
-      tube([s * 0.2, 0.33, 2.34], [0, 0.62, 2.46], 0.03, WHITE), // up to the head tube
+      tube([s * 0.2, 0.33, 2.36], NECK, 0.03, WHITE), // up to the head tube
     ]),
     // Thin and narrow by the pedals, so her shoes pass them.
     tube(BB, [0, 0.62, -0.7], 0.011, WHITE), // seat tube
@@ -251,17 +301,17 @@ export function createCargoBikes(places, boost, world) {
     tube([0, 0.62, -0.7], [0, 0.68, -0.73], 0.016, BLACK), // seat post
     box(0.12, 0.04, 0.2, BLACK, [0, 0.7, -0.75]), // saddle
     box(0.3, 0.08, 0.26, 0x3a3f47, [0, 0.31, -0.15]), // battery, between the rails
-    box(0.3, 0.05, 0.05, WHITE, [0, 0.8, -0.2]), // the arch's top
+    arch(0.03),
     tube(BB, [0, 0.32, -0.3], 0.011, WHITE), // down to the platform
     ...[-0.3, 2.36].map((z) => box(0.49, 0.1, 0.05, WHITE, [0, 0.295, z])), // platform ends
-    tube(HEAD, [0, 0.7, 2.46], 0.035, WHITE), // head tube
+    tube(HEAD, onFork(0.7), 0.035, WHITE), // head tube
     part(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 10).rotateZ(Math.PI / 2), BLACK, BB), // motor
     ...body(),
     ...PARENTS.flatMap(([z]) => bucket(SEAT, z)),
   ]);
   // Unlit, so they shine: the head and tail lights.
   const lit = mergeGeometries([
-    box(0.08, 0.05, 0.03, 0xffffff, [0, 0.62, 2.52]),
+    box(0.08, 0.05, 0.05, 0xffffff, [0, 0.62, 2.51]),
     box(0.12, 0.04, 0.03, TAIL, [0, 0.7, -0.86]),
   ]);
   // The stern's blue lights, apart: brighter boosting.
@@ -276,9 +326,12 @@ export function createCargoBikes(places, boost, world) {
     }),
   );
   const fork = around(
-    [-1, 1].map((s) =>
-      tube([s * 0.05, ...HEAD.slice(1)], [s * 0.05, R_FRONT, FRONT], 0.016, WHITE),
-    ),
+    [
+      tube([-0.066, ...HEAD.slice(1)], [0.066, ...HEAD.slice(1)], 0.02, WHITE), // crown
+      ...[-1, 1].map((s) =>
+        tube([s * 0.05, ...HEAD.slice(1)], [s * 0.05, R_FRONT, FRONT], 0.016, WHITE),
+      ),
+    ],
     HEAD,
   );
   // The handlebar across its column's top, its ends swept back to grips in her hands.
