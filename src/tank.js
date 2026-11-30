@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { glow, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { HEAD, TAIL, createLamps } from "./lamps.js";
 import { audio, fade } from "./sound.js";
 
 const TRACK = 1.45; // meters from the middle to each track's
@@ -58,7 +59,7 @@ function link(u) {
   return [END + BEND * Math.sin(front), 0.45 + BEND * Math.cos(front), front];
 }
 
-// One per place ({ x, y, z, heading }), each { group, material, update, half, width, train, aim,
+// One per place ({ x, y, z, heading }), each { group, material, update, half, width, lights, train, aim,
 // fire }; they share their geometries and all materials but their own (so one is highlighted
 // alone). boost(position): how much larger to draw one far away; world: as for createDriving
 // (src/drive.js).
@@ -122,11 +123,12 @@ export function createTanks(places, boost, world) {
     along(0.21, 0.7, OLIVE, 3.2),
     along(0.17, 0.35, DARK, 5.3),
   ]);
-  // Tail lights, unlit so they glow.
-  const lamps = mergeGeometries(
-    [-1, 1].map((x) => box([0.18, 0.1, 0.04], 0xff1a1a, [x * 0.95, 1.45, -3.52])),
+  const lamps = createLamps(
+    [-1, 1].flatMap((x) => [
+      [HEAD, [0.24, 0.16, 0.3], [x * 0.85, 1.3, 3.16]], // on the sloping front
+      [TAIL, [0.18, 0.1, 0.04], [x * 0.95, 1.45, -3.52]],
+    ]),
   );
-  const lampMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
   // A rubber rim round an olive disc with a dark cross and a light hub, so one sees it turn; its
   // axis along x.
   const wheel = mergeGeometries([
@@ -183,7 +185,8 @@ export function createTanks(places, boost, world) {
     barrel.add(new THREE.Mesh(gun, material), flash);
     // The links of both tracks: the left track's first.
     const links = new THREE.InstancedMesh(linkGeometry, material, 2 * LINKS);
-    group.add(new THREE.Mesh(hull, material), new THREE.Mesh(lamps, lampMaterial), turret, links);
+    const lights = lamps();
+    group.add(new THREE.Mesh(hull, material), ...lights.meshes, turret, links);
     // Seven a side, from the back to the front, on the bottom of the loop.
     const wheels = [-1, 1].flatMap((x) =>
       [...Array(7)].map((_, k) => {
@@ -208,6 +211,7 @@ export function createTanks(places, boost, world) {
     // Driven by input (createDriving), else in its place.
     function update(seconds, dt, input) {
       driving.step(dt, input);
+      lights.update(input);
       group.position.set(s.x, s.y, s.z);
       group.rotation.set(s.pitch, s.heading, 0);
       group.scale.setScalar(boost(group.position));
@@ -248,6 +252,7 @@ export function createTanks(places, boost, world) {
       update,
       half: SPEC.half,
       width: SPEC.width,
+      lights,
       // The gun is to point along a scene direction (unit); to be called every frame it is.
       train(direction) {
         wanted.copy(direction);

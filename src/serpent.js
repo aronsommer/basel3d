@@ -332,7 +332,7 @@ export function createSerpent(x, z, scale, lookX, lookZ, heightAt) {
 
   const [EYE_AT, AHEAD_AT] = [v(0, 6, 0), v(0, 2, 120)].map((p) => p.applyMatrix4(HEAD));
   const [eye, ahead] = [EYE_AT.toArray(), AHEAD_AT.toArray()];
-  const ride = riders([{ object: group, materials: [skin], eye, ahead }]);
+  const ride = riders([{ object: group, eye, ahead }]);
 
   const update = (seconds) => {
     time.value = seconds;

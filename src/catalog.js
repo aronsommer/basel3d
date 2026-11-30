@@ -370,7 +370,7 @@ const BIKE_PATH = [at(47.571823, 7.599983), at(47.571541, 7.601609)];
 // in orange bibs; eleven against eleven, then aside: the head coach and his assistant at the north
 // touchline, the third goalkeeper and the goalkeeping coach facing each other behind the first
 // goal, throwing a ball; elsewhere the pitch moved there.
-const GOALS = [
+export const GOALS = [
   [2613704.8, 1265649.7],
   [2613621.4, 1265686.0],
 ].map(lv95);
@@ -671,13 +671,13 @@ export const CATALOG = {
     make: driven(createTanks),
   },
   V8: {
-    // 2 m over the Münster's roof (LV95 2611577.4, 1267321.0, 301.3), facing north over the
-    // Rhine; in the museum 2 m over the ground.
+    // 2 m over the roof or the ground there: the Münster's (LV95 2611577.4, 1267321.0), facing
+    // north over the Rhine.
     name: "Drone",
-    places: [{ x: 577.4, y: 301.3 + 2, z: 79, heading: Math.PI }],
-    make(places, { heightAt, boost, world, camera }) {
+    places: [{ x: 577.4, z: 79, heading: Math.PI }],
+    make(places, { roof, boost, world, camera }) {
       const drones = createDrones(
-        places.map((p) => (p.museum ? { ...p, y: heightAt(p.x, p.z) + 2 } : p)),
+        places.map((p) => ({ ...p, y: roof(p.x, p.z) + 2 })),
         boost,
         world,
         camera,
@@ -753,13 +753,13 @@ export const CATALOG = {
   },
   V14: {
     // Circling round the taller Roche tower (Bau 2, TOWERS[0]), CIRCLE meters round, HELICOPTER
-    // times life size. At 300 m ± 25 m its lowest point (about 12 m below its center when banking)
-    // stays 50 m above that tower (213 m). In the museum as wide, 300 m over the ground there.
+    // times life size. At 300 m ± 25 m over the ground its lowest point (about 12 m below its center
+    // when banking) stays above that tower (205 m). In the museum as wide and high.
     name: "Attack helicopter",
     places: [lv95(TOWERS[0].point)],
     make(places, { heightAt, flight }) {
-      const helicopters = places.map(({ x, z, museum }) =>
-        createHelicopter(x, z, CIRCLE, (museum ? heightAt(x, z) : 0) + 300, HELICOPTER, flight),
+      const helicopters = places.map(({ x, z }) =>
+        createHelicopter(x, z, CIRCLE, heightAt(x, z) + 300, HELICOPTER, flight),
       );
       return { objects: helicopters.map(({ group }) => group), vehicles: helicopters };
     },

@@ -35,6 +35,8 @@ place in the museum too.
 |     | Fire station: gray, gates, name           | WGS84 47.5562, 7.5824 | `firestation.js`                              |
 |     | Rainbow flags on the Münster's towers     | Münster               | `pride.js`                                    |
 |     | Elisabethenkirche in rainbow stripes      | Elisabethenkirche     | `main.js`, `pride.js`                         |
+|     | Red obstruction lights by night           | high buildings        | `beacons.js`, `obstacles-data.js`             |
+|     | St. Jakob-Park's pitch lit by night       | St. Jakob             | `floodlight.js`, `main.js`                    |
 |     | A building with old-town windows          |                       | `main.js`, `facade.js`                        |
 |     | Novartis Pavillon's light show and ticker | Novartis Campus       | `pavilion.js`, `main.js`                      |
 |     | "PUMA" mown into a lawn                   | Erlenmatt             | `lawn.js`                                     |

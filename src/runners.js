@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { BIKE, CRANKSET, bikeFrame, PEDAL } from "./bike.js";
+import { HEAD, TAIL, createRiderLamps } from "./lamps.js";
 import { part } from "./parts.js";
 import { createCrowd, mix } from "./people.js";
 import { PATIENCE } from "./space.js";
@@ -61,7 +62,7 @@ const scooter = mergeGeometries([
   ), // grips
 ]);
 // The vehicles: how many (unless given, even), meters a second, meters right of the path's middle, the frame, its
-// colors and size, meters to its front wheel, where its rider stands ([y, z] in the frame, were
+// colors and size, meters to its front wheel, its lamps (src/lamps.js), where its rider stands ([y, z] in the frame, were
 // they standing), the rider's size and lean forward (radians) and pose.
 const RIDES = {
   bike: {
@@ -72,6 +73,10 @@ const RIDES = {
     colors: [0x111111, 0x1e3a8a, 0xc0392b, 0xb8b8b8, 0x2e7d32, 0xf5f5f5],
     size: SCALE,
     base: BIKE.wheels[1][2][2],
+    lamps: [
+      [HEAD, [0.05, 0.05, 0.06], [0, 0.66, 0.64]],
+      [TAIL, [0.05, 0.04, 0.05], [0, 0.57, -0.002]],
+    ],
     seat: BIKE.seat,
     rider: BIKE.size,
     lean: BIKE.lean,
@@ -85,6 +90,10 @@ const RIDES = {
     colors: [0xd0d0d0, 0x111111, 0x2e7d32, 0xff6f00, 0x1e88e5],
     size: 1,
     base: 0.68,
+    lamps: [
+      [HEAD, [0.06, 0.06, 0.04], [0, 0.98, 0.7]],
+      [TAIL, [0.08, 0.04, 0.03], [0, 0.19, -0.1]],
+    ],
     seat: [DECK, 0.3],
     rider: 1,
     lean: 0.05,
@@ -266,7 +275,7 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const color = new THREE.Color();
   const kinds = Object.entries(RIDES).map(([name, ride]) => {
-    const { speed, lane, frame, colors, pose } = ride;
+    const { speed, lane, frame, colors, pose, lamps } = ride;
     const count = counts[name] ?? ride.count;
     const frames = new THREE.InstancedMesh(frame, material, count);
     const crowds = { man: createCrowd("man", count / 2, false) };
@@ -303,13 +312,15 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
     const wheels =
       ride === RIDES.bike && new THREE.InstancedMesh(BIKE.wheels[0][0], material, 2 * count);
     const cranks = wheels && new THREE.InstancedMesh(CRANKSET, material, count);
+    const lights = createRiderLamps(lamps, frames);
     const meshes = [
       frames,
+      ...lights.meshes,
       crowds.man.mesh,
       crowds.woman.mesh,
       ...(wheels ? [wheels, cranks] : []),
     ];
-    return { ride, riders, frames, wheels, cranks, meshes };
+    return { ride, riders, frames, wheels, cranks, lights, meshes };
   });
   const meshes = kinds.flatMap((kind) => kind.meshes);
   for (const mesh of meshes) mesh.frustumCulled = false; // they move
@@ -340,7 +351,7 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
           const k = key(p.x, p.z);
           (cells.get(k) ?? cells.set(k, []).get(k)).push(p);
         }
-      for (const { ride, riders, frames, wheels, cranks } of kinds) {
+      for (const { ride, riders, frames, wheels, cranks, lights } of kinds) {
         const { size, base, seat: at, rider, lean } = ride;
         scale.setScalar(size);
         riders.forEach((r, k) => {
@@ -392,6 +403,7 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
           r.crowd.place(r.index, ...seat, r.heading, pedals, rider * size, lean + turn.x);
         });
         frames.instanceMatrix.needsUpdate = true;
+        lights.update();
         if (wheels) wheels.instanceMatrix.needsUpdate = cranks.instanceMatrix.needsUpdate = true;
       }
     },

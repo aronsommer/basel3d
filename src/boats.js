@@ -9,6 +9,7 @@
 // Moving ahead, a boat draws a wake of foam behind it, longer and stronger the faster it goes.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { AFLOAT, HEAD, createLamps, lightWindows, windowShader } from "./lamps.js";
 import { glow, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
 
@@ -108,8 +109,8 @@ const hull = (width, [below, above], [low, high]) => [
 ];
 
 // Per kind: its driving (src/drive.js), its parts, its sides (a picture meters long and high at y,
-// z, painted on a canvas 96 px high by paint(brush, px wide)) and its blue lights ([x, y, z] each),
-// flashing each in turn.
+// z, painted on a canvas 96 px high by paint(brush, px wide)), its blue lights ([x, y, z] each),
+// flashing each in turn, and its headlights (as createLamps').
 const KINDS = {
   fire: {
     spec: { max: 28, back: 6, accelerate: 8, brake: 10, roll: 1, steer: 0.6, grip: 400 },
@@ -175,6 +176,7 @@ const KINDS = {
       },
     },
     lights: [[0, 7.5, 0.4]],
+    lamps: [-1, 1].map((x) => [HEAD, [0.4, 0.2, 0.06], [x * 1.2, 2.3, 6.52]]), // fore deckhouse
   },
   police: {
     spec: { max: 70, back: 6, accelerate: 25, brake: 30, roll: 2, steer: 0.5, grip: 400 },
@@ -242,16 +244,19 @@ const KINDS = {
       [-0.6, 3, 1.4],
       [0.6, 3, 1.4],
     ],
+    lamps: [-1, 1].map((x) => [HEAD, [0.35, 0.16, 0.06], [x * 0.9, 2.68, 1.92]]), // under its roof
   },
 };
 
 // Boats of a kind (KINDS), one per place ({ x, y, z, heading }), each { group, material, update,
-// half, width }; they share their geometries and all materials but the hull's (so one is
+// half, width, lights }; they share their geometries and all materials but the hull's (so one is
 // highlighted alone). boost(position): how much larger to draw one far away; world: as for
 // createDriving (src/drive.js).
 export function createBoats(kind, places, boost, world) {
-  const { spec, width, half, axles, parts, side, lights } = KINDS[kind];
+  const { spec, width, half, axles, parts, side, lights, lamps } = KINDS[kind];
   const body = mergeGeometries(parts());
+  lightWindows(body, GLASS);
+  const headlights = createLamps(lamps, AFLOAT);
   // Its sides, drawn here, so nothing is loaded, on a canvas shaped as them.
   const { long, high, y, z, paint } = side;
   const wide = Math.round((96 * long) / high); // px
@@ -271,18 +276,21 @@ export function createBoats(kind, places, boost, world) {
   const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3060ff).multiplyScalar(3) });
   const unlit = new THREE.MeshBasicMaterial({ color: 0x1a3a8a });
   const lens = box(0.3, 0.2, 0.3);
-  const glowMaterial = glow(0x1848ff);
+  const glowMaterial = glow(0x1848ff, 3);
   const driving = { ...spec, spin: 0.1, react: 3, axles, half, width };
   // Each boat's lights flash this many seconds later than the one before.
   return places.map((place, k) => createBoat(place, k * 0.31));
 
   function createBoat(place, late) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    material.onBeforeCompile = windowShader;
+    const heads = headlights();
     // On the water along its heading, with the wake, which so stays level on the water; in it the
     // boat, rocking.
     const group = new THREE.Group();
     const rocking = new THREE.Group();
     rocking.add(new THREE.Mesh(body, material), new THREE.Mesh(signs, signMaterial));
+    rocking.add(...heads.meshes);
     const wake = createWake(width);
     wake.mesh.position.z = -half;
     group.add(rocking, wake.mesh);
@@ -302,6 +310,7 @@ export function createBoats(kind, places, boost, world) {
     // each twice, 0.6 s in all.
     function update(seconds, dt, input) {
       drive.step(dt, input);
+      heads.update(input);
       group.position.set(s.x, s.y, s.z);
       group.rotation.y = s.heading;
       group.scale.setScalar(boost(group.position));
@@ -321,6 +330,6 @@ export function createBoats(kind, places, boost, world) {
     }
     update(0, 0, null); // in place before the first frame
 
-    return { group, material, update, half, width };
+    return { group, material, update, half, width, lights: heads };
   }
 }

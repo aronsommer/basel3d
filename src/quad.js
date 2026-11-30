@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { TIRE, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { HEAD, TAIL, createLamps } from "./lamps.js";
 
 const AXLES = 1.25; // meters between them
 // Front, back: radius, width and x of the middle in meters.
@@ -39,7 +40,7 @@ const SPEC = {
   width: 1.3,
 };
 
-// One per place ({ x, y, z, heading }), each { group, material, update, half, width, driver (the
+// One per place ({ x, y, z, heading }), each { group, material, update, half, width, lights, driver (the
 // rider's mesh, hidden; src/main.js shows it) }; they share their geometries and all materials
 // but their own (so one is highlighted alone). boost(position): how much larger to draw one far
 // away; world: as for createDriving (src/drive.js).
@@ -175,14 +176,12 @@ export function createQuads(places, boost, world) {
       box([0.1, 0.08, 0.22], BLACK, [x * 0.26, 0.4, 0.04]), // boot
     ]),
   ]);
-  // Head and tail lights, unlit so they glow.
-  const lamps = mergeGeometries(
+  const lamps = createLamps(
     [-1, 1].flatMap((x) => [
-      box([0.16, 0.012, 0.06], 0xffffff, [x * 0.15, 0.71, 0.98], 0.62),
-      box([0.1, 0.04, 0.02], 0xff1a1a, [x * 0.3, 0.72, -1.03]),
+      [HEAD, [0.16, 0.012, 0.06], [x * 0.15, 0.71, 0.98], 0.62],
+      [TAIL, [0.1, 0.04, 0.02], [x * 0.3, 0.72, -1.03]],
     ]),
   );
-  const lampMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
   // Each a balloon tire with stripes across its tread round a black rim with an orange beadlock
   // ring. Its axis along x.
   const across = (g, color) => part(g.rotateZ(Math.PI / 2), color, [0, 0, 0]); // y axis to x
@@ -219,7 +218,8 @@ export function createQuads(places, boost, world) {
     group.rotation.order = "YXZ"; // heading first, then pitch
     const model = new THREE.Group();
     const driver = new THREE.Mesh(rider, material);
-    model.add(new THREE.Mesh(quad, material), new THREE.Mesh(lamps, lampMaterial), driver);
+    const lights = lamps();
+    model.add(new THREE.Mesh(quad, material), ...lights.meshes, driver);
     group.add(model);
     // Front left, front right, back left, back right.
     const wheels = WHEELS.flatMap(({ radius, x }, k) =>
@@ -239,6 +239,7 @@ export function createQuads(places, boost, world) {
     // Driven by input (createDriving), else in its place, level.
     function update(seconds, dt, input) {
       driving.step(dt, input);
+      lights.update(input);
       // Rolling out of the turn as far as it steers; positive to the right.
       model.rotation.z = s.turn * ROLL * Math.min(1, Math.max(0, s.speed) / FIRM);
       // Speeding up, the front rises about where the back wheels stand, most from a standstill.
@@ -260,6 +261,6 @@ export function createQuads(places, boost, world) {
     update(0, 0, null); // in place before the first frame
 
     driver.visible = false;
-    return { group, material, update, half: SPEC.half, width: SPEC.width, driver };
+    return { group, material, update, half: SPEC.half, width: SPEC.width, driver, lights };
   }
 }

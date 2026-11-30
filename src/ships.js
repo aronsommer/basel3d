@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { lightWindows, windowShader } from "./lamps.js";
 import { glow, part } from "./parts.js";
 import { checkLines } from "./lines.js";
 import { riders } from "./riders.js";
@@ -247,11 +248,13 @@ export function createShips(course, ferries, boost, bridgeDecks, danger) {
     { geometry: mergeGeometries(passenger), length: 50, eye: [0, 7, -4] },
     { geometry: mergeGeometries(speedboat), length: 11, eye: [0, 3.5, -1.5] },
   ];
+  for (const { geometry } of types) lightWindows(geometry, WINDOWS);
   // Each ship a little different: its colors tinted by one of these.
   const tints = [0xffffff, 0xcfe0ff, 0xffe2c4, 0xd6f5d0, 0xffd2d2, 0xe6d6ff, 0xfff3b0];
   const fleet = [...Array(SHIPS)].map((_, i) => {
     const { geometry, length, eye } = types[i % types.length];
     const tinted = material.clone();
+    tinted.onBeforeCompile = windowShader;
     tinted.color.set(tints[(i * 3) % tints.length]);
     const mesh = new THREE.Mesh(geometry, tinted);
     mesh.matrixAutoUpdate = false; // placed by update()
@@ -437,7 +440,6 @@ export function createShips(course, ferries, boost, bridgeDecks, danger) {
   const ride = riders(
     fleet.map(({ mesh, eye }) => ({
       object: mesh,
-      materials: [mesh.material],
       eye,
       ahead: [0, 4, 200],
     })),

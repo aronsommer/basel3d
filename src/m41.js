@@ -15,6 +15,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { part } from "./parts.js";
 import { createDriving } from "./drive.js";
 import { createWake } from "./boats.js";
+import { AFLOAT, HEAD, createLamps } from "./lamps.js";
 import {
   CHEER,
   HAND_Y,
@@ -181,7 +182,7 @@ function loft(sections) {
 
 // One M41 per place ({ x, y, z, heading, driver and deck: a look and one per DANCERS as
 // src/people.js dresses them }), each { group, spray (in the scene, apart), material, update, half,
-// width, driver (her mesh, hidden; src/main.js shows it) }; they share their geometries and all
+// width, lights, driver (her mesh, hidden; src/main.js shows it) }; they share their geometries and all
 // materials but their own (so one is highlighted alone). boost(position): how much larger to draw
 // one far away; world: as for createDriving (src/drive.js).
 export function createM41s(places, boost, world) {
@@ -552,6 +553,11 @@ export function createM41s(places, boost, world) {
       ),
     );
   });
+  // Only their glow and beam, from its bow tips.
+  const lamps = createLamps(
+    sides.map((x) => [HEAD, [0.2, 0.1, 0.1], [x * 1.1, 0.7, 5.95]]),
+    AFLOAT,
+  );
   return places.map(createOne);
 
   function createOne(place) {
@@ -582,7 +588,8 @@ export function createM41s(places, boost, world) {
       mesh.position.set(x, top + y, z);
       return mesh;
     });
-    model.add(driver, party.mesh, ...held);
+    const lights = lamps();
+    model.add(driver, party.mesh, ...held, lights.meshes[1]);
     const wake = createWake(SPEC.width);
     wake.mesh.position.z = STERN * SIZE;
     group.add(model, wake.mesh);
@@ -630,6 +637,7 @@ export function createM41s(places, boost, world) {
       const sway = SWAY[0] * Math.sin(peopleTime.value * SWAY[1]);
       for (const bottle of held) bottle.rotation.z = -sway;
       driving.step(dt, input);
+      lights.update(input);
       group.position.set(s.x, s.y, s.z);
       group.rotation.y = s.heading;
       group.scale.setScalar(boost(group.position));
@@ -687,6 +695,6 @@ export function createM41s(places, boost, world) {
     }
     update(0, 0, null); // in place before the first frame
 
-    return { group, spray, material, update, half: SPEC.half, width: SPEC.width, driver };
+    return { group, spray, material, update, half: SPEC.half, width: SPEC.width, driver, lights };
   }
 }

@@ -20,7 +20,7 @@ import { createRockets } from "./rockets.js";
 import { createDriving } from "./drive.js";
 import { createLawn } from "./lawn.js";
 import { BASIN } from "./fountains.js";
-import { CATALOG } from "./catalog.js";
+import { CATALOG, GOALS } from "./catalog.js";
 import {
   MUSEUM,
   OPEN,
@@ -67,8 +67,13 @@ import { createAxes } from "./axes.js";
 import { TIP, createPoints, moveMark } from "./points.js";
 import { LV95, fromWGS84, toWGS84 } from "./geo.js";
 import { MAGENTA, checkLines } from "./lines.js";
+import { highlightShader } from "./highlight.js";
 import { riders } from "./riders.js";
 import { createShips } from "./ships.js";
+import { createBeacons } from "./beacons.js";
+import OBSTACLES from "./obstacles-data.js";
+import { createFloodlight } from "./floodlight.js";
+import { lampTime, shine } from "./lamps.js";
 import { CELL, CELLS, WARN, carCell, createMovers } from "./movers.js";
 import { createFlight } from "./aircraft.js";
 import { createTrees } from "./trees.js";
@@ -723,9 +728,10 @@ for (const { routes } of movers)
     line.visible = false;
     routes.remove(line);
   }
-// Moves all vehicles dt seconds on: each notes its cars, looks ahead, then goes if its way is
-// clear. In a ring of vehicles waiting for each other, the first one goes.
-function drive(dt) {
+// Moves all vehicles dt seconds on: each notes its cars, looks ahead, warns who is ahead (walker: as
+// for the movers' warn), then goes if its way is clear. In a ring of vehicles waiting for each
+// other, the first one goes.
+function drive(dt, walker) {
   for (const mover of movers) mover.place();
   for (const mover of movers) mover.look();
   const { blockers } = traffic;
@@ -742,10 +748,13 @@ function drive(dt) {
     for (let w = blockers[u]; w !== u; w = blockers[w]) first = Math.min(first, w);
     blockers[first] = -1;
   }
-  for (const mover of movers) mover.move(dt);
+  for (const mover of movers) {
+    mover.warn(walker);
+    mover.move(dt);
+  }
 }
 for (const mover of movers) {
-  scene.add(...mover.meshes, mover.painted);
+  scene.add(...mover.meshes, ...mover.glows, mover.painted);
   overlay.add(mover.routes);
   for (const deck of brokenDecks) mover.cut(deck);
 }
@@ -974,11 +983,9 @@ const labels = [
   const label = { at, foot, range, rank, shown: false, width: 0, height: 0 };
   return Object.assign(label, { element: nameLayer.appendChild(element) });
 });
-// The UFO (src/catalog.js) hovers over the highest roof there, or the ground.
-const ufos = build("V12", {
-  boost,
-  roof: (x, z) => Math.max(heightAt(x, z), structures.top(x, z, Infinity)),
-}).vehicles;
+// The UFO and the drone (src/catalog.js) hover over the highest roof there, or the ground.
+const roof = (x, z) => Math.max(heightAt(x, z), structures.top(x, z, Infinity));
+const ufos = build("V12", { boost, roof }).vehicles;
 scene.add(...ufos.flatMap(({ shots }) => shots)); // in the scene, not moved with it
 scene.add(...createPassage());
 // The map's rails (src/rails.js), on the ground and on the decks, but those of destroyed bridges.
@@ -1271,6 +1278,28 @@ for (const [x, z] of spires) {
   scene.add(flag);
   onRoofs.set(roof.number, [...(onRoofs.get(roof.number) ?? []), flag]);
 }
+// The pitch of the St. Jakob-Park lit by night (src/floodlight.js), with its stadium.
+const stadium = house("stadium");
+if (stadium) {
+  const floodlight = createFloodlight(GOALS, terrainAt, roof);
+  scene.add(floodlight);
+  onRoofs.set(stadium.number, [floodlight]);
+}
+// The obstruction lights (src/beacons.js), each obstacle's with the building they are on: the one
+// met just inside its corners, none if destroyed.
+for (const { blinking, steady } of OBSTACLES) {
+  const at = blinking.length ? blinking : steady;
+  const [cx, cz] = [0, 2].map((d) => at.reduce((sum, p) => sum + p[d], 0) / at.length);
+  const below = ([x, y, z], dy) =>
+    new THREE.Vector3(x + 0.1 * (cx - x), y + dy, z + 0.1 * (cz - z));
+  const met = (exact) =>
+    at.map((p) => structures.hit(below(p, 1), below(p, -5), exact)).find((n) => n >= 0);
+  const number = met(true) ?? met(false); // a chimney's is hollow
+  if (number === undefined) continue;
+  const lights = createBeacons(blinking, steady);
+  scene.add(lights);
+  onRoofs.set(number, [...(onRoofs.get(number) ?? []), lights]);
+}
 build("L2", { water: WATER }); // the Dreiländereck (src/catalog.js)
 // Graffiti on walls, roofs and bridges (src/graffiti.js), in its fonts; and whole cars on trams
 // and trains, each design in WHOLE_CARS on SHARE of the vehicles of its kind in the city (by a
@@ -1476,7 +1505,7 @@ const dinos = build("V9", { parked, boost, world, danger }).vehicles;
 const unicorns = build("V19", { parked, boost, world, danger }).vehicles;
 // The drone flies down to roofs (structures.top) as well.
 const drones = build("V8", {
-  heightAt,
+  roof,
   boost,
   world: {
     ...world,
@@ -1648,14 +1677,18 @@ function addWater(shader, cut) {
       diffuseColor.rgb = withSquare(diffuseColor.rgb, squareMap0, squareRect0);`,
     )
     .replace(
-      "#include <opaque_fragment>",
+      "#include <envmap_fragment>", // before a beam shines on it (src/lamps.js)
       `vec4 mask = waterMaskAt(vWorld);
       // Meters to the water's edge (tools/map.mjs); the water fades in over SHORE meters there,
       // or a pixel if that is wider.
       float edge = (mask.r * 255.0 - 128.0) / 16.0;
       float wet = clamp(edge / max(${SHORE.toFixed(1)}, fwidth(edge)) + 0.5, 0.0, 1.0);
-      if (wet > 0.0) outgoingLight = mix(outgoingLight, waterSurface(vWorld, mask), wet);
-      #include <opaque_fragment>`,
+      if (wet > 0.0) {
+        vec3 surface = waterSurface(vWorld, mask);
+        outgoingLight = mix(outgoingLight, surface, wet);
+        diffuseColor.rgb = mix(diffuseColor.rgb, 1.5 * surface + 0.35, wet); // glinting in a beam
+      }
+      #include <envmap_fragment>`,
     );
 }
 
@@ -2114,16 +2147,16 @@ function getOff() {
 const FINGER = 25; // px
 // The UFO from behind and above, looking down on it, its crosshair (its dip) just above its rim.
 // The Rega's helicopters from behind and above, each its own ride.
-const regaRides = regas.map(({ group, material }) =>
-  riders([{ object: group, materials: [material], eye: [0, 5, -20], ahead: [0, -1, 14] }]),
+const regaRides = regas.map(({ group }) =>
+  riders([{ object: group, eye: [0, 5, -20], ahead: [0, -1, 14] }]),
 );
-const ufoRides = ufos.map(({ group, material }) =>
-  riders([{ object: group, materials: [material], eye: [0, 22, -80], ahead: [0, 0, 30] }]),
+const ufoRides = ufos.map(({ group }) =>
+  riders([{ object: group, eye: [0, 22, -80], ahead: [0, 0, 30] }]),
 );
 // The jet from behind and a little above, looking over it: below the middle of the screen, above
 // the steering buttons, its crosshair (its dip) in the middle, just above its nose.
-const jetRides = jets.map(({ group, material }) =>
-  riders([{ object: group, materials: [material], eye: [0, 8, -48], ahead: [0, 2.6, 40] }]),
+const jetRides = jets.map(({ group }) =>
+  riders([{ object: group, eye: [0, 8, -48], ahead: [0, 2.6, 40] }]),
 );
 // What is driven or flown by their own rules, each [vehicles, ride]: the police cars, the ambulance, the fire truck, the
 // motorcycles, the quads, the cat car, the XRT, the tanks, the dinosaur and the boats, from behind and above; the fire truck, the unicorn and the cargo bike from their own eye
@@ -2146,14 +2179,14 @@ const drives = [
   [drones],
 ].map(([vehicles, eye, ahead]) => {
   const ride = riders(
-    vehicles.map(({ group, material, ...own }) => ({
+    vehicles.map(({ group, ...own }) => ({
       object: group,
-      materials: [material],
       eye: eye ?? own.eye,
       ahead: ahead ?? own.ahead,
     })),
   );
   if (vehicles[0]?.look) ride.cab = (v, view) => vehicles[v].look(view);
+  if (vehicles[0]?.lights) ride.beam = (v, from, way) => vehicles[v].lights.beam(from, way);
   return [vehicles, ride];
 });
 // Water splashing round the wheels of the road vehicles, dinos, unicorns and cargo bikes on the
@@ -2339,6 +2372,14 @@ function footprints() {
     else keptOff[d].set([p.x - ux * h, p.z - uz * h, ux, uz, 2 * h, (width / 2) * scale.x]);
   });
 }
+// Oneself on the way of the traffic, walking or driving: { x, y, z, half (its width) }, else null.
+function oneself() {
+  if (riding?.ride === footRide) return { ...onFoot.state, half: 0 };
+  const vehicle = riding && drives.find(([, ride]) => ride === riding.ride)?.[0][riding.vehicle];
+  if (!vehicle) return null;
+  const { x, y, z } = vehicle.group.position;
+  return { x, y, z, half: ((vehicle.width ?? 0) / 2) * vehicle.group.scale.x };
+}
 // Figures flee after all has moved this frame, from the one of the vehicles above ridden at its
 // speed along its heading (the others, parked or fleeing themselves, none).
 function flee(dt) {
@@ -2354,9 +2395,8 @@ function flee(dt) {
 }
 // The ferries seated on the open deck before the hut, looking upstream.
 const ferryRide = riders(
-  ferries.ferries.map(({ mesh, material }) => ({
+  ferries.ferries.map(({ mesh }) => ({
     object: mesh,
-    materials: [material],
     eye: [0.8, 1.65, 0.5],
     ahead: [0.8, 1.4, 20],
   })),
@@ -2391,6 +2431,19 @@ const pilots = new Map([
   ...basilisks.map((basilisk) => [basilisk.ride, basilisk]),
 ]);
 const pilot = () => pilots.get(riding?.ride);
+// What shines a searchlight by night (src/lamps.js): the helicopters and UFOs always, the Rega's
+// flown. The nearest one's that shines within SEARCH meters of the camera, if any.
+const searchers = [...helicopters, ...ufos, ...regas];
+scene.add(...searchers.map(({ search }) => search.mesh));
+const SEARCH = 2500;
+function searchlight() {
+  let [found, nearest] = [null, SEARCH];
+  for (const { search } of searchers) {
+    const far = search.lit ? camera.position.distanceTo(search.mesh.position) : Infinity;
+    if (far < nearest) [found, nearest] = [search, far];
+  }
+  return found;
+}
 // Each kind one drives or flies oneself (drives, and those flown as listed here), with one at the
 // museum (src/museum.js): checked once all are placed, after the first frame, warning of any not.
 const kinds = [
@@ -3209,7 +3262,8 @@ const sprayer = createSprayer({
   paused,
 });
 // Shows an object's meshes in PICKED (on) or their own materials again.
-const PICKED = new THREE.MeshLambertMaterial({ color: MAGENTA });
+const PICKED = new THREE.MeshLambertMaterial();
+PICKED.onBeforeCompile = (shader) => highlightShader(shader, "true", "", new THREE.Color(MAGENTA));
 const untinted = new Map(); // mesh → its own material while tinted
 function tint(object, on) {
   object.traverse((o) => {
@@ -3533,7 +3587,7 @@ renderer.setAnimationLoop((time) => {
   updateTerrain();
   water.waterTime.value = time / 1000;
   daylight.update(dt);
-  pavilionTime.value = time / 1000;
+  pavilionTime.value = lampTime.value = time / 1000;
   peopleTime.value = time / 1000;
   const now = new Date();
   clockTime.value = (now / 1000 - now.getTimezoneOffset() * 60) % 86400;
@@ -3556,6 +3610,10 @@ renderer.setAnimationLoop((time) => {
   for (const basilisk of basilisks) basilisk.update(time / 1000, flier === basilisk ? flown : null);
   for (const rega of regas) rega.update(time / 1000, flier === rega ? flown : null);
   for (const ufo of ufos) ufo.update(time / 1000, dt, flier === ufo ? flown : null);
+  for (const craft of searchers) {
+    const flies = craft === flier;
+    craft.search.update(craft, flies, flies || !regas.includes(craft), dt, heightAt);
+  }
   for (const [vehicles, ride] of drives)
     vehicles.forEach((vehicle, v) => {
       const ridden = riding?.ride === ride && riding.vehicle === v;
@@ -3563,7 +3621,7 @@ renderer.setAnimationLoop((time) => {
       if (vehicle.driver) vehicle.driver.visible = ridden || showRiders;
     });
   if (riding?.ride === footRide) onFoot.step(dt, steering());
-  drive(dt);
+  drive(dt, oneself());
   flee(dt);
   splash.update(dt);
   for (const clique of cliques) clique.carry();
@@ -3591,6 +3649,8 @@ renderer.setAnimationLoop((time) => {
   }
   if (OPEN && !museumChecked) checkMuseum();
   camera.updateMatrixWorld(); // this frame's view for onScreen, not the last one rendered
+  const beaming = pilot()?.search ?? (riding?.ride.beam ? riding.ride : searchlight());
+  shine(beaming, riding?.vehicle, camera);
   shoot(time / 1000);
   document.body.toggleAttribute("data-paused", paused()); // style.css
   placer.update();

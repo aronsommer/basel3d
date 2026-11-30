@@ -26,8 +26,11 @@ set(
   "ID_375CB48C-B1B3-439A-B129-CE6C63D6D0C8", // LV95 2612135, 1266811
 );
 
-// St. Jakob-Park in FC Basel's red and blue.
-set({ roof: "#d51f2a", wall: "#1d3fbf" }, "ID_6CF93D8B-7F84-4B58-858A-5CC405771139");
+// St. Jakob-Park in FC Basel's red and blue, its pitch lit by night (src/floodlight.js).
+set(
+  { roof: "#d51f2a", wall: "#1d3fbf", name: "stadium" },
+  "ID_6CF93D8B-7F84-4B58-858A-5CC405771139",
+);
 // Roche's site (landuse=industrial "Roche" in OSM): white walls as its towers, so they show as one
 // company's.
 set(

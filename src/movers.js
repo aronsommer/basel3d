@@ -1,6 +1,17 @@
 import * as THREE from "three";
 import { highlightShader } from "./highlight.js";
 import { night } from "./daylight.js";
+import {
+  BLINK_LEFT,
+  BLINK_RIGHT,
+  BRAKE,
+  BRAKE_FOR,
+  FLASH,
+  LAMPS,
+  WINDOW,
+  createGlows,
+  lampUniforms,
+} from "./lamps.js";
 import { ROAD, trainCar, tramCar } from "./vehicles.js";
 import { checkLines } from "./lines.js";
 
@@ -27,6 +38,8 @@ export const carCell = (x, z) =>
 // loop that its vehicles run round forever, about SPACING apart (round trips of cars by their
 // share of the roads, so shared roads are not more crowded); on a route marked every, its VARIANTS
 // in turn (at least one of each: tram colors, kinds of train, models of ROAD), not by chance.
+// Trams and cars show a brake light waiting and blink where their path turns by more than BEND
+// within the next AHEAD meters. Cars and trains flash their headlights at one walking or driving oneself (warn).
 export function createMovers({ routes }, points, kind, traffic, { boost, camera, heightAt }) {
   const pick = (r, list) => list[Math.floor(r * list.length) % list.length];
   const KINDS = {
@@ -122,6 +135,26 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     );
   }
 
+  // What a vehicle signals at each point of a line; trains nothing.
+  const [AHEAD, BEND] = [24, Math.PI / 4]; // meters, radians
+  const turns = new Map(
+    lines.map((line) => {
+      const signals = new Uint8Array(line.count);
+      const heading = (k) => {
+        const i = 3 * (line.start + (k % line.count));
+        const j = 3 * (line.start + ((k + 1) % line.count));
+        return Math.atan2(points[j] - points[i], points[j + 2] - points[i + 2]);
+      };
+      const span = Math.round(AHEAD / line.step);
+      for (let k = 0; k < line.count && kind !== "train"; k++) {
+        const turn = heading(k + span) - heading(k);
+        const by = Math.atan2(Math.sin(turn), Math.cos(turn));
+        if (Math.abs(by) > BEND) signals[k] = by > 0 ? BLINK_LEFT : BLINK_RIGHT;
+      }
+      return [line, signals];
+    }),
+  );
+
   // Vehicles start evenly about SPACING apart on each loop; d is how far each one's front is along
   // it. Where loops share a way, one that would start on or right behind another (of any kind) is
   // left out.
@@ -166,7 +199,9 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   // vehicles (fleet; a vehicle's slot is its place there) and their cars as instances of one mesh,
   // in one draw call. Of each fleet's material, the uniforms that show the cars of the vehicle
   // under the mouse, instances highlightFrom to highlightTo - 1, and the shader that keeps the parts
-  // of a car meant for the first or last one only (piece) and lights its lamps, the more at night.
+  // of a car meant for the first or last one only (piece) and lights its lamps (src/lamps.js),
+  // displays and windows, the more at night.
+  // signal: what each car's vehicle signals.
   const geometries = models();
   const fleets = geometries.map(() => []);
   vehicles.forEach((vehicle, v) => {
@@ -175,10 +210,13 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   });
   const ranges = geometries.map(() => ({ highlightFrom: { value: 0 }, highlightTo: { value: 0 } }));
   const meshes = geometries.map((geometry, m) => {
+    const cars = fleets[m].length * CARS;
+    const signal = new THREE.InstancedBufferAttribute(new Float32Array(cars), 1);
+    geometry.setAttribute("signal", signal.setUsage(THREE.DynamicDrawUsage));
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     material.customProgramCacheKey = () => kind; // the shader depends on CARS
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, ranges[m], { lampNight: night });
+      Object.assign(shader.uniforms, ranges[m], lampUniforms);
       highlightShader(
         shader,
         "gl_InstanceID >= highlightFrom && gl_InstanceID < highlightTo",
@@ -187,38 +225,49 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       shader.vertexShader = shader.vertexShader
         .replace(
           "#include <common>",
-          "#include <common>\nattribute float only;\nvarying float vLamp;",
+          `#include <common>\nattribute float only, lamp, signal;\nvarying float vLamp;\n${LAMPS}`,
         )
         .replace(
           "#include <color_vertex>",
           `#include <color_vertex>
-          vLamp = only > 2.5 && only < 4.5 ? 1.0 : 0.0;
-          if (only > 2.5) vColor.rgb = color.rgb;`,
+          vLamp = only > 2.5 && only < 4.5 ? 1.0 + 2.0 * lampNight : 0.0;
+          if (only > 5.5) vLamp = -lampNight; // a window
+          if (only > 2.5 && only < 5.5) vColor.rgb = color.rgb;
+          if (lamp > 0.5) {
+            int kind = int(lamp + 0.5);
+            float phase = fract(float(gl_InstanceID / ${CARS}) * 0.618);
+            vLamp = 1.0;
+            vColor.rgb = lampColor(kind, lampLit(kind, signal, phase));
+          }`,
         )
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
-          int part = int(only + 0.5) - (only > 2.5 ? 2 : 0), car = gl_InstanceID % ${CARS};
+          int part = int(only + 0.5) - (only > 6.5 ? 5 : only > 2.5 ? 2 : 0), car = gl_InstanceID % ${CARS};
           if (part == 1 && car != 0 || part == 2 && car != ${CARS - 1}) transformed = vec3(0.0);`,
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "#include <common>",
-          "#include <common>\nvarying float vLamp;\nuniform float lampNight;",
-        )
+        .replace("#include <common>", "#include <common>\nvarying float vLamp;")
         .replace(
           "#include <opaque_fragment>",
-          // Lit, the more at night.
-          "if (vLamp > 0.5) outgoingLight = diffuseColor.rgb * (1.0 + 2.0 * lampNight);\n#include <opaque_fragment>",
+          `if (vLamp > 0.5 && vHighlight < 0.5) outgoingLight = diffuseColor.rgb * vLamp;
+          if (vLamp < 0.0 && vHighlight < 0.5) outgoingLight = mix(outgoingLight, ${WINDOW}, -vLamp);
+          #include <opaque_fragment>`,
         );
     };
-    const mesh = new THREE.InstancedMesh(geometry, material, fleets[m].length * CARS);
+    const mesh = new THREE.InstancedMesh(geometry, material, cars);
     mesh.frustumCulled = false; // the vehicles move all over the city
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity); // so any ray may meet one
     return mesh;
   });
   vehicles.forEach(({ model, slot, color }) => {
     for (let c = 0; c < CARS; c++) meshes[model].setColorAt(slot * CARS + c, color);
+  });
+
+  // By night their glows and the light on the ground before them, 9 m long.
+  const glows = meshes.map((mesh, m) => {
+    const { length, height } = vehicles[fleets[m][0]] ?? { length: 1, height: 1 };
+    return createGlows(mesh, CARS, [2, 0.15 / height, 0.5, 0.5 + 9 / length]);
   });
 
   // The loops 3 m above the ground, one line segment per pair of points, each part of a loop on
@@ -399,6 +448,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       }
     });
     for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of glows) mesh.update(flashing);
     // The whole cars on their cars (none on one away, as its matrix has no size).
     for (const { mesh, on } of coats) {
       const out = mesh.instanceMatrix.array;
@@ -421,10 +471,55 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
         blockers[first + v] = occupied(line, d + s, first + v);
     });
   };
+  // Those going towards one walking or driving (walker: scene x, y, z and half its width; null:
+  // none), at most FLASH_AHEAD seconds away on their way, flash thrice in FLASH_FOR seconds, again only once they have had none ahead for REST
+  // seconds.
+  const [FLASH_AHEAD, FLASH_FOR, REST] = [2.5, 0.75, 3];
+  const REACH = SPEED * FLASH_AHEAD; // meters
+  const ASIDE = 0.5; // meters beside a vehicle that still count
+  const LEVEL = 3; // meters higher or lower, at most
+  let flashing = false;
+  const warn = (walker) => {
+    if (!walker || kind === "tram") return;
+    vehicles.forEach((vehicle, v) => {
+      const { line, d, away } = vehicle;
+      if (away !== undefined || blockers[first + v] >= 0) return;
+      if (held && line.ref === "Museum") return;
+      at(line, d, front);
+      if (Math.hypot(walker.x - front.x, walker.z - front.z) > REACH) return;
+      for (let s = 0; s < REACH; s += 1) {
+        at(line, d + s, front);
+        const off = Math.hypot(walker.x - front.x, walker.z - front.z);
+        if (off > HALF + ASIDE + walker.half || Math.abs(walker.y - front.y) > LEVEL) continue;
+        if (!(vehicle.seen > 0)) vehicle.flash = FLASH_FOR;
+        vehicle.seen = REST;
+        return;
+      }
+    });
+  };
+  // Sets what a vehicle signals: braking for BRAKE_FOR seconds after it last waited, flashing.
+  const signal = (vehicle, waits, dt) => {
+    vehicle.brake = waits ? BRAKE_FOR : Math.max(0, (vehicle.brake ?? 0) - dt);
+    const { line, d, model, slot } = vehicle;
+    let now = turns.get(line)[pointAt(line, d)];
+    if (vehicle.brake && kind !== "train") now += BRAKE;
+    if (vehicle.seen > 0) vehicle.seen -= dt;
+    if (vehicle.flash > 0) {
+      vehicle.flash -= dt;
+      flashing = true;
+      if (vehicle.flash > 0 && vehicle.flash % 0.3 < 0.15) now += FLASH;
+    }
+    if (now === vehicle.signal) return;
+    vehicle.signal = now;
+    const { signal: shown } = meshes[model].geometry.attributes;
+    shown.array.fill(now, slot * CARS, (slot + 1) * CARS);
+    shown.needsUpdate = true;
+  };
   // Moves each vehicle that waits for none, but those on the museum's round while held; one over a
   // gap, even a waiting one, vanishes.
   let held = false;
   const move = (dt) => {
+    flashing = false;
     vehicles.forEach((vehicle, v) => {
       if (vehicle.away !== undefined) {
         vehicle.away -= dt;
@@ -434,6 +529,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       } else if (overGap(vehicle, vehicle.d)) vehicle.away = BACK;
       else if (blockers[first + v] < 0 && !(held && vehicle.line.ref === "Museum"))
         vehicle.d = (vehicle.d + SPEED * dt) % vehicle.line.length;
+      signal(vehicle, blockers[first + v] >= 0, dt);
     });
   };
   // Marks the points of the loops that lie on deck (from deckOf) as a gap, but only where they
@@ -454,6 +550,17 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     at(line, d + 40, ahead);
     view.position.set(front.x, front.y + EYE, front.z);
     view.lookAt(ahead.x, ahead.y + EYE * 0.8, ahead.z);
+  };
+  // Where the beam of vehicle v starts and its way (src/lamps.js).
+  const beam = (v, from, way) => {
+    const { line, d } = vehicles[v];
+    at(line, d, from);
+    at(line, d + 10, way)
+      .sub(from)
+      .normalize();
+    from.y += 0.8;
+    way.y -= 0.06;
+    way.normalize();
   };
   // The part of its loop vehicle v is on; in out the top of its first car's middle.
   const roof = (v, out) => {
@@ -493,13 +600,16 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     });
   return {
     meshes,
+    glows,
     objects: meshes, // to click, as in riders
     routes: routeLines,
     count: vehicles.length,
     place,
     look,
+    warn,
     move,
     cab,
+    beam,
     roof,
     vehicleOf,
     highlight,

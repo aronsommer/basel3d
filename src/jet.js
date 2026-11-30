@@ -1,10 +1,11 @@
 // A low-poly fighter jet, twice life size: gray, with a pointed nose, a dark canopy, delta wings,
 // two canted fins, two engines and a dark rocket on each wing tip, standing on three wheels,
-// hidden in flight. Parked at its place; flown (createFlight in src/main.js), its engines glow and
+// hidden in flight; a red light on the left wing tip, a green one on the right, a white one at
+// the tail, a white strobe there flashing twice. Parked at its place; flown (createFlight in src/main.js), its engines glow and
 // flicker. It fires rockets and does not hover.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { glow, part, profile } from "./parts.js";
+import { bulb, glow, part, profile } from "./parts.js";
 
 const SCALE = 2;
 const GRAY = 0x8a9199;
@@ -99,7 +100,7 @@ export function createJet({ x, y, z, heading }, boost, level) {
   // Its legs, shown only while it is parked.
   const legs = new THREE.Mesh(
     mergeGeometries([
-      ...[-1, 1].flatMap((side) => leg(side * 1.2, -2, 0.32, 0)), // into the wing
+      ...[-1, 1].flatMap((side) => leg(side * 1.2, -2, 0.32, -0.02)), // into the wing
       ...leg(0, 4, 0.24, -0.6), // into the body
     ]).scale(SCALE, SCALE, SCALE),
     material,
@@ -130,7 +131,24 @@ export function createJet({ x, y, z, heading }, boost, level) {
     sprite.position.set(side * 0.5 * SCALE, 0, NOZZLE - 1);
     return sprite;
   });
-  const group = new THREE.Group().add(new THREE.Mesh(body, material), legs, cores, ...glows);
+  // Outside the rockets on the wing tips; on the body's tail.
+  const light = (color, at) =>
+    bulb(
+      color,
+      at.map((v) => v * SCALE),
+      0.3,
+    );
+  const strobe = light(0xffffff, [0, 0.8, -5.3]);
+  const group = new THREE.Group().add(
+    new THREE.Mesh(body, material),
+    legs,
+    cores,
+    ...glows,
+    light(0xff2010, [TIP + 0.3, 0, -2.6]),
+    light(0x20ff40, [-TIP - 0.3, 0, -2.6]),
+    light(0xffffff, [0, 0.35, -5.55]),
+    strobe,
+  );
   group.rotation.order = "YXZ"; // heading first, then pitch and bank
   const parked = new THREE.Vector3(x, y + FLOOR * SCALE, z);
 
@@ -149,6 +167,8 @@ export function createJet({ x, y, z, heading }, boost, level) {
     }
     cores.visible = glows[0].visible = glows[1].visible = !!flown;
     legs.visible = !flown;
+    const t = seconds % 1.5;
+    strobe.visible = t < 0.06 || (t > 0.18 && t < 0.24);
     group.scale.setScalar(boost(group.position));
   };
   update(0, null);

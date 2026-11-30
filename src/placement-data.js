@@ -2,8 +2,8 @@
 // longitude, meters above sea], heading, x, z }; a kind's one size: { figure, size }; labels:
 // { label, at }.
 export default [
-  { label: "V2", at: [47.581313, 7.581204] },
-  { label: "V3", at: [47.581279, 7.58164] },
+  { label: "V2", at: [47.581313, 7.581186] },
+  { label: "V3", at: [47.581279, 7.581668] },
   { label: "V4-1", at: [47.581474, 7.58125] },
   { label: "V4-2", at: [47.581442, 7.581647] },
   { label: "V5", at: [47.581633, 7.581272] },
@@ -94,4 +94,6 @@ export default [
   { label: "A1-27", at: [47.577621, 7.580717] },
   { label: "A1-28", at: [47.577631, 7.580844] },
   { label: "V19", at: [47.58221, 7.581068] },
+  { figure: "V2", from: [47.581301, 7.581327], to: [47.581303, 7.581293, 254.8], heading: -1.684 },
+  { figure: "V3", from: [47.581287, 7.581505], to: [47.581282, 7.581562, 254.7], heading: -1.684 },
 ];

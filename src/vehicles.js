@@ -1,13 +1,15 @@
 // The models of the vehicles of createMovers (src/main.js): tram and train cars and road vehicles.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { HEAD, LEFT, RIGHT, TAIL, asLamp } from "./lamps.js";
 import { part, profile } from "./parts.js";
 
 // A part (src/parts.js) of a vehicle of createMovers with only: 1 for the first car of a vehicle
-// only, 2 for the last one only, 3 and 4 the same for lamps (untinted and lit), 0 for every car,
-// 5 for every car untinted.
-function piece(geometry, color, at, only = 0) {
-  const g = part(geometry, color, at);
+// only, 2 for the last one only, 3 and 4 the same for what is lit (untinted), 0 for every car,
+// 5 for every car untinted, 6 as 0 for windows lit by night, 7 as 6 for the last one only;
+// lamp: its kind (src/lamps.js), 0 for none.
+function piece(geometry, color, at, only = 0, lamp = 0) {
+  const g = asLamp(part(geometry, color, at), lamp);
   const flags = new Float32Array(g.attributes.position.count).fill(only);
   g.setAttribute("only", new THREE.BufferAttribute(flags, 1));
   return g;
@@ -21,6 +23,22 @@ const block = (x0, y0, z0, x1, y1, z1, color, only, tilt = 0) =>
     [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
     only,
   );
+// Lamps as a block: of a kind to the sides (in pairs, from x0 to x1 out) at z0 to z1, ahead or back.
+const pair = (kinds, x0, x1, y0, y1, z0, z1) =>
+  [1, -1].map((s, k) =>
+    piece(
+      new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0),
+      0xffffff,
+      [(s * (x0 + x1)) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
+      z0 > 0 ? 3 : 4,
+      kinds[k],
+    ),
+  );
+const [HEADS, TAILS, BLINKERS] = [
+  [HEAD, HEAD],
+  [TAIL, TAIL],
+  [LEFT, RIGHT], // left is +x
+];
 // A block from (ya, za) to (yb, zb), x0 to x1 wide and 0.012 thick.
 function bar(x0, x1, ya, za, yb, zb, color, only) {
   const [y, z, l] = [(ya + yb) / 2, (za + zb) / 2, Math.hypot(yb - ya, zb - za) / 2];
@@ -43,15 +61,13 @@ const outline = (points, width, color, only) =>
 const DARK = 0x2a2d30; // skirts, bogies, tires, pantographs
 const GLASS = 0x1f2a30;
 const LIGHT = 0xdadcd6; // roofs, tinted as the body; rims of lorries and buses
-const HEAD = 0xfff4d6; // headlights
-const TAIL = 0xe01818;
 const SILVER = 0xb8bcc2; // rims
 
 // A tram car of length and height 1 along +z, from 0.1 to 1.1 above the path (scaled per car),
 // 2.3 m wide, after the Flexity of BVB and BLT: a dark skirt, the body with two windows and a door
 // per side (each one block a little wider than the body, so it shows on both sides), dark ends (the
 // windscreen; between cars they look like bellows), a light roof with a box on it. The first car
-// has a pantograph, headlights and a destination display, the last one tail lights.
+// has a pantograph, headlights and a destination display, the last one tail lights, both turn signals.
 export function tramCar() {
   const w = 1.15;
   return mergeGeometries([
@@ -59,25 +75,27 @@ export function tramCar() {
     block(-w, 0.17, -0.5, w, 1.05, 0.5, 0xffffff),
     block(0.12 - w, 1.05, -0.5, w - 0.12, 1.1, 0.5, LIGHT),
     block(-0.6, 1.1, -0.3, 0.6, 1.16, 0.2, LIGHT),
-    block(-w - 0.02, 0.55, -0.44, w + 0.02, 0.9, -0.1, GLASS),
-    block(-w - 0.02, 0.24, -0.06, w + 0.02, 0.9, 0.1, GLASS),
-    block(-w - 0.02, 0.55, 0.14, w + 0.02, 0.9, 0.44, GLASS),
+    block(-w - 0.02, 0.55, -0.44, w + 0.02, 0.9, -0.1, GLASS, 6),
+    block(-w - 0.02, 0.24, -0.06, w + 0.02, 0.9, 0.1, GLASS, 6),
+    block(-w - 0.02, 0.55, 0.14, w + 0.02, 0.9, 0.44, GLASS, 6),
     block(0.15 - w, 0.5, -0.505, w - 0.15, 0.95, 0.505, GLASS),
+    block(0.15 - w, 0.5, -0.507, w - 0.15, 0.95, -0.5, GLASS, 7), // the back window, over it
     bar(-0.3, 0.3, 1.16, -0.2, 1.3, -0.02, DARK, 1),
     bar(-0.3, 0.3, 1.3, -0.02, 1.42, -0.18, DARK, 1),
     block(-0.85, 1.42, -0.19, 0.85, 1.44, -0.17, DARK, 1),
     block(-0.6, 0.96, 0.5, 0.6, 1.02, 0.508, 0xffb000, 3),
-    ...[-1, 1].flatMap((s) => [
-      block(s * (w - 0.2) - 0.12, 0.28, 0.5, s * (w - 0.2) + 0.12, 0.35, 0.508, HEAD, 3),
-      block(s * (w - 0.2) - 0.12, 0.28, -0.508, s * (w - 0.2) + 0.12, 0.35, -0.5, TAIL, 4),
-    ]),
+    ...pair(HEADS, w - 0.32, w - 0.08, 0.28, 0.35, 0.5, 0.508),
+    ...pair(BLINKERS, w - 0.32, w - 0.08, 0.38, 0.42, 0.5, 0.508),
+    ...pair(TAILS, w - 0.32, w - 0.08, 0.28, 0.35, -0.508, -0.5),
+    ...pair(BLINKERS, w - 0.32, w - 0.08, 0.38, 0.42, -0.508, -0.5),
   ]);
 }
 
-// Train cars as tramCar, 3 m wide, on bogies, with dark ends (gangways) and a light roof. The first
+// Train cars as tramCar, 3 m wide, on bogies, with a light roof. The first
 // car has a pantograph and the three headlights of Swiss trains, the last one tail lights.
 // Coaches after the SBB: a window band, a red stripe below it between the doors, a door at each
-// end per side; goods wagons: closed, with a sliding door per side.
+// end per side, dark ends (gangways); goods wagons: closed, with a sliding door per side, a
+// windscreen on the first car only.
 export function trainCar(goods) {
   const w = 1.5;
   return mergeGeometries([
@@ -86,31 +104,32 @@ export function trainCar(goods) {
     ),
     block(-w, 0.17, -0.5, w, 1.03, 0.5, 0xffffff),
     block(0.15 - w, 1.03, -0.5, w - 0.15, 1.1, 0.5, LIGHT),
-    block(0.4 - w, 0.3, -0.505, w - 0.4, 0.95, 0.505, GLASS),
     ...(goods
-      ? [block(-w - 0.02, 0.25, -0.12, w + 0.02, 0.95, 0.12, LIGHT)]
+      ? [
+          block(0.4 - w, 0.3, 0.5, w - 0.4, 0.95, 0.505, GLASS, 1),
+          block(-w - 0.02, 0.25, -0.12, w + 0.02, 0.95, 0.12, LIGHT),
+        ]
       : [
-          block(-w - 0.02, 0.55, -0.41, w + 0.02, 0.82, 0.41, GLASS),
+          block(0.4 - w, 0.3, -0.505, w - 0.4, 0.95, 0.505, GLASS),
+          block(-w - 0.02, 0.55, -0.41, w + 0.02, 0.82, 0.41, GLASS, 6),
           block(-w - 0.02, 0.45, -0.425, w + 0.02, 0.5, 0.425, 0xc8102e), // between the doors
           ...[-1, 1].map((s) =>
-            block(-w - 0.02, 0.24, s * 0.45 - 0.025, w + 0.02, 0.82, s * 0.45 + 0.025, GLASS),
+            block(-w - 0.02, 0.24, s * 0.45 - 0.025, w + 0.02, 0.82, s * 0.45 + 0.025, GLASS, 6),
           ),
         ]),
     block(-0.5, 1.1, 0.25, 0.5, 1.14, 0.38, DARK, 1),
     bar(-0.35, 0.35, 1.14, 0.27, 1.26, 0.33, DARK, 1),
     bar(-0.35, 0.35, 1.26, 0.33, 1.36, 0.28, DARK, 1),
     block(-0.9, 1.36, 0.275, 0.9, 1.375, 0.285, DARK, 1),
-    block(-0.12, 0.96, 0.5, 0.12, 1.0, 0.506, HEAD, 3),
-    ...[-1, 1].flatMap((s) => [
-      block(s * (w - 0.35) - 0.12, 0.28, 0.5, s * (w - 0.35) + 0.12, 0.33, 0.506, HEAD, 3),
-      block(s * (w - 0.35) - 0.12, 0.28, -0.506, s * (w - 0.35) + 0.12, 0.33, -0.5, TAIL, 4),
-    ]),
+    piece(new THREE.BoxGeometry(0.24, 0.04, 0.006), 0xffffff, [0, 0.98, 0.503], 3, HEAD),
+    ...pair(HEADS, w - 0.47, w - 0.23, 0.28, 0.33, 0.5, 0.506),
+    ...pair(TAILS, w - 0.47, w - 0.23, 0.28, 0.33, -0.506, -0.5),
   ]);
 }
 
 // Road vehicles in meters along +z, length long and centered on z = 0, on the path: wheels with
-// rims of the given color (both untinted) on the given axles (z), head and tail lights across the
-// front and back at the given heights.
+// rims of the given color (both untinted) on the given axles (z), head and tail lights at the
+// given heights, turn signals outside them.
 function road(length, width, wheel, rim, axles, [head, tail], parts) {
   const [l, w] = [length / 2, width / 2];
   const axle = (radius, long) =>
@@ -122,8 +141,10 @@ function road(length, width, wheel, rim, axles, [head, tail], parts) {
       piece(tire, DARK, [0, wheel, z], 5),
       piece(hub, rim, [0, wheel, z], 5),
     ]),
-    block(0.15 - w, head, l, w - 0.15, head + 0.1, l + 0.02, HEAD, 3),
-    block(0.15 - w, tail, -l - 0.02, w - 0.15, tail + 0.1, -l, TAIL, 4),
+    ...pair(HEADS, w - 0.55, w - 0.2, head, head + 0.1, l, l + 0.02),
+    ...pair(BLINKERS, w - 0.18, w - 0.06, head, head + 0.1, l, l + 0.02),
+    ...pair(TAILS, w - 0.55, w - 0.2, tail, tail + 0.1, -l - 0.02, -l),
+    ...pair(BLINKERS, w - 0.18, w - 0.06, tail, tail + 0.1, -l - 0.02, -l),
   ]).scale(1, 1, 1 / length); // as long as the vehicle (src/movers.js)
 }
 // Each: its share of all road vehicles, its length (meters), its colors and its shape; its glass
@@ -313,7 +334,7 @@ export const ROAD = [
         0.5,
         LIGHT,
         [3.2, -2.8],
-        [1, 0.8],
+        [0.68, 0.8], // in the bumper
         [
           block(-1, 0.45, -4.25, 1, 0.75, 4.15, DARK),
           outline(
@@ -346,7 +367,7 @@ export const ROAD = [
         0.5,
         LIGHT,
         [2.9, -2.4],
-        [1, 0.8],
+        [0.68, 0.8], // in the bumper
         [
           block(-1, 0.45, -4, 1, 0.75, 3.9, DARK),
           outline(

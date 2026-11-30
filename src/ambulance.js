@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { glow, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { HEAD, LEFT, RIGHT, TAIL, createLamps } from "./lamps.js";
 
 const WIDTH = 2.2; // meters, the box's
 const CAB = 1.99; // meters wide
@@ -46,7 +47,7 @@ const ARCHES = [
   [AXLES[1], 0.45, 0.47],
 ];
 
-// One ambulance per place ({ x, y, z, heading }), each { group, material, update, half, width };
+// One ambulance per place ({ x, y, z, heading }), each { group, material, update, half, width, lights };
 // they share their geometries and all materials but the body's (so one is highlighted alone).
 // boost(position): how much larger to draw one far away; world: as for createDriving
 // (src/drive.js).
@@ -57,6 +58,10 @@ export function createAmbulances(places, boost, world) {
   const DARK = 0x2a2d32;
   const screen = Math.atan2(1.03, 0.8); // the windscreen's slope
   const bonnet = Math.atan2(0.2, 0.63); // its slope
+  // The slope of the box's front over the cab, and the point (y, z) up meters off it, on which the
+  // light bar lies.
+  const brow = Math.atan2(TOP - 2.62, 2.05 - BOX);
+  const onBrow = (up) => [2.678 + up * Math.cos(brow), 1.85 + up * Math.sin(brow)];
   const body = mergeGeometries([
     // The cab: bumper, bonnet, windscreen, roof.
     part(
@@ -119,19 +124,22 @@ export function createAmbulances(places, boost, world) {
     part(new THREE.BoxGeometry(CAB + 0.02, 0.36, 0.14), DARK, [0, 0.58, 3.42]),
     part(new THREE.BoxGeometry(0.8, 0.24, 0.04), DARK, [0, 0.95, 3.42]),
     part(new THREE.BoxGeometry(WIDTH, 0.14, 0.3), DARK, [0, 0.42, -BACK - 0.1]),
-    part(new THREE.BoxGeometry(1.64, 0.06, 0.3), DARK, [0, 2.67, 1.85]),
+    part(new THREE.BoxGeometry(1.64, 0.06, 0.3).rotateX(brow), DARK, [0, ...onBrow(0.02)]),
     ...[-1, 1].map((side) =>
       part(new THREE.BoxGeometry(0.12, 0.32, 0.16), DARK, [side * 1.12, 1.75, 2.45]),
     ),
   ]);
-  // Head and tail lights, unlit so they glow.
-  const lamps = mergeGeometries(
-    [-1, 1].flatMap((side) => [
-      part(new THREE.BoxGeometry(0.4, 0.14, 0.04), 0xffffff, [side * 0.68, 1.0, 3.4]),
-      part(new THREE.BoxGeometry(0.14, 0.4, 0.04), 0xff1a1a, [side * 0.98, 0.95, -BACK - 0.02]),
-    ]),
+  const lamps = createLamps(
+    [LEFT, RIGHT].flatMap((blinker, k) => {
+      const side = k ? -1 : 1;
+      return [
+        [HEAD, [0.4, 0.14, 0.04], [side * 0.68, 1.0, 3.4]],
+        [blinker, [0.28, 0.07, 0.04], [side * 0.74, 0.87, 3.44]],
+        [TAIL, [0.14, 0.4, 0.04], [side * 0.98, 0.95, -BACK - 0.02]],
+        [blinker, [0.14, 0.12, 0.04], [side * 0.98, 0.67, -BACK - 0.02]],
+      ];
+    }),
   );
-  const lampMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
   // The markings, drawn here, so nothing is loaded: the side at +x (front at the left), the side
   // at -x (front at the right), each ROWS pixels high, then AMBULANCE for the bonnet and the back,
   // 64 high.
@@ -281,11 +289,12 @@ export function createAmbulances(places, boost, world) {
   // back corners, left then right; each [lens, x, y, z].
   const on = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3060ff).multiplyScalar(3) });
   const off = new THREE.MeshBasicMaterial({ color: 0x1a3a8a });
-  const bar = new THREE.BoxGeometry(0.78, 0.12, 0.26);
+  const bar = new THREE.BoxGeometry(0.78, 0.12, 0.26).rotateX(brow);
   const lens = new THREE.BoxGeometry(0.3, 0.12, 0.2);
-  const glowMaterial = glow(0x1848ff);
+  // The front ones' shows over the box's roof from behind, the back ones' not through it from ahead.
+  const [frontGlow, backGlow] = [glow(0x1848ff, 4.8), glow(0x1848ff, 3)];
   const LIGHTS = [-1, 1].flatMap((side) => [
-    [bar, side * 0.4, 2.76, 1.85],
+    [bar, side * 0.4, ...onBrow(0.11)],
     [lens, side * 0.85, 2.82, -BACK + 0.06],
   ]);
   // Front, back: a wheel, the back ones doubled.
@@ -311,15 +320,16 @@ export function createAmbulances(places, boost, world) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     const group = new THREE.Group();
     group.rotation.order = "YXZ"; // heading first, then pitch
+    const lights = lamps();
     group.add(
       new THREE.Mesh(body, material),
-      new THREE.Mesh(lamps, lampMaterial),
+      ...lights.meshes,
       new THREE.Mesh(decals, decalMaterial),
     );
     const flashers = LIGHTS.map(([geometry, ...at]) => {
       const core = new THREE.Mesh(geometry, off);
       core.position.set(...at);
-      const glow = new THREE.Sprite(glowMaterial);
+      const glow = new THREE.Sprite(at[2] > 0 ? frontGlow : backGlow);
       glow.position.copy(core.position);
       glow.scale.setScalar(1.6); // meters across
       group.add(core, glow);
@@ -341,6 +351,7 @@ export function createAmbulances(places, boost, world) {
     // Driven by input (createDriving), else in its place; its lights flashing.
     function update(seconds, dt, input) {
       driving.step(dt, input);
+      lights.update(input);
       group.position.set(s.x, s.y, s.z);
       group.rotation.set(s.pitch, s.heading, 0);
       group.scale.setScalar(boost(group.position));
@@ -358,6 +369,6 @@ export function createAmbulances(places, boost, world) {
     }
     update(0, 0, null); // in place before the first frame
 
-    return { group, material, update, half: SPEC.half, width: SPEC.width };
+    return { group, material, update, half: SPEC.half, width: SPEC.width, lights };
   }
 }

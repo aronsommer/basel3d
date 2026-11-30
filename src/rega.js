@@ -3,12 +3,15 @@
 // yellow blade tips), each on a square dark gray helipad with a white border and H: "h145", an H145 on skids with a
 // ducted tail rotor and five blades, or "aw109", the AW109 "Da Vinci" on wheels with a pointed nose,
 // a swept fin, a two-bladed tail rotor and four blades. Their lights: a red beacon on top flashing
-// once a second, a white strobe at the tail flashing twice, red on the left, green on the right.
+// once a second, a white strobe at the tail flashing twice, red on the left, green on the right,
+// white at the back; by night green lights round the pad.
 // Parked there, the rotors stand; flown (createFlight in src/main.js), they spin. They have no
 // weapons.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { part } from "./parts.js";
+import { createSearchlight } from "./lamps.js";
+import { night } from "./daylight.js";
+import { bulb, glow, part } from "./parts.js";
 
 const RED = 0xd8231f;
 const WHITE = 0xf2f2f0;
@@ -45,7 +48,7 @@ const rotor = (blades, length) =>
         ),
         part(
           box(0.6, 0.07, 0.33)
-            .translate(length / 2 - 0.3, 0, 0)
+            .translate(length / 2 - 0.29, 0, 0)
             .rotateY(angle),
           YELLOW,
           [0, 0, 0],
@@ -104,8 +107,8 @@ const checkers = (x, slope, z, h, w) =>
 
 // Each model: body, rotor (at top), its tail rotor (at back, turning about x, or none), floor
 // (meters from its middle down to what it stands on), registration, where it is written ([x, y,
-// z]) and its lights (beacon, strobe and the left one,
-// mirrored for the right).
+// z]) and its lights (beacon, strobe, the one at the back and the left one, mirrored for the
+// right).
 const MODELS = {
   h145: () => ({
     body: [
@@ -152,7 +155,12 @@ const MODELS = {
     floor: 1.55,
     registration: "HB-TIB",
     lettering: [0.36, 0.42, -3.2],
-    lights: { beacon: [0, 1.5, -1.3], strobe: [0, 2.15, -7.4], left: [1.16, 0.45, -6.3] },
+    lights: {
+      beacon: [0, 1.5, -1.3],
+      strobe: [0, 2.15, -7.4],
+      left: [1.16, 0.45, -6.3],
+      back: [0, 0.7, -8.2],
+    },
   }),
   aw109: () => ({
     body: [
@@ -196,7 +204,7 @@ const MODELS = {
       geometry: mergeGeometries(
         [-1, 1].flatMap((end) => [
           part(box(0.05, 0.18, 0.9), WHITE, [0, 0, end * 0.45]),
-          part(box(0.06, 0.19, 0.2), YELLOW, [0, 0, end * 0.8]),
+          part(box(0.06, 0.19, 0.2), YELLOW, [0, 0, end * 0.81]),
         ]),
       ), // level at rest
       at: [-0.15, 0.7, -7.2], // on the fin's left, below its cross
@@ -204,7 +212,12 @@ const MODELS = {
     floor: 1.25,
     registration: "HB-ZRZ",
     lettering: [0.42, 0.3, -3.2],
-    lights: { beacon: [0, 1.25, -1.4], strobe: [0, 1.95, -7.8], left: [1.03, 0.3, -6.2] },
+    lights: {
+      beacon: [0, 1.25, -1.4],
+      strobe: [0, 1.95, -7.8],
+      left: [1.03, 0.3, -6.2],
+      back: [0, 0.3, -7.25],
+    },
   }),
 };
 
@@ -230,19 +243,10 @@ function sign(text, color, wide, [x, y, z]) {
   });
 }
 
-// A light of this color at [x, y, z], unlit, so it glows.
-const lamp = new THREE.IcosahedronGeometry(0.15, 0);
-function light(color, [x, y, z]) {
-  const mesh = new THREE.Mesh(
-    lamp,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(3) }),
-  );
-  mesh.position.set(x, y, z);
-  return mesh;
-}
+const light = (color, at) => bulb(color, at, 0.15);
 
 // The model on its pad ({ x, y, z, heading }): { pad, group, material, update(seconds, flown),
-// land(y): moves the pad, and it parked, to the height y, speed, turn, lift, low, unarmed }
+// land(y): moves the pad, and it parked, to the height y, search, speed, turn, lift, low, unarmed }
 // (speed, turn, lift and low as createFlight and fly in src/main.js take them); boost as for the
 // vehicles.
 export function createRega({ x, y, z, heading }, model, boost) {
@@ -259,6 +263,18 @@ export function createRega({ x, y, z, heading }, model, boost) {
     new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
   );
   pad.position.set(x, y, z);
+  // Its green lights, at its corners and the middles of its sides.
+  const green = glow(0x20ff40, 3);
+  const round = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [i, j]));
+  const edge = round
+    .filter(([i, j]) => i || j)
+    .map(([i, j]) => {
+      const lamp = bulb(0x20ff40, [i * (PAD - 0.2), 0.4, j * (PAD - 0.2)], 0.12);
+      const halo = new THREE.Sprite(green);
+      halo.scale.setScalar(1.4); // meters across
+      pad.add(lamp.add(halo));
+      return lamp;
+    });
   pad.rotation.y = heading;
 
   const { body, rotor, tail, floor, registration, lettering, lights } = MODELS[model]();
@@ -281,6 +297,7 @@ export function createRega({ x, y, z, heading }, model, boost) {
     strobe,
     light(0xff2010, [lx, ly, lz]),
     light(0x20ff40, [-lx, ly, lz]),
+    light(0xffffff, lights.back),
   );
   const parked = new THREE.Vector3(x, y + 0.3 + floor, z);
 
@@ -296,6 +313,8 @@ export function createRega({ x, y, z, heading }, model, boost) {
       group.rotation.set(0, heading, 0);
     }
     group.scale.setScalar(boost(group.position));
+    green.opacity = night.value;
+    for (const lamp of edge) lamp.visible = night.value > 0;
     beacon.visible = seconds % 1 < 0.15;
     const t = seconds % 1.5;
     strobe.visible = t < 0.06 || (t > 0.18 && t < 0.24);
@@ -311,6 +330,16 @@ export function createRega({ x, y, z, heading }, model, boost) {
     material,
     update,
     land,
+    search: createSearchlight({
+      color: [1, 0.96, 0.88],
+      at: [0, -0.7, 1.5], // its belly
+      ahead: 0.96,
+      parked: 0.96,
+      top: 0.3,
+      slope: 0.15,
+      end: 0.08,
+      reach: 500,
+    }),
     speed: 50,
     turn: 1,
     lift: 30,

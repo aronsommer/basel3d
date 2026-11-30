@@ -304,15 +304,6 @@ export function createBuildings(buildings, bridges, hiders, renderer, camera) {
       "attribute float _building;\nuniform float highlighted;",
       PICKED,
     );
-    // Also over what facades and the Pavillon draw and light later, put first (src/main.js).
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <emissivemap_fragment>",
-      `#include <emissivemap_fragment>
-      if (vHighlight > 0.5) {
-        diffuseColor.rgb = highlightColor;
-        totalEmissiveRadiance = vec3(0.0);
-      }`,
-    );
   };
   for (const model of [buildings, bridges])
     model.traverse((o) => {

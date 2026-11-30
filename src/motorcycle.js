@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { TIRE, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { HEAD, LEFT, RIGHT, TAIL, createLamps } from "./lamps.js";
 
 // Front, back: radius, width and z of the axle in meters; the front one at the fork's foot.
 const WHEELS = [
@@ -37,7 +38,7 @@ const SPEC = {
   width: 0.8,
 };
 
-// One per place ({ x, y, z, heading, color? }), each { group, material, update, half, width,
+// One per place ({ x, y, z, heading, color? }), each { group, material, update, half, width, lights,
 // driver (the rider's mesh, hidden; src/main.js shows it) };
 // those of a color share their geometries, all share the materials but their own (so one is
 // highlighted alone). boost(position): how much larger to draw one far away; world: as for
@@ -142,12 +143,17 @@ export function createMotorcycles(places, boost, world) {
     if (!shapes.has(paint)) shapes.set(paint, [bike(paint), rider(paint)]);
     return shapes.get(paint);
   };
-  // Head and tail light, unlit so they glow.
-  const lamps = mergeGeometries([
-    box([0.2, 0.06, 0.02], 0xffffff, [0, 0.79, 1.005], -0.3),
-    box([0.16, 0.04, 0.02], 0xff1a1a, [0, 0.99, -1.025]),
+  const lamps = createLamps([
+    [HEAD, [0.2, 0.06, 0.02], [0, 0.79, 1.005], -0.3],
+    [TAIL, [0.16, 0.04, 0.02], [0, 0.99, -1.025]],
+    ...[LEFT, RIGHT].flatMap((blinker, k) => {
+      const side = k ? -1 : 1;
+      return [
+        [blinker, [0.05, 0.05, 0.02], [side * 0.14, 0.79, 1.005], -0.3],
+        [blinker, [0.05, 0.04, 0.02], [side * 0.115, 0.99, -1.025]],
+      ];
+    }),
   ]);
-  const lampMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
   // Each a tire with a flat tread and straight sidewalls round a gold rim with five spokes; stripes
   // across the tread show it turn. Its axis along x.
   const TREAD = 0x50545b;
@@ -192,7 +198,8 @@ export function createMotorcycles(places, boost, world) {
     const model = new THREE.Group();
     const [body, seated] = shapesOf(place.color ?? RED);
     const driver = new THREE.Mesh(seated, material);
-    model.add(new THREE.Mesh(body, material), new THREE.Mesh(lamps, lampMaterial), driver);
+    const lights = lamps();
+    model.add(new THREE.Mesh(body, material), ...lights.meshes, driver);
     group.add(model);
     // Front, back.
     const wheels = tires.map((tire, k) => {
@@ -210,6 +217,7 @@ export function createMotorcycles(places, boost, world) {
     // Driven by input (createDriving), else in its place, upright.
     function update(seconds, dt, input) {
       driving.step(dt, input);
+      lights.update(input);
       // Leaning into the turn as far as it steers, so both go together; positive to the right.
       model.rotation.z = -s.turn * LEAN * Math.min(1, Math.max(0, s.speed) / UPRIGHT);
       // Speeding up, the front rises about where the back wheel stands, most from a standstill.
@@ -232,6 +240,6 @@ export function createMotorcycles(places, boost, world) {
     update(0, 0, null); // in place before the first frame
 
     driver.visible = false;
-    return { group, material, update, half: SPEC.half, width: SPEC.width, driver };
+    return { group, material, update, half: SPEC.half, width: SPEC.width, driver, lights };
   }
 }

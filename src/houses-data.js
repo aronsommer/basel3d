@@ -2,6 +2,7 @@
 // buildings' file loaded (src/main.js, CITY).
 export default {
   "basel.bin": {
+    stadium: 24779,
     rocheTowerWest: 27006,
     rocheTowerEast: 27050,
     station: 16015,
@@ -14,6 +15,7 @@ export default {
     biz: 15980,
   },
   "basel.glb": {
+    stadium: 38441,
     rocheTowerWest: 18125,
     rocheTowerEast: 20147,
     station: 18299,

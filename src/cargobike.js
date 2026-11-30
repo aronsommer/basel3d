@@ -15,6 +15,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { TIRE, part } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { HEAD as HEADLIGHT, TAIL, createLamps } from "./lamps.js";
 import { CRANKSET } from "./bike.js";
 import { CRANKS, HAND_Y, PIVOTS, RIDE_ARM, createCrowd, turnArm } from "./people.js";
 
@@ -23,7 +24,6 @@ const BLACK = 0x1d1f22;
 const GRAY = 0x6c7480;
 const RED = 0xd8323c;
 const BLUE = 0x3d8bff;
-const TAIL = 0xff2020;
 // The axles' z (the rear clear of the girl's heels) and the wheels' radii, built with the middle
 // between the axles at MID.
 const [REAR, FRONT] = [-1.1, 2.68];
@@ -288,7 +288,7 @@ function bucket(y, z, behind) {
   ];
 }
 
-// One per place ({ x, y, z, heading }), each { group, material, update, half, width, eye, ahead,
+// One per place ({ x, y, z, heading }), each { group, material, update, half, width, lights, eye, ahead,
 // fov (degrees wider the view), driver, wheels (those splashing, src/splash.js) }; boost and world
 // as for the police cars (src/police.js).
 export function createCargoBikes(places, boost, world) {
@@ -314,10 +314,9 @@ export function createCargoBikes(places, boost, world) {
     ...body(),
     ...PARENTS.flatMap(([z, , , behind]) => bucket(SEAT, z, behind)),
   ]);
-  // Unlit, so they shine: the head and tail lights.
-  const lit = mergeGeometries([
-    box(0.08, 0.05, 0.05, 0xffffff, [0, 0.62, 2.51]),
-    box(0.12, 0.04, 0.03, TAIL, [0, 0.7, -0.865]),
+  const lamps = createLamps([
+    [HEADLIGHT, [0.08, 0.05, 0.05], [0, 0.62, 2.51]],
+    [TAIL, [0.12, 0.04, 0.03], [0, 0.7, -0.865]],
   ]);
   // The stern's blue lights, apart: brighter boosting.
   const nozzles = mergeGeometries(
@@ -355,7 +354,6 @@ export function createCargoBikes(places, boost, world) {
   );
   // Their axles end in the stays and the fork.
   const wheels = [wheel(R_REAR, 0.14, FAT, 8), wheel(R_FRONT, 0.1)];
-  const litMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
 
   return places.map((place) => {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -405,7 +403,8 @@ export function createCargoBikes(places, boost, world) {
     for (const crowd of [...parents, girl]) crowd.mesh.frustumCulled = false; // it moves
     const inner = new THREE.Group(); // its parts, the middle between the axles at the origin
     inner.position.z = -MID;
-    inner.add(mesh(frame, [0, 0, 0]), mesh(lit, [0, 0, 0], litMaterial), steered, handlebar);
+    const lights = lamps();
+    inner.add(mesh(frame, [0, 0, 0]), ...lights.meshes, steered, handlebar);
     inner.add(mesh(nozzles, [0, 0, 0], glowing), crank);
     inner.add(spinning[0][0], ...parents.map(({ mesh }) => mesh), driver);
     model.add(inner);
@@ -484,6 +483,7 @@ export function createCargoBikes(places, boost, world) {
       Object.assign(spec, boosting ? BOOST : SPEC);
       const steer = boosting ? { ...input, climb: 1 } : input; // boosting, full speed ahead
       driving.step(dt, steer);
+      lights.update(steer);
       group.position.set(s.x, s.y, s.z);
       group.rotation.set(s.pitch, s.heading, 0);
       group.scale.setScalar(boost(group.position));
@@ -531,7 +531,7 @@ export function createCargoBikes(places, boost, world) {
     const bike = { group, material, update, half: SPEC.half, width: SPEC.width, eye, ahead };
     // Its rear wheel alone splashes (src/splash.js), so none flies through it from the front: ahead
     // of its middle, out to either side.
-    Object.assign(bike, { fov: 0, driver, wheels: [[REAR - MID, FAT]] });
+    Object.assign(bike, { fov: 0, driver, lights, wheels: [[REAR - MID, FAT]] });
     update(0, 0, null); // in place before the first frame
     return bike;
   });

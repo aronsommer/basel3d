@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { TIRE, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { HEAD, createLamps } from "./lamps.js";
 
 // Built in units of 100 mm of the model (Traxxas: 798 × 595 × 258 mm, wheelbase 480 mm, ground
 // clearance 49 mm, tires 188 × 102 mm), drawn SIZE meters a unit.
@@ -95,7 +96,7 @@ export function lettering(brush, words, color, size, length, edge) {
 }
 
 // One XRT per place ({ x, y, z, heading }), each { group, material, update, look (sets the
-// camera riding it), half, width }; they
+// camera riding it), half, width, lights }; they
 // share their geometries and all materials but their own (so one is highlighted alone).
 // boost(position): how much larger to draw one far away; world: as for createDriving
 // (src/drive.js).
@@ -519,6 +520,8 @@ export function createXrts(places, boost, world) {
       ...around(16, RIM - 0.04, 0.022, 0.025, 0xa8aeb6, -out),
     ]),
   );
+  // Only their glow and beam, the headlights being painted.
+  const lamps = createLamps(sides.map((x) => [HEAD, [0.5, 0.1, 0.1], [x * 0.92, 1.23, 3.4]]));
   return places.map(createOne);
 
   function createOne(place) {
@@ -529,7 +532,9 @@ export function createXrts(places, boost, world) {
     const model = new THREE.Group();
     model.scale.setScalar(SIZE);
     const body = new THREE.Group(); // on the wheels' springs
+    const lights = lamps();
     body.add(new THREE.Mesh(chassis, material), new THREE.Mesh(shell, shellMaterial));
+    body.add(lights.meshes[1]);
     model.add(body);
     group.add(model);
     // Front left, front right, back left, back right; each with its corner (corners).
@@ -564,6 +569,7 @@ export function createXrts(places, boost, world) {
     // the Flip button) starts a backflip.
     function update(seconds, dt, input) {
       driving.step(dt, input);
+      lights.update(input);
       // Rolling out of the turn as far as it steers; positive to the right.
       model.rotation.z = s.turn * ROLL * Math.min(1, Math.max(0, s.speed) / FIRM);
       // Speeding up, the front rises about where the back wheels stand, most from a standstill;
@@ -630,6 +636,6 @@ export function createXrts(places, boost, world) {
       view.lookAt(at(AHEAD, ahead));
     }
 
-    return { group, material, update, look, half: SPEC.half, width: SPEC.width };
+    return { group, material, update, look, half: SPEC.half, width: SPEC.width, lights };
   }
 }

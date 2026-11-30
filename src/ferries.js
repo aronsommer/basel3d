@@ -5,6 +5,7 @@
 // where they are or will soon be (keep), waiting before them, or hurrying out, back if nearer.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { lightWindows, windowShader } from "./lamps.js";
 import { part } from "./parts.js";
 import { baselstab } from "./baselstab.js";
 import { FERRIES } from "./sites-data.js";
@@ -39,6 +40,7 @@ const LATE = 41; // seconds each ferry rests less at first than the one before
 
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const DARK = 0x202224;
+const LIT = 0x202225; // as DARK, but lit by night
 const WHITE = 0xf2f2f0;
 // The hull from above ([x, z], bow along +z): a square stern, a long pointed bow.
 const PLAN = [
@@ -64,8 +66,8 @@ const flat = (high) => {
 };
 // As on the photo of the St. Johann ferry: a long low hull, black below and a band of black and
 // white stripes all round, a deck, a hut of varnished wood at the stern with a round window and a
-// name plate on each side, under an arched light roof, and the Basel flag on a pole in front of
-// it; the waterline at y = 0.
+// name plate on each side, its windows and open door lit by night, under an arched light roof, and
+// the Basel flag on a pole in front of it; the waterline at y = 0.
 const BOAT = mergeGeometries([
   part(flat(0.75), DARK, [0, -0.3, 0]), // hull
   part(flat(), 0xa07850, [0, 0.46, 0]), // deck
@@ -84,9 +86,9 @@ const BOAT = mergeGeometries([
     });
   }),
   part(box(3, 1.8, 5.6), 0xb0602a, [0, 1.36, -3.9]), // hut
-  part(box(2.2, 1.5, 0.04), DARK, [0, 1.25, -1.09]), // its door, open
+  part(box(2.2, 1.5, 0.04), LIT, [0, 1.25, -1.09]), // its door, open
   ...[-1, 1].flatMap((side) => [
-    part(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 12).rotateZ(Math.PI / 2), DARK, [
+    part(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 12).rotateZ(Math.PI / 2), LIT, [
       side * 1.5,
       1.6,
       -5.2,
@@ -106,9 +108,10 @@ const BOAT = mergeGeometries([
   // The Baselstab on both its sides: seen from +x its hook is towards the pole, from -x mirrored,
   // as through the cloth.
   ...[1, -1].map((side) =>
-    part(baselstab(0.48).rotateY((side * Math.PI) / 2), DARK, [0.9 + side * 0.012, 3.41, -1.36]),
+    part(baselstab(0.48).rotateY((side * Math.PI) / 2), DARK, [0.9 + side * 0.02, 3.41, -1.36]),
   ),
 ]);
+lightWindows(BOAT, LIT);
 const STEEL = 0x50565b;
 // The pulley running on the cable (along +z), its top on it: red, square, with a white Swiss
 // cross on each side.
@@ -228,6 +231,7 @@ export function createFerries(place, heightAt, boost, landings) {
       if (resting <= 0 && Math.abs(goal - p) < 0.05) resting = REST;
     };
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    material.onBeforeCompile = windowShader;
     const mesh = new THREE.Mesh(BOAT, material);
     const pulley = new THREE.Mesh(PULLEY, painted);
     pulley.rotation.y = Math.atan2(x1 - x0, z1 - z0);

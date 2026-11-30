@@ -7,6 +7,7 @@ import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometr
 import { MAGENTA } from "./lines.js";
 import { TIRE, part } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { EYE, createLamps } from "./lamps.js";
 
 const GOLD = 0xca982a; // the body texture's mean
 const AXLES = 2; // meters between them
@@ -188,6 +189,8 @@ export function createCatCars(places, boost, world) {
       ]),
     ),
   );
+  // Only their glow and beam, from its eyes.
+  const lamps = createLamps([-1, 1].map((x) => [EYE, [0.2, 0.2, 0.2], [x * 0.343, 0.736, 1.1]]));
   return places.map(createOne);
 
   function createOne(place) {
@@ -202,7 +205,9 @@ export function createCatCars(places, boost, world) {
     bends[0].position.set(TAIL_AT[0], TAIL_AT[1], TAIL_AT[2] + first);
     bends[1].position.set(0, 0, second - first);
     bends[0].add(bends[1]);
+    const lights = lamps();
     body.add(new THREE.Mesh(shell, material), new THREE.Mesh(face, faceMaterial), bends[0]);
+    body.add(lights.meshes[1]);
     group.add(body);
     // Front left, front right, back left, back right.
     const wheels = [1, -1].flatMap((front) =>
@@ -221,6 +226,7 @@ export function createCatCars(places, boost, world) {
     // Driven by input (createDriving), else in its place; the tail rising and sinking.
     function update(seconds, dt, input) {
       driving.step(dt, input);
+      lights.update(input);
       const turning = s.turn * Math.min(1, Math.abs(s.speed) / FIRM); // positive to the left
       body.rotation.set(0, turning * YAW, turning * ROLL);
       const up = Math.abs(Math.sin((Math.PI * seconds) / TAIL_LOOP));
@@ -237,6 +243,6 @@ export function createCatCars(places, boost, world) {
     }
     update(0, 0, null); // in place before the first frame
 
-    return { group, material, update, half: SPEC.half, width: SPEC.width };
+    return { group, material, update, half: SPEC.half, width: SPEC.width, lights };
   }
 }

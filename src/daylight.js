@@ -12,7 +12,7 @@ export const daylight = { value: 1 };
 // Day and night: the light's color, strength and direction (towards it); the sky light's colors
 // from above and below and its strength; the sky's colors at the horizon and
 // overhead; daylight. The day's are those of old.
-const DAY = {
+export const DAY = {
   light: [0xffdfb4, 2.7, [-1, 1, 1]],
   sky: [0xe2eaf2, 0xbaa88c, 2],
   heaven: [0xbcdcf2, 0x4296e1],

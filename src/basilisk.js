@@ -642,9 +642,7 @@ export function createBasilisk(x, y, z, heading, size, level) {
   const jaw = joint(head, JAW_AT.clone().sub(HEAD_AT), JAW);
   const wings = WINGS.map(({ side, at, geometry }) => ({ side, wing: joint(made, at, geometry) }));
 
-  const ride = riders([
-    { object: group, materials: [skin], eye: [0, 420, -420], ahead: [0, -153, 300] },
-  ]);
+  const ride = riders([{ object: group, eye: [0, 420, -420], ahead: [0, -153, 300] }]);
 
   const mouth = new THREE.Vector3(); // MOUTH as the head is now, in the group's frame
   const DIP = 0.59; // radians it fires below its body

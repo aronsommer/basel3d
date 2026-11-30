@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { part, profile } from "./parts.js";
+import { createSearchlight, lightWindows, windowShader } from "./lamps.js";
+import { night } from "./daylight.js";
+import { bulb, glow, part, profile } from "./parts.js";
 import { riders } from "./riders.js";
 
 // Ovals over the city (scene meters), so the planes always stay in view.
@@ -135,12 +137,26 @@ export function createPlanes(boost, flight, places) {
       part(new THREE.BoxGeometry(0.3, 1, 2.4), WHITE, [x, -1, 0.9]),
     ]),
   ]).scale(SCALE, SCALE, SCALE);
+  lightWindows(geometry, GLASS);
   // Its gear, a mesh of its own, shown only while it stands on the ground.
   const wheels = mergeGeometries([
     ...[-1, 1].flatMap((side) => leg(side * 3, -1.5, 0.6, 0.8, -0.6)), // into the wing
     ...leg(0, 11, 0.45, 0.55, -1.5), // into the nose
   ]).scale(SCALE, SCALE, SCALE);
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  // Its lights, unlit, so they glow: red on the left wing tip, green on the right and white at the
+  // tail, steady; red beacons on top and below flashing once a second and white strobes at the wing tips
+  // flashing twice every 1.5 seconds; by night each with a glow. Each [color, at, blink(seconds)].
+  const flash = (seconds) => seconds % 1 < 0.15;
+  const strobe = (seconds) =>
+    seconds % 1.5 < 0.06 || (seconds % 1.5 > 0.18 && seconds % 1.5 < 0.24);
+  const LIGHTS = [
+    [0xff2010, [17, 0.6, -3.8]],
+    [0x20ff40, [-17, 0.6, -3.8]],
+    [0xffffff, [0, 0, -21]],
+    ...[2, -2].map((y) => [0xff2010, [0, y, 3], flash]),
+    ...[17, -17].map((x) => [0xffffff, [x, 0.6, -5], strobe]),
+  ].map(([color, at, blink]) => [color, at.map((v) => v * SCALE), blink, glow(color)]);
   const OVALS = [
     { height: 700, direction: 1 },
     { height: 950, direction: -1 },
@@ -158,13 +174,20 @@ export function createPlanes(boost, flight, places) {
     .map((flight) => {
       // Its own material, highlighted under the mouse.
       const mesh = new THREE.Mesh(geometry, material.clone());
+      mesh.material.onBeforeCompile = windowShader;
       mesh.rotation.order = "YXZ"; // heading, then pitch and bank in the plane's frame
       const gear = new THREE.Mesh(wheels, mesh.material);
       mesh.add(gear);
+      const lights = LIGHTS.map(([color, at, blink, halo]) => {
+        const light = bulb(color, at, 0.4);
+        const sprite = new THREE.Sprite(halo);
+        sprite.scale.setScalar(5); // meters across
+        light.add(sprite);
+        mesh.add(light);
+        return { light, sprite, halo, blink };
+      });
       // Riding along: from behind and above.
-      const ride = riders([
-        { object: mesh, materials: [mesh.material], eye: [0, 12, -70], ahead: [0, 0, 60] },
-      ]);
+      const ride = riders([{ object: mesh, eye: [0, 12, -70], ahead: [0, 0, 60] }]);
       // Its wheels low below its middle; a plane does not hover.
       const craft = {
         group: mesh,
@@ -179,12 +202,17 @@ export function createPlanes(boost, flight, places) {
         // (else flying on level it meets the ground ahead at once), clear of what is round it.
         lift: flight.place ? LIFT : 0,
       };
-      return { ...flight, mesh, gear, craft };
+      return { ...flight, mesh, gear, lights, craft };
     });
   // Each placed by flown (createFlight) while it is the one flown (flier), else on its oval or
   // place; its gear out only there.
   const update = (seconds, flier, flown) => {
-    for (const { mesh, gear, height, direction, start, craft, place } of flights) {
+    for (const { mesh, gear, lights, height, direction, start, craft, place } of flights) {
+      for (const { light, sprite, halo, blink } of lights) {
+        light.visible = !blink || blink(seconds);
+        sprite.visible = night.value > 0;
+        halo.opacity = night.value;
+      }
       mesh.scale.setScalar(boost(mesh.position));
       gear.visible = !!place && craft !== flier;
       if (craft === flier) {
@@ -292,9 +320,9 @@ export function createHelicopter(cx, cz, radius, height, scale, flight) {
       part(new THREE.BoxGeometry(9, 0.08, 0.35).rotateY(angle), DARK, [0, 0, 0]),
       ...[-1, 1].map((side) =>
         part(new THREE.BoxGeometry(0.6, 0.09, 0.36).rotateY(angle), YELLOW, [
-          side * 4.2 * Math.cos(angle),
+          side * 4.21 * Math.cos(angle),
           0,
-          -side * 4.2 * Math.sin(angle),
+          -side * 4.21 * Math.sin(angle),
         ]),
       ),
     ]),
@@ -312,18 +340,16 @@ export function createHelicopter(cx, cz, radius, height, scale, flight) {
   main.position.set(0, 1.8, -0.4);
   const tail = new THREE.Mesh(tailRotor, material);
   tail.position.set(0, 0.35, -5.7); // in the middle of the duct
-  // Blinking lights: a red beacon on top, a white strobe at the tail; unlit, so they glow.
-  const light = (color, [x, y, z]) => {
-    const mesh = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.3, 0),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(3) }),
-    );
-    mesh.position.set(x, y, z);
-    return mesh;
-  };
-  const beacon = light(0xff2010, [0, 1.15, -1.4]);
-  const strobe = light(0xffffff, [0, 1.75, -5.75]);
+  // Blinking lights: a red beacon on top, a white strobe at the tail; steady ones: red on the left
+  // stub wing's tip, green on the right, white at the tail; unlit, so they glow.
+  const beacon = bulb(0xff2010, [0, 1.15, -1.4], 0.3);
+  const strobe = bulb(0xffffff, [0, 1.75, -5.75], 0.3);
   group.add(new THREE.Mesh(body, material), main, tail, beacon, strobe);
+  group.add(
+    bulb(0xff2010, [1.75, -0.6, 0.2], 0.12),
+    bulb(0x20ff40, [-1.75, -0.6, 0.2], 0.12),
+    bulb(0xffffff, [0, 0.35, -6.45], 0.12),
+  );
   group.scale.setScalar(scale);
   group.rotation.order = "YXZ"; // heading first, then pitch and bank in the helicopter's frame
 
@@ -347,9 +373,7 @@ export function createHelicopter(cx, cz, radius, height, scale, flight) {
   };
   // Riding along: from behind and above, looking down on it a little (before scaling), its
   // crosshair (dip) just above the front of its rotor.
-  const ride = riders([
-    { object: group, materials: [material], eye: [0, 4.5, -22], ahead: [0, -2, 14] },
-  ]);
+  const ride = riders([{ object: group, eye: [0, 4.5, -22], ahead: [0, -2, 14] }]);
   // Flown at speed meters per second, turning up to turn radians per second (createFlight); its
   // skids low below its middle, its rotor reaching nose ahead of it (before scaling); it fires
   // dip radians below its body.
@@ -357,6 +381,16 @@ export function createHelicopter(cx, cz, radius, height, scale, flight) {
     group,
     update,
     ride,
+    search: createSearchlight({
+      color: [1, 0.96, 0.88],
+      at: [0, -0.6, 1.2], // its belly
+      ahead: 0.96,
+      parked: 0.96,
+      top: 0.25,
+      slope: 0.08,
+      end: 0.08,
+      reach: 1000,
+    }),
     launchers,
     speed: 60,
     turn: 1.1,

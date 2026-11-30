@@ -4,19 +4,29 @@
 // helicopter on its circle.
 import * as THREE from "three";
 import { PAVILION_BLACK, pavilionLights } from "./pavilion.js";
+import { createSearchlight } from "./lamps.js";
 import { fade, audio } from "./sound.js";
 
 export const PLACE = [-201.4, -1885.9]; // scene x, z of its place
 const ABOVE = 7; // meters between its underside and what is below its place
 const NEAR = 60; // meters from its place within which it is drawn life size
+// Its light: straight down in its place, ahead flown.
+const SEARCH = {
+  color: [0.35, 1, 0.3],
+  ahead: Math.PI / 4,
+  parked: 0,
+  top: 4,
+  slope: 0.4,
+  end: 0.2,
+  reach: 400,
+};
 const GREEN = 0x39ff14; // neon green: the bolts, the guns' tips, strips and muzzle flashes
 const BOLT_SPEED = 900; // meters per second
 const MAX_BOLTS = 128; // in flight at most, and as many flashes
 const FLASH = 0.25; // seconds a flash lasts where a bolt ends
 
 // boost(position): how much larger to draw it far away (src/main.js); roof(x, z): the scene y of
-// the top there; at: its place's scene x, z, unless PLACE. Its material has vertex colors, which riders (src/main.js) turn off to
-// highlight it; then it shows no light show.
+// the top there; at: its place's scene x, z, unless PLACE.
 export function createUfo(boost, roof, [cx, cz] = PLACE) {
   // Its hull around y, in meters from its underside: flat and wide, a shallow cone below, a sharp
   // rim at 2 m, a long slope up to the canopy.
@@ -32,11 +42,7 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
     ].map(([r, y]) => new THREE.Vector2(r, y)),
     64,
   );
-  hull.setAttribute(
-    "color",
-    new THREE.Float32BufferAttribute(new Array(hull.attributes.position.count * 3).fill(1), 3),
-  );
-  const material = new THREE.MeshLambertMaterial({ color: 0xc4cad2, vertexColors: true });
+  const material = new THREE.MeshLambertMaterial({ color: 0xc4cad2 });
   material.onBeforeCompile = (shader) => {
     pavilionLights(shader);
     const varying = "varying vec3 vUfoLocal;"; // meters from its underside's middle
@@ -48,11 +54,9 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
-        #ifdef USE_COLOR
         // The ticker on its top (above the rim's 2.3 m), between 14.3 and 9.7 m from its middle.
         pavilionModules(vUfoLocal.xz, vUfoLocal.y, length(fwidth(vUfoLocal)),
-          vUfoLocal.y > 2.3 ? -684.0 : 1e6, diffuseColor.rgb, totalEmissiveRadiance);
-        #endif`,
+          vUfoLocal.y > 2.3 ? -684.0 : 1e6, diffuseColor.rgb, totalEmissiveRadiance);`,
       );
   };
   // Crashed (wreck in src/explosions.js), its pieces are black as inside the Pavillon.
@@ -198,6 +202,7 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
   return {
     group,
     shots: [bolts, flashes], // in the scene apart
+    search: createSearchlight(SEARCH), // too
     // Flown at speed meters per second, turning up to turn radians per second (createFlight in
     // src/main.js): far faster than the helicopter.
     speed: 220,

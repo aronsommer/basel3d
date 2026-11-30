@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { glow, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { HEAD, LEFT, RIGHT, TAIL, createLamps } from "./lamps.js";
 
 const WIDTH = 2.5; // meters
 const HALF = 5; // meters from the middle to the front
@@ -84,7 +85,7 @@ const ease = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
 const toward = (value, target, step) => value + THREE.MathUtils.clamp(target - value, -step, step);
 
 // One turntable ladder per place ({ x, y, z, heading }), each { group, material, update, zone, eye,
-// ahead, orbit, half, width } (zone: where walkers keep off, src/walkers.js; eye, ahead: the
+// ahead, orbit, half, width, lights } (zone: where walkers keep off, src/walkers.js; eye, ahead: the
 // camera's, in its frame; orbit: as ORBIT); they share their geometries and all materials but the one of the body, ladder and
 // basket (so one is highlighted alone). boost(position): how much larger to draw one far away;
 // world: as for createDriving (src/drive.js).
@@ -147,9 +148,9 @@ export function createFireTrucks(places, boost, world) {
     band(-0.3, 2.2, 0.95, 2.15, SILVER),
     band(-1.55, -0.45, 1.22, 2.15, SILVER),
     band(-BACK + 0.15, -1.7, 0.95, 2.15, SILVER),
-    // The bumpers, white, over the back one a dark bar for the tail lights; the mirrors, dark.
-    box(WIDTH, 0.35, 0.15, 0xf2f2f2, [0, 0.68, HALF + 0.02]),
-    box(WIDTH, 0.2, 0.3, 0xf2f2f2, [0, 0.55, -BACK - 0.1]),
+    // The bumpers, white, a little wider than the bands, over the back one a dark bar for the tail lights; the mirrors, dark.
+    box(WIDTH + 0.06, 0.35, 0.15, 0xf2f2f2, [0, 0.68, HALF + 0.02]),
+    box(WIDTH + 0.06, 0.2, 0.3, 0xf2f2f2, [0, 0.55, -BACK - 0.1]),
     box(WIDTH, 0.35, 0.02, DARK, [0, 0.825, -BACK - 0.01]),
     sides((side) => box(0.1, 0.45, 0.2, DARK, [side * 1.35, 2.3, 4.7])),
     // The turntable.
@@ -161,14 +162,17 @@ export function createFireTrucks(places, boost, world) {
     box(1.5, 0.45, 1.4, RED, [0, BODY_TOP + 0.47, 0]),
     box(0.5, 0.9, 0.5, SILVER, [-0.95, BODY_TOP + 0.7, 0.5]),
   ]);
-  // Head and tail lights, unlit so they glow.
-  const lamps = mergeGeometries(
-    [-1, 1].flatMap((side) => [
-      box(0.4, 0.16, 0.04, 0xffffff, [side * 0.85, 1.0, HALF + 0.04]),
-      box(0.4, 0.2, 0.04, 0xff1a1a, [side * 0.85, 0.825, -BACK - 0.02]),
-    ]),
+  const lamps = createLamps(
+    [LEFT, RIGHT].flatMap((blinker, k) => {
+      const side = k ? -1 : 1;
+      return [
+        [HEAD, [0.4, 0.16, 0.04], [side * 0.85, 0.94, HALF + 0.05]],
+        [blinker, [0.12, 0.16, 0.04], [side * 1.13, 0.94, HALF + 0.05]],
+        [TAIL, [0.4, 0.2, 0.04], [side * 0.85, 0.825, -BACK - 0.02]],
+        [blinker, [0.12, 0.2, 0.04], [side * 1.13, 0.825, -BACK - 0.02]],
+      ];
+    }),
   );
-  const lampMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
   // 118, the fire brigade's number, white on the back, drawn here, so nothing is loaded.
   const canvas = Object.assign(document.createElement("canvas"), { width: 128, height: 64 });
   const brush = canvas.getContext("2d");
@@ -219,8 +223,8 @@ export function createFireTrucks(places, boost, world) {
       NOZZLE[1] - 0.22,
     ]),
     box(1.8, 0.08, 0.9, SILVER, [0, 0.04, 0.45]),
-    box(1.8, 0.55, 0.04, RED, [0, 0.35, 0.88]),
-    sides((side) => box(0.04, 0.55, 0.9, RED, [side * 0.88, 0.35, 0.45])),
+    box(1.8, 0.55, 0.04, RED, [0, 0.36, 0.88]),
+    sides((side) => box(0.04, 0.55, 0.9, RED, [side * 0.88, 0.36, 0.45])),
     box(1.84, 0.05, 0.05, SILVER, [0, 1.05, 0.88]),
     sides((side) =>
       mergeGeometries([
@@ -230,13 +234,13 @@ export function createFireTrucks(places, boost, world) {
     ),
   ]);
   // Each outrigger (front, back) at x = 0, retracted: its beam across, out at side, the leg and
-  // its pad at its end; slid out OUT meters and lowered DROP meters.
+  // its pad at its end, a little out of the body; slid out OUT meters and lowered DROP meters.
   const [OUT, DROP] = [1, 0.5];
   const outrigger = (side) =>
     mergeGeometries([
-      box(1.3, 0.18, 0.25, SILVER, [side * 0.6, 0.75, 0]),
-      box(0.22, 0.6, 0.22, SILVER, [side * 1.15, 0.85, 0]),
-      box(0.4, 0.06, 0.4, DARK, [side * 1.15, 0.58, 0]),
+      box(1.3, 0.18, 0.25, SILVER, [side * 0.63, 0.75, 0]),
+      box(0.22, 0.6, 0.22, SILVER, [side * 1.21, 0.85, 0]),
+      box(0.4, 0.06, 0.4, DARK, [side * 1.21, 0.58, 0]),
     ]);
   const outriggers = [-1, 1].map(outrigger);
   // The flashing lights, lit: a bright core in a blue glow added onto what is behind it; else blue
@@ -244,7 +248,7 @@ export function createFireTrucks(places, boost, world) {
   const on = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3060ff).multiplyScalar(3) });
   const off = new THREE.MeshBasicMaterial({ color: 0x1a3a8a });
   const lens = new THREE.BoxGeometry(0.3, 0.14, 0.24);
-  const glowMaterial = glow(0x1848ff);
+  const glowMaterial = glow(0x1848ff, 3);
   const LIGHTS = [-1, 1].flatMap((side) => [
     [side * 0.95, CAB_TOP + 0.07, HALF - 0.45],
     [side * 1.05, BODY_TOP + 0.07, -BACK + 0.15],
@@ -277,9 +281,10 @@ export function createFireTrucks(places, boost, world) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     const group = new THREE.Group();
     group.rotation.order = "YXZ"; // heading first, then pitch
+    const lights = lamps();
     group.add(
       new THREE.Mesh(body, material),
-      new THREE.Mesh(lamps, lampMaterial),
+      ...lights.meshes,
       new THREE.Mesh(number, numberMaterial),
     );
     const flashers = LIGHTS.map((at) => {
@@ -371,7 +376,9 @@ export function createFireTrucks(places, boost, world) {
         setup = Math.max(yaw ? Math.min(setup, 0.6) : 0, setup - dt / DOWN);
         if (!setup) reach = START;
       }
-      driving.step(dt, input && (input.stop || setup) ? HOLD : input);
+      const steer = input && (input.stop || setup) ? HOLD : input;
+      driving.step(dt, steer);
+      lights.update(steer);
       group.position.set(s.x, s.y, s.z);
       group.rotation.set(s.pitch, s.heading, 0);
       const scale = boost(group.position);
@@ -463,6 +470,17 @@ export function createFireTrucks(places, boost, world) {
     }
     update(0, 0, null); // in place before the first frame
 
-    return { group, material, update, zone, eye, ahead, orbit, half: SPEC.half, width: SPEC.width };
+    return {
+      group,
+      material,
+      update,
+      zone,
+      eye,
+      ahead,
+      orbit,
+      half: SPEC.half,
+      width: SPEC.width,
+      lights,
+    };
   }
 }

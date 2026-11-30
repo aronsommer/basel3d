@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { glow, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { HEAD, LEFT, RIGHT, TAIL, createLamps } from "./lamps.js";
 
 const WIDTH = 1.9; // meters
 const AXLES = 3; // meters between them
@@ -42,7 +43,7 @@ function lean(geometry) {
 }
 
 // One van per place ({ x, y, z, heading, unmarked }), each { group, material, update, half,
-// width }; they share their geometries and all materials but the body's (so one is highlighted
+// width, lights }; they share their geometries and all materials but the body's (so one is highlighted
 // alone). boost(position): how much larger to draw one far away; world: as for createDriving
 // (src/drive.js).
 export function createPolice(places, boost, world) {
@@ -137,14 +138,17 @@ export function createPolice(places, boost, world) {
     part(new THREE.BoxGeometry(1.56, 0.06, 0.3), DARK, [0, ROOF + 0.03, 0.35]), // light bar
   ]);
   const unmarked = shell(GRAY, []);
-  // Head and tail lights, unlit so they glow.
-  const lamps = mergeGeometries(
-    [-1, 1].flatMap((side) => [
-      part(new THREE.BoxGeometry(0.46, 0.11, 0.04), 0xffffff, [side * 0.64, 0.9, 2.42]),
-      part(new THREE.BoxGeometry(0.12, 0.4, 0.04), 0xff1a1a, [side * 0.85, 1.05, -2.445]),
-    ]),
+  const lamps = createLamps(
+    [LEFT, RIGHT].flatMap((blinker, k) => {
+      const side = k ? -1 : 1;
+      return [
+        [HEAD, [0.46, 0.11, 0.04], [side * 0.64, 0.9, 2.42]],
+        [blinker, [0.3, 0.05, 0.04], [side * 0.72, 0.815, 2.445]],
+        [TAIL, [0.12, 0.4, 0.04], [side * 0.85, 1.05, -2.445]],
+        [blinker, [0.12, 0.12, 0.04], [side * 0.85, 0.77, -2.445]],
+      ];
+    }),
   );
-  const lampMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
   // The markings, drawn here, so nothing is loaded: the left side (front at the left), the right
   // side (front at the right), each ROWS pixels high, then POLIZEI for the bonnet and the back, 64
   // high. Measured on a photo of one: a long band with POLIZEI on the front door, then two
@@ -237,7 +241,7 @@ export function createPolice(places, boost, world) {
   const off = new THREE.MeshBasicMaterial({ color: 0x1a3a8a });
   const lens = new THREE.BoxGeometry(0.76, 0.1, 0.26);
   const beacon = new THREE.CylinderGeometry(0.08, 0.1, 0.14, 8);
-  const glowMaterial = glow(0x1848ff);
+  const glowMaterial = glow(0x1848ff, 3);
   const tire = mergeGeometries([
     part(new THREE.CylinderGeometry(WHEEL, WHEEL, 0.22, 10).rotateZ(Math.PI / 2), DARK, [0, 0, 0]),
     part(
@@ -254,10 +258,8 @@ export function createPolice(places, boost, world) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     const group = new THREE.Group();
     group.rotation.order = "YXZ"; // heading first, then pitch
-    group.add(
-      new THREE.Mesh(place.unmarked ? unmarked : marked, material),
-      new THREE.Mesh(lamps, lampMaterial),
-    );
+    const lights = lamps();
+    group.add(new THREE.Mesh(place.unmarked ? unmarked : marked, material), ...lights.meshes);
     if (!place.unmarked) group.add(new THREE.Mesh(decals, decalMaterial));
     // Across the light bar, its two halves; or one beacon over the driver.
     const flashers = (
@@ -289,6 +291,7 @@ export function createPolice(places, boost, world) {
     // Driven by input (createDriving), else in its place; its lights flashing.
     function update(seconds, dt, input) {
       driving.step(dt, input);
+      lights.update(input);
       group.position.set(s.x, s.y, s.z);
       group.rotation.set(s.pitch, s.heading, 0);
       group.scale.setScalar(boost(group.position));
@@ -307,6 +310,6 @@ export function createPolice(places, boost, world) {
     }
     update(0, 0, null); // in place before the first frame
 
-    return { group, material, update, half: SPEC.half, width: SPEC.width };
+    return { group, material, update, half: SPEC.half, width: SPEC.width, lights };
   }
 }

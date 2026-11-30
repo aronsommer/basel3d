@@ -1,11 +1,12 @@
 // A unicorn, low-poly: a white horse with a golden horn and hooves, a rainbow mane and tail; driven
 // as in src/drive.js, galloping on legs bent at the knees and hocks, its body rocking, its head
 // nodding and turning where it goes, its tail waving and flying up; flying (FLY) on wings, rainbow
-// trails behind them; not ridden, it flees from traffic as the animals do (src/people.js). Its camera (eye,
+// trails behind them; by night its horn, mane and tail shine; not ridden, it flees from traffic as the animals do (src/people.js). Its camera (eye,
 // ahead) moves out as it flies.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { part, profile } from "./parts.js";
+import { night } from "./daylight.js";
+import { glow, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
 import { createFlight } from "./people.js";
 
@@ -101,6 +102,7 @@ const SPEC = {
 const NECK = [0, 1.4, 0.6]; // where neck and tail turn, meters
 const MANE = [0.3, 1, 0.13, 0.13]; // its mane: from, to (of the neck's length), high, low (m)
 const TAIL = [0, 1.45, -0.78];
+const HORN = [0, 0.89, 0.75]; // its horn's middle, from NECK
 // Its tail's links, LINK meters long each: hanging back DROOP radians at its root and each BEND
 // more, flying up FLY_UP more galloping or flying, waving WAVE radians either way along it.
 const [TAIL_LINKS, LINK, DROOP, BEND, FLY_UP, WAVE] = [5, 0.17, 0.45, 0.12, 0.7, 0.12];
@@ -311,6 +313,23 @@ export function createUnicorns(places, boost, world, danger) {
 
   return places.map((place, k) => {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    // Its neck's and tail's: what is in color shines by night.
+    const shining = material.clone();
+    shining.onBeforeCompile = (shader) => {
+      shader.uniforms.lampNight = night;
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float lampNight;")
+        .replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+          vec3 hue = diffuseColor.rgb;
+          float most = max(hue.r, max(hue.g, hue.b)), least = min(hue.r, min(hue.g, hue.b));
+          totalEmissiveRadiance += 1.2 * lampNight * smoothstep(0.1, 0.3, most - least) * hue;`,
+        );
+    };
+    const halo = new THREE.Sprite(glow(0xffd76a));
+    halo.position.fromArray(HORN);
+    halo.scale.setScalar(0.7); // meters across
     // group follows the ground's height and its heading (and the camera it); in it, body tilts
     // (with slopes, rocking, flying) about MIDDLE and bobs.
     const group = new THREE.Group();
@@ -321,17 +340,18 @@ export function createUnicorns(places, boost, world, danger) {
     const body = new THREE.Group();
     body.position.y = -MIDDLE;
     group.add(pose.add(body));
-    const at = (geometry, [x, y, z], parent = body) => {
-      const mesh = new THREE.Mesh(geometry, material);
+    const at = (geometry, [x, y, z], parent = body, own = material) => {
+      const mesh = new THREE.Mesh(geometry, own);
       mesh.position.set(x, y, z);
       parent.add(mesh);
       return mesh;
     };
     at(trunk, [0, 0, 0]);
-    const head = at(neck, NECK);
+    const head = at(neck, NECK, body, shining);
+    head.add(halo);
     const links = [];
     tail.reduce((parent, geometry, i) => {
-      const link = at(geometry, i ? [0, -LINK, 0] : TAIL, parent);
+      const link = at(geometry, i ? [0, -LINK, 0] : TAIL, parent, shining);
       links.push(link);
       return link;
     }, body);
@@ -453,6 +473,8 @@ export function createUnicorns(places, boost, world, danger) {
     // Driven by input (createDriving), or flown, else in its place, or off it while it flees, on
     // the ground there, facing its way.
     function update(seconds, dt, input) {
+      halo.visible = night.value > 0;
+      halo.material.opacity = 0.6 * night.value;
       if (!input) flying = landing = false;
       else if (input.fire && !fired) {
         if (flying) landing = true;
