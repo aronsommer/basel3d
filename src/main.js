@@ -211,14 +211,22 @@ scene.add(hemisphere, sun, sky);
 
 const FOV = 55; // degrees, top to bottom; FPV_FOV through a drone's camera, which is wide
 const FPV_FOV = 90;
-// Meters seen: the area's far corner from the farthest zoom (orbit.maxDistance and its 8 km × √2).
-const FAR = 17000;
-const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 1, FAR);
+const AREA = 8000; // meters, the area's side (tools/area.mjs)
+const camera = new THREE.PerspectiveCamera(FOV);
 const orbit = new MapControls(camera, renderer.domElement);
 orbit.enableDamping = true;
 orbit.maxPolarAngle = 1.45;
-orbit.minDistance = 15;
-orbit.maxDistance = 5000;
+orbit.minDistance = 3;
+// Fits the camera to the window: the farthest zoom shows the whole area from above, with a margin,
+// and the camera sees from there to the area's far corner.
+function fitCamera() {
+  camera.aspect = innerWidth / innerHeight;
+  const seen = 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * Math.min(1, camera.aspect);
+  orbit.maxDistance = (1.1 * AREA) / seen;
+  camera.far = orbit.maxDistance + 1.5 * AREA;
+  camera.updateProjectionMatrix();
+}
+fitCamera();
 
 const pointers = new Set(); // pressed mouse buttons and fingers
 const fling = new THREE.Vector3(); // meters per second the view keeps gliding after a drag
@@ -2090,7 +2098,6 @@ function getOff() {
   steerBox.hidden = true;
   camera.position.copy(before.position);
   orbit.target.copy(before.target);
-  camera.near = 1;
   camera.fov = FOV;
   camera.updateProjectionMatrix();
   orbit.enabled = true;
@@ -3026,14 +3033,17 @@ function updateOrbit(dt) {
   lastTarget.copy(orbit.target);
   camera.position.y = Math.max(
     camera.position.y,
-    heightAt(camera.position.x, camera.position.z) + 5,
+    heightAt(camera.position.x, camera.position.z) + 1,
   );
+  // Less than 1 m close up, so nothing is cut off; more from far away, against flicker.
+  const r = camera.position.distanceTo(orbit.target);
+  camera.near = Math.max(Math.min(r / 10, 1), r / 1000);
+  camera.updateProjectionMatrix();
 }
 
 SCREEN.value = innerHeight; // for the street map's lines (src/streetmap.js)
 addEventListener("resize", () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
+  fitCamera();
   renderer.setSize(innerWidth, innerHeight);
   SCREEN.value = innerHeight;
 });
