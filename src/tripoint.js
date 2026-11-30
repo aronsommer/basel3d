@@ -68,16 +68,20 @@ const SIDES = [
     ],
   ],
 ];
+// To be shot at or flown into: spheres at the points of a grid of PARTS a side filling it, drawn in
+// to its middle.
+const [PARTS, INWARD, ROUND] = [6, 0.8, 8]; // meters, their radius
 const MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
-// The tetrahedron with its base's middle at x, y, z; without a bottom.
+// The tetrahedron with its base's middle at x, y, z, without a bottom: { group, spheres, still,
+// blast } for src/targets.js.
 export function createTripoint(x, y, z) {
   const [positions, colors] = [[], []];
   const c = new THREE.Color();
   for (const [bearing, flag] of SIDES) {
     const [s, k] = [Math.sin((bearing * Math.PI) / 180), Math.cos((bearing * Math.PI) / 180)];
     // Its base's middle, the right as seen from outside, towards the top.
-    const base = new THREE.Vector3(x + INNER * s, y, z - INNER * k);
+    const base = new THREE.Vector3(INNER * s, 0, -INNER * k);
     const right = new THREE.Vector3(-k, 0, -s);
     const up = new THREE.Vector3(-INNER * s, HIGH, INNER * k).divideScalar(SLANT);
     const at = ([u, v]) => base.clone().addScaledVector(right, u).addScaledVector(up, v);
@@ -91,5 +95,32 @@ export function createTripoint(x, y, z) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-  return new THREE.Mesh(geometry, MATERIAL);
+  const group = new THREE.Mesh(geometry, MATERIAL);
+  group.position.set(x, y, z);
+
+  // Its corners: the top, then the base's, each opposite a side.
+  const corners = [
+    new THREE.Vector3(0, HIGH, 0),
+    ...SIDES.map(([bearing]) => {
+      const a = (bearing * Math.PI) / 180;
+      return new THREE.Vector3(-2 * INNER * Math.sin(a), 0, 2 * INNER * Math.cos(a));
+    }),
+  ];
+  const middle = new THREE.Vector3(0, HIGH / 4, 0);
+  const points = [];
+  for (let a = 0; a <= PARTS; a++)
+    for (let b = 0; a + b <= PARTS; b++)
+      for (let c = 0; a + b + c <= PARTS; c++) {
+        const shares = [a, b, c, PARTS - a - b - c];
+        const point = new THREE.Vector3();
+        corners.forEach((corner, i) => point.addScaledVector(corner, shares[i] / PARTS));
+        points.push(point.lerp(middle, 1 - INWARD));
+      }
+  const now = points.map(() => [new THREE.Vector3(), ROUND]);
+  const spheres = () => {
+    group.updateWorldMatrix(true, false);
+    points.forEach((point, i) => group.localToWorld(now[i][0].copy(point)));
+    return now;
+  };
+  return { group, spheres, still: true, blast: 30 };
 }

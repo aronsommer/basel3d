@@ -1,7 +1,7 @@
 // Rockets flying straight with a whoosh and a smoke trail to where they were aimed (aim), there
 // hitting what was aimed at (onHit(met, where)); with nothing aimed at, they end PAST it (a shell:
 // ACROSS). Those of a plane first drop from it for DROP seconds, going along with it, then light
-// and fly towards where they were aimed. Those aimed at a craft follow it. The basilisk's fire
+// and fly towards where they were aimed. Those aimed at a moving craft follow it. The basilisk's fire
 // shots fly so too.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -87,7 +87,7 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
     mesh.frustumCulled = false; // they fly all over
     scene.add(mesh);
   }
-  // A rocket aimed at a craft (met) on towards it, as far as it is now; once it is gone, on as if
+  // A rocket aimed at a craft (met) on towards it while moving, as far as it is now; once gone, as if
   // aimed at nothing.
   function follow(rocket) {
     const { met, position, to } = rocket;
@@ -96,7 +96,7 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
       rocket.range += PAST;
       return;
     }
-    if (met.still) return;
+    if (!met.moving) return;
     met.group.getWorldPosition(to);
     if (rocket.wait > 0) return;
     rocket.range = rocket.traveled + position.distanceTo(to);

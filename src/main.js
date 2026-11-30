@@ -1317,7 +1317,7 @@ for (const { blinking, steady } of OBSTACLES) {
   scene.add(lights);
   goWith(onRoofs, number, lights);
 }
-build("L2", { water: WATER }); // the Dreiländereck (src/catalog.js)
+const { tripoints } = build("L2", { water: WATER }); // the Dreiländereck (src/catalog.js)
 const cranes = build("L3", { heightAt }); // src/catalog.js
 // Graffiti on walls, roofs and bridges (src/graffiti.js), in its fonts; and whole cars on trams
 // and trains, each design in WHOLE_CARS on SHARE of the vehicles of its kind in the city (by a
@@ -2124,8 +2124,7 @@ function fly(dt) {
       .heights(x, z)
       .some((h) => under < h && h <= flownFrom.y);
   const met = built || under < heightAt(x, z) || front.y < heightAt(front.x, front.z);
-  // Into another craft, a crane or a sea serpent (src/targets.js), half its nose's reach round:
-  // both go.
+  // Into another target (src/targets.js), half its nose's reach round: both go.
   const other = rising ? null : targets.touched(flownTo, (craft.nose * scale.y) / 2, craft);
   if (rising || !(met || other)) return craft;
   if (other) targets.hit(other);
@@ -2453,8 +2452,11 @@ const pilots = new Map([
 ]);
 const pilot = () => pilots.get(riding?.ride);
 // What shots can hit but buildings, bridges and the ground, and what one can fly into
-// (src/targets.js): all that is flown, the sea serpents and the cranes.
-const targets = createTargets([...pilots.values(), ...serpents, ...cranes.cranes], explosions);
+// (src/targets.js): all that is flown, the sea serpents, the cranes and the Dreiländereck.
+const targets = createTargets(
+  [...pilots.values(), ...serpents, ...cranes.cranes, ...tripoints],
+  explosions,
+);
 // What shines a searchlight by night (src/lamps.js): the helicopters and UFOs always, the Rega's
 // flown. The nearest one's that shines within SEARCH meters of the camera, if any.
 const searchers = [...helicopters, ...ufos, ...regas];
@@ -2647,7 +2649,7 @@ function steering() {
 // seconds, the jet every MISSILE_GAP, the basilisk a fireball every BREATH_GAP, from their
 // launchers in turn; the UFO a laser bolt every BOLT_GAP seconds, from its cannons in turn; the
 // tank a shell every SHELL_GAP seconds. Each hits what was met there when fired (strike; a craft,
-// src/targets.js, wherever it has gone since, the crosshair red while on one),
+// src/targets.js, wherever it has gone since, the crosshair red while on one moving),
 // whatever is on its way. With "Mouse aim" ticked, all aim along the line from the camera through
 // the mouse instead, while it is over the scene: the craft fire at what it first meets, the tank's
 // turret turns towards it as far as it goes.
@@ -2724,7 +2726,7 @@ function shoot(seconds) {
   const ahead = rockets.aim(start, through, within(start, through));
   const craft = targets.aim(start, through, start.distanceTo(ahead[0]), flier);
   const [target, met] = craft ?? ahead;
-  crosshair.classList.toggle("locked", !!craft);
+  crosshair.classList.toggle("locked", !!craft?.[1].moving);
   flier?.look?.(ray ? target : null);
   const { x, y, front } = onScreen(target);
   crosshair.hidden = !front;

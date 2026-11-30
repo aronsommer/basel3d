@@ -175,7 +175,7 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
 
     let n = 0;
     for (const bolt of flying) {
-      if (bolt.craft && !bolt.craft.gone && !bolt.craft.still) {
+      if (bolt.craft?.moving && !bolt.craft.gone) {
         bolt.craft.group.getWorldPosition(bolt.target);
         bolt.velocity.copy(bolt.target).sub(bolt.position).setLength(BOLT_SPEED);
         bolt.turn.setFromUnitVectors(FORWARD, size.copy(bolt.velocity).normalize());
@@ -220,8 +220,8 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
     dip: 0.14, // radians it fires below its tilt, so its crosshair shows just above its rim
     material,
     update,
-    // A bolt from the next cannon to a scene point, with a zap, following craft ({ group, gone })
-    // if aimed at one; there arrive() is called. None while MAX_BOLTS are flying.
+    // A bolt from the next cannon to a scene point, with a zap, following craft ({ group, gone,
+    // moving }) if aimed at one and while moving; there arrive() is called. None while MAX_BOLTS are flying.
     fire(target, arrive, craft) {
       if (flying.size >= MAX_BOLTS) return;
       const cannon = cannons[side];

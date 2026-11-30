@@ -771,7 +771,7 @@ body[data-streetmap] #names .landmark::after {
   background: radial-gradient(#fff 2px, rgba(0, 0, 0, 0.5) 3px, transparent 4px);
   pointer-events: none;
 }
-/* On a craft, which a shot now follows. */
+/* On a moving craft, which a shot now follows. */
 #crosshair.locked {
   border-color: #ff3b30;
   background: radial-gradient(#ff3b30 2px, rgba(0, 0, 0, 0.5) 3px, transparent 4px);

@@ -1,17 +1,18 @@
-// What shots can hit and one can fly into, one rule for all (src/main.js has the list): aimed at,
-// followed by the shots and, hit, flying apart (src/explosions.js), their lights and all; back in
-// their places GONE seconds later.
+// What shots can hit and one can fly into, one rule for all (src/main.js has the list): hit, they
+// fly apart (src/explosions.js), their lights and all, and are back in their places GONE seconds
+// later. Shots follow those moving, and only on them the crosshair is red.
 import * as THREE from "three";
 
 const GONE = 20; // seconds
+const MOVING = 5; // meters a second or more; a hovering UFO bobs at less
 const BLASTS = 12; // at most, of one with spheres
 // Aimed at within this share of its extent, or so far off on the screen (meters per meter away).
 const [BODY, NEAR] = [0.6, 0.012];
 // Flown into within these shares of its extent and of a sphere of it (spheres).
 const [TOUCH, INTO] = [0.3, 0.7];
 
-// crafts: each { group, … }, marked gone while it is; spheres(): what to hit of it as [middle,
-// radius] each, if not its middle and extent; still: not followed by shots; blast: meters across its
+// crafts: each { group, … }, marked gone and moving while it is; spheres(): what to hit of it as [middle,
+// radius] each, if not its middle and extent; still: never moving, but swaying; blast: meters across its
 // blasts, with spheres. explosions: src/explosions.js's.
 export function createTargets(crafts, explosions) {
   const [box, sphere, middle] = [new THREE.Box3(), new THREE.Sphere(), new THREE.Vector3()];
@@ -84,6 +85,7 @@ export function createTargets(crafts, explosions) {
         craft.group.getWorldPosition(middle);
         if (dt) velocity.copy(middle).sub(at).divideScalar(dt);
         at.copy(middle);
+        craft.moving = !craft.still && velocity.length() > MOVING;
         if (!craft.gone || (target.left -= dt) > 0) continue;
         craft.gone = false;
         craft.group.visible = true;

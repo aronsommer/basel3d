@@ -508,9 +508,10 @@ export const CATALOG = {
     // surface (water); heading towards the tip's land, where the museum's label lies (IN_PLACE).
     name: "Dreiländereck",
     places: [{ ...at(47.588393, 7.589719), heading: (3 * Math.PI) / 4 }],
-    make: (places, { water }) => ({
-      objects: places.map(({ x, z }) => createTripoint(x, water - 1, z)),
-    }),
+    make(places, { water }) {
+      const tripoints = places.map(({ x, z }) => createTripoint(x, water - 1, z));
+      return { objects: tripoints.map(({ group }) => group), tripoints };
+    },
   },
   L3: {
     // As registered (src/cranes-data.js); in the museum the lowest of each type, the one
