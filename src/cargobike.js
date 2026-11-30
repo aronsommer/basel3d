@@ -26,13 +26,14 @@ const BLUE = 0x3d8bff;
 const TAIL = 0xff2020;
 // The axles' z (the rear clear of the girl's heels) and the wheels' radii, built with the middle
 // between the axles at MID.
-const [REAR, FRONT] = [-1.12, 2.68];
+const [REAR, FRONT] = [-1.1, 2.68];
 const MID = (REAR + FRONT) / 2;
 const [R_REAR, R_FRONT] = [0.33, 0.25];
 // The rear tire is FAT meters thick round (the front's 0.03), its rim as the front's: its axle
 // AXLE meters up, the tire on the ground.
 const FAT = 0.04;
 const AXLE = R_REAR - 0.06 + 2 * FAT;
+const STAYS = REAR - 0.02; // the stays' ends' z, so they cover the axle's
 // The head tube in line with the fork: its point y meters up, its foot (HEAD) where the fork turns,
 // clear of the tire, and where the frame meets it (NECK).
 const NECK = [0, 0.62, 2.46];
@@ -50,12 +51,12 @@ const BODY = [
 const WALL = 0.025; // the body's walls' thickness, out from BODY
 // The parents in their seats, the father behind, lying back RECLINE radians, their hips SEAT meters
 // up: [z of the hips, size, radians the arms reach on ahead (his down to her seat's back's top,
-// hers relaxed)] each.
+// hers relaxed), meters the seat's back is behind the hips] each.
 // Boosting, their arms go CHEER radians on ahead (over their heads), waving WAVE radians either way.
 const [SEAT, RECLINE] = [0.5, 0.4];
 const PARENTS = [
-  [0.6, 1, 0.5],
-  [1.35, 0.92, 0.1],
+  [0.6, 1, 0.5, 0.124],
+  [1.35, 0.92, 0.1, 0.1],
 ];
 const [CHEER, WAVE] = [2.3, 0.3];
 // The girl leans LEAN radians (about her feet), SIZE as big as made, her hips on the saddle (HIPS:
@@ -168,16 +169,16 @@ const quad = (a, b, c, d, color) =>
     [0, 0, 0],
   );
 // A wheel of rim radius r across x, its middle at the origin: a tire tire meters thick round (sides
-// round it) and the black disc; on both of the disc's faces a blue ring along the tire and inside
-// it a three-pointed star, to see it turn (unlit, apart).
-const wheel = (r, tire = 0.03, sides = 5) => [
+// round it), the black disc and its axle, axle meters long; on both of the disc's faces a blue ring
+// along the tire and inside it a three-pointed star, to see it turn (unlit, apart).
+const wheel = (r, axle, tire = 0.03, sides = 5) => [
   mergeGeometries([
     part(
       new THREE.TorusGeometry(r - 0.06 + tire, tire, sides, 24).rotateY(Math.PI / 2),
       TIRE,
       [0, 0, 0],
     ),
-    part(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 8).rotateZ(Math.PI / 2), BLACK, [0, 0, 0]), // axle
+    part(new THREE.CylinderGeometry(0.015, 0.015, axle, 8).rotateZ(Math.PI / 2), BLACK, [0, 0, 0]),
     part(
       new THREE.CylinderGeometry(r - 0.04, r - 0.04, 0.03, 18).rotateZ(Math.PI / 2),
       BLACK,
@@ -266,19 +267,19 @@ function arch(r) {
   return part(geometry, WHITE, [0, 0, STEM[2]]);
 }
 // A bucket seat for hips at y, z, lying back RECLINE radians: its pan and back, SEAT_WIDE meters
-// wide, wider than a man (0.44, src/people.js), so no side of theirs lies on another.
-const SEAT_WIDE = 0.5;
-function bucket(y, z) {
+// wide, so his legs pass hers, and no side of theirs lies on another. Its back's front is behind
+// meters behind the hips' line, a little in their backs, else it flickers.
+const SEAT_WIDE = 0.31;
+function bucket(y, z, behind) {
   const [uy, uz] = [Math.cos(RECLINE), -Math.sin(RECLINE)]; // up along the back
+  const end = (behind + 0.08 + 0.05 * uz) / uy; // the pan's, where the back's rear meets its top
   return [
-    // From under the floor to under the thighs, where the hips' lowest edge is.
-    box(SEAT_WIDE, y - 0.39, 0.46, RED, [0, (y + 0.29) / 2, z - 0.05]),
-    // Its back, its front 0.1 m behind the hips' line, so the backs sink into it a little rather
-    // than lying just before it, flickering.
+    // From just above the floor to under the thighs, where the hips' lowest edge is.
+    box(SEAT_WIDE, y - 0.401, 0.18 + end, RED, [0, (y + 0.301) / 2, z + (0.18 - end) / 2]),
     part(new THREE.BoxGeometry(SEAT_WIDE, 0.49, 0.08).rotateX(-RECLINE), RED, [
       0,
-      y + 0.22 * uy + 0.14 * uz,
-      z + 0.22 * uz - 0.14 * uy,
+      y + 0.22 * uy + (behind + 0.04) * uz,
+      z + 0.22 * uz - (behind + 0.04) * uy,
     ]),
   ];
 }
@@ -290,8 +291,8 @@ export function createCargoBikes(places, boost, world) {
   const frame = mergeGeometries([
     ...[-1, 1].flatMap((s) => [
       // From the rear axle wide of the tire and pedals: to the platform's end and up to the saddle.
-      tube([s * 0.07, AXLE, REAR], [s * 0.22, 0.3, -0.3], 0.018, WHITE), // chainstay
-      tube([s * 0.07, AXLE, REAR], [s * 0.07, 0.6, -0.72], 0.016, WHITE), // seat stay
+      tube([s * 0.07, AXLE, STAYS], [s * 0.22, 0.3, -0.3], 0.018, WHITE), // chainstay
+      tube([s * 0.07, AXLE, STAYS], [s * 0.07, 0.6, -0.72], 0.016, WHITE), // seat stay
       box(0.05, 0.1, 2.67, WHITE, [s * 0.22, 0.295, 1.035]), // platform rail, just under the floor
       tube([s * 0.2, 0.33, 2.36], NECK, 0.03, WHITE), // up to the head tube
     ]),
@@ -300,14 +301,14 @@ export function createCargoBikes(places, boost, world) {
     box(0.16, 0.025, 0.025, WHITE, [0, 0.6, -0.72]), // the seat stays' bridge
     tube([0, 0.62, -0.7], [0, 0.68, -0.73], 0.016, BLACK), // seat post
     box(0.12, 0.04, 0.2, BLACK, [0, 0.7, -0.75]), // saddle
-    box(0.3, 0.08, 0.26, 0x3a3f47, [0, 0.31, -0.15]), // battery, between the rails
+    box(0.4, 0.098, 0.28, 0x3a3f47, [0, 0.295, -0.14]), // battery, filling the frame, 1 mm in
     arch(0.03),
     tube(BB, [0, 0.32, -0.3], 0.011, WHITE), // down to the platform
     ...[-0.3, 2.36].map((z) => box(0.49, 0.1, 0.05, WHITE, [0, 0.295, z])), // platform ends
     tube(HEAD, onFork(0.7), 0.035, WHITE), // head tube
     part(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 10).rotateZ(Math.PI / 2), BLACK, BB), // motor
     ...body(),
-    ...PARENTS.flatMap(([z]) => bucket(SEAT, z)),
+    ...PARENTS.flatMap(([z, , , behind]) => bucket(SEAT, z, behind)),
   ]);
   // Unlit, so they shine: the head and tail lights.
   const lit = mergeGeometries([
@@ -325,12 +326,11 @@ export function createCargoBikes(places, boost, world) {
       ]);
     }),
   );
+  const [top, foot] = [HEAD, onFork(R_FRONT - 0.014)].map(([, y, z]) => (x) => [x, y, z]);
   const fork = around(
     [
-      tube([-0.066, ...HEAD.slice(1)], [0.066, ...HEAD.slice(1)], 0.02, WHITE), // crown
-      ...[-1, 1].map((s) =>
-        tube([s * 0.05, ...HEAD.slice(1)], [s * 0.05, R_FRONT, FRONT], 0.016, WHITE),
-      ),
+      tube(top(-0.066), top(0.066), 0.02, WHITE), // crown
+      ...[-1, 1].map((s) => tube(top(s * 0.05), foot(s * 0.05), 0.016, WHITE)), // over the axle's ends
     ],
     HEAD,
   );
@@ -349,7 +349,8 @@ export function createCargoBikes(places, boost, world) {
     ],
     STEM,
   );
-  const wheels = [wheel(R_REAR, FAT, 8), wheel(R_FRONT)];
+  // Their axles end in the stays and the fork.
+  const wheels = [wheel(R_REAR, 0.14, FAT, 8), wheel(R_FRONT, 0.1)];
   const litMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
 
   return places.map((place) => {
