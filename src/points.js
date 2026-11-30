@@ -140,7 +140,6 @@ export function createPoints(pointAt, toText, fromText, onScreen, show, overlay,
     if (panel.hidden) for (const { mark } of points) mark.hidden = true;
     edit.textContent = on ? "Done" : points.length ? "Edit points" : "Add points";
     edit.ariaPressed = on; // blue while editing, as a tool in use (style.css)
-    document.body.toggleAttribute("data-editing", on && !panel.hidden); // the Dev tools paused
     deleteLast.hidden = !on;
     paste.hidden = on;
     deleteLast.disabled = copyAll.disabled = clearAll.disabled = !points.length;

@@ -2677,9 +2677,9 @@ const raycaster = new THREE.Raycaster();
 // only stopped the gliding map, a right one (or Ctrl + left, as on a Mac) copies the coordinates
 // there (pointsPanel.copyAt), as letting go of a finger held for HOLD does of its pin (held), else
 // goes to the points while editing them (src/points.js), else sets one down (setDown; with a mouse,
-// captures it: mouseLook), else destroys or rebuilds in God mode but while walking (godAt;
-// godly), else rides what is there, else, walking with a mouse, captures it again; nothing while
-// steering. While it is captured, rides what the dot in the middle is on, if anything.
+// captures it: mouseLook), else destroys or rebuilds in God mode (godAt, godly), else
+// rides what is there, else, walking with a mouse, captures it again; nothing while steering.
+// While it is captured, rides what the dot in the middle is on, if anything.
 let down = { x: 0, y: 0 }; // where the last button or finger went down
 renderer.domElement.addEventListener("pointerdown", (e) => (down = { x: e.clientX, y: e.clientY }));
 renderer.domElement.addEventListener("pointerup", (e) => {
@@ -2724,10 +2724,9 @@ renderer.domElement.addEventListener("pointerup", (e) => {
 });
 // "God mode" in the Dev panel: a click or tap destroys the building or bridge there; elsewhere it
 // rebuilds the destroyed one there (explosions.removedAt) by storing the others alone and loading
-// the page again, so all comes back as after "Rebuild Basel". Not while setting one down to walk
-// or walking, nor while points are edited (src/points.js): whether it is on.
+// the page again, so all comes back as after "Rebuild Basel". Not while paused: whether it is on.
 let god = false;
-const godly = () => god && !placing && riding?.ride !== footRide && !pointsPanel.editing();
+const godly = () => god && !paused();
 // In God mode the mouse moving over the ground scares people and animals as a vehicle does
 // (danger): SCARE meters round its way since it last moved, for SCARED milliseconds after; on
 // while so (set each frame).
@@ -2963,7 +2962,7 @@ function updateHover() {
       fieldAt(hover.x, hover.y) ||
       (!mouseLook() && labelAt(hover.x, hover.y)));
   const found = free && !clickable ? vehicleAt(hover.x, hover.y) : null;
-  if (godly() && !onStreetMap()) scareAt(hover.x, hover.y);
+  if (godly()) scareAt(hover.x, hover.y);
   hover = null;
   for (const ride of rides) ride.highlight(found?.ride === ride ? found.vehicle : -1);
   renderer.domElement.style.cursor = godly() // a bold plus in God mode, as it is special
@@ -3138,6 +3137,9 @@ let shownLayer = 0; // the layer drawn: 0, or STREET_MAP while the street map is
 // Whether the street map is shown: then nothing is ridden, walked, pressed or highlighted (ride,
 // the clicks, updateHover), as none of it is seen.
 const onStreetMap = () => shownLayer !== 0;
+// Whether the Dev tools wait: clicks mark points (src/points.js) or set one down, one rides or
+// walks, or the street map is shown.
+const paused = () => pointsPanel.editing() || placing || riding !== null || onStreetMap();
 const [tramMesh] = trams.meshes; // trams have one model
 for (const object of [tramMesh, hemisphere, sun]) object.layers.enable(TRAMS);
 const lighten = new FullScreenQuad(
@@ -3189,7 +3191,7 @@ const sprayer = createSprayer({
   scene,
   surfaces: [buildings.scene, bridges.scene, terrain],
   meshes: () => graffitiMeshes,
-  paused: () => pointsPanel.editing(), // clicks mark points meanwhile
+  paused,
 });
 // Shows an object's meshes in PICKED (on) or their own materials again.
 const PICKED = new THREE.MeshLambertMaterial({ color: MAGENTA });
@@ -3220,7 +3222,7 @@ const placer = createPlacer({
     list: () => (museumLabels ? museumLabels.children : []),
     settle: (mesh) => settle(mesh, labelGround),
   },
-  paused: () => pointsPanel.editing(), // clicks mark points meanwhile
+  paused,
   // The building, bridge or tree a ray meets first, shown, as { tag, box, mark }; null if the
   // terrain or nothing. A building or bridge shows itself (mark), being more than its box, with
   // what goes with it (onRoofs) but exemplars, which are their own.
@@ -3575,6 +3577,7 @@ renderer.setAnimationLoop((time) => {
   if (OPEN && !museumChecked) checkMuseum();
   camera.updateMatrixWorld(); // this frame's view for onScreen, not the last one rendered
   shoot(time / 1000);
+  document.body.toggleAttribute("data-paused", paused()); // style.css
   placer.update();
   axes.update();
   updateBadges();

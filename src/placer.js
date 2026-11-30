@@ -24,8 +24,7 @@ const TOOLS = [
 
 // fixedAt(raycaster): what it names but does not move, the first a ray meets ({ tag: its name or a
 // promise of it, box, mark: mark(on) shows it itself, in place of the frame round its box }), or
-// null; paused(): whether it waits, taking no clicks or keys (while points are edited,
-// src/points.js).
+// null; paused(): whether it waits, taking no clicks or keys (src/main.js).
 export function createPlacer({ renderer, camera, orbit, scene, figures, labels, fixedAt, paused }) {
   const canvas = renderer.domElement;
   const raycaster = new THREE.Raycaster();
@@ -342,7 +341,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     active: () => on && !paused(),
     // The frame round the picked one where it is now; after all that moves.
     update() {
-      gizmo.enabled = !paused(); // its handles take no clicks meanwhile
+      gizmo.enabled = !paused() || gizmo.dragging; // a drag begun ends first
       if (!picked) return;
       if (picked.fixed) box.copy(picked.box);
       frame.visible = !(picked.fixed ? box : boxOf(picked.object)).isEmpty();

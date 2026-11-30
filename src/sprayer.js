@@ -124,9 +124,8 @@ export const fileOf = (entries) => `${HEAD}${laid("export default ", entries, 0,
 
 // scene: where new ones go; surfaces: what they may lie on (the buildings', bridges' and terrain's
 // objects); meshes(): the graffiti's meshes (createGraffiti), new ones added to it; paused():
-// whether it waits, taking no clicks or keys (while points are edited, src/points.js). Returns {
-// move(on, box): ticks or unticks it, its panel in box (an element); active(): whether ticked
-// and not paused }.
+// whether it waits, taking no clicks or keys (src/main.js). Returns { move(on, box): ticks
+// or unticks it, its panel in box (an element); active(): whether ticked and not paused }.
 export function createSprayer({ renderer, camera, orbit, scene, surfaces, meshes, paused }) {
   const raycaster = new THREE.Raycaster();
   const canvas = renderer.domElement;

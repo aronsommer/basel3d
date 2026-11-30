@@ -444,9 +444,14 @@ body:not([data-streetmap]) #streetmap .to-city {
 #points [aria-pressed="true"] {
   background: #1e90ff;
 }
-/* The Dev tool in use paused while points are edited (src/points.js). */
-body[data-editing] #dev .tool[aria-pressed="true"] {
+/* The Dev tools paused (src/main.js): the one in use dimmed, the graffiti editor's panel and the
+   Transform tool's tag gone. */
+body[data-paused] #dev .tool[aria-pressed="true"] {
   opacity: 0.5;
+}
+body[data-paused] #spray,
+body[data-paused] #tag {
+  display: none;
 }
 #credits a,
 #about a {
