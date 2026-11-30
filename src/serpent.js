@@ -81,12 +81,18 @@ function tube(points, sides, color, shape = () => 1) {
   );
   return triangles(corners);
 }
-function spike(base, dir, length, radius, from, to, { sides = 4, flat = 1, out = Z } = {}) {
+// A spike from base along dir, length long, radius round at base, with its root that much deeper in
+// the body.
+function spike(base, dir, length, radius, from, to, options = {}) {
+  const { sides = 4, flat = 1, out = Z, root = 0 } = options;
   const y = dir.clone().normalize();
+  const all = length + root;
   const across = Math.abs(y.dot(out.clone().normalize())) > 0.99 ? X : out;
   const z = across.clone().addScaledVector(y, -y.dot(across)).normalize();
   const g = part(
-    new THREE.ConeGeometry(radius, length, sides).translate(0, length / 2, 0).scale(1, 1, flat),
+    new THREE.ConeGeometry((radius * all) / length, all, sides)
+      .translate(0, all / 2 - root, 0)
+      .scale(1, 1, flat),
     (h) => (h > length / 2 ? to : from),
     [0, 0, 0],
   );
@@ -141,16 +147,21 @@ for (let y = STRAIGHT - 1; y > -1; y -= SPINE) {
   const r = neckRadius(y);
   const s = 1.4 + (1.8 * y) / HIGH;
   SPINES.push(
-    spike(v(0, y, -r * 0.9), v(0, -0.45, -0.9), s, s * 0.5, HORN, FIN, { flat: 0.25, out: X }),
+    spike(v(0, y, -r * 0.9), v(0, -0.2, -1), s, s * 0.5, HORN, FIN, {
+      flat: 0.25,
+      out: X,
+      root: 0.5,
+    }),
   );
 }
 
 const EYES = [-1, 1].map((side) => v(side * 3, 2.2, 6));
 const head = [
   ...[0, 1, 2, 3].map((k) =>
-    spike(v(0, 3.6 - 0.2 * k, 5 - 2.2 * k), v(0, 0.9, -0.6), 2.6 - 0.2 * k, 1.1, HORN, FIN, {
+    spike(v(0, 3.6 - 0.2 * k, 5 - 2.2 * k), v(0, 1, -0.35), 2.6 - 0.2 * k, 1.1, HORN, FIN, {
       flat: 0.25,
       out: X,
+      root: 1,
     }),
   ),
   ...[-1, 1].flatMap((side) => [
@@ -174,25 +185,25 @@ const head = [
     ),
     ...[0, 1].map((k) =>
       spike(
-        v(3.1 * side, 3.2 - 0.3 * k, 3.4 - 1.6 * k),
+        v(2.8 * side, 3.1 - 0.3 * k, 3.2 - 1.6 * k),
         v(0.3 * side, 0.5, -0.8),
         3 - k,
         0.6,
         BONE,
         HORN,
-        { sides: 5 },
+        { sides: 5, root: 1.6 },
       ),
     ),
     ...[...Array(6)].map((_, k) => {
       const e = -0.9 + k * 0.36;
       return spike(
-        v(side * 3.3, 0.6 + 2.2 * Math.sin(e), -0.5),
+        v(side * 3.3 * Math.cos(0.7 * e), 0.6 + 2.2 * Math.sin(e), -0.5),
         v(side * 0.7, Math.sin(e) * 0.8, -0.7),
         4.2 + 1.2 * Math.cos(e),
         0.9,
         SIDE,
         FIN,
-        { flat: 0.25, out: v(Math.cos(e) * side, Math.sin(e), 0) },
+        { flat: 0.25, out: v(Math.cos(e) * side, Math.sin(e), 0), root: 1.5 },
       );
     }),
     ...[0, 1, 2, 3, 4, 5].map((k) => {
@@ -288,17 +299,18 @@ const GLOWING = mergeGeometries(
   ),
 );
 
-// Its body in slices SLICE high, from the water up: [middle, radius] each, before swaying.
+// Its body in slices SLICE high: [middle, radius] each, before swaying.
 const SLICE = 4; // meters before scaling
 const SLICES = (() => {
   const { position } = BODY.attributes;
-  const boxes = [];
+  const boxes = new Map();
   const p = new THREE.Vector3();
   for (let i = 0; i < position.count; i++) {
     const k = Math.floor(p.fromBufferAttribute(position, i).y / SLICE);
-    if (k >= 0) (boxes[k] ??= new THREE.Box3()).expandByPoint(p);
+    if (!boxes.has(k)) boxes.set(k, new THREE.Box3());
+    boxes.get(k).expandByPoint(p);
   }
-  return boxes.filter(Boolean).map((box) => {
+  return [...boxes.values()].map((box) => {
     const size = box.getSize(new THREE.Vector3());
     return [box.getCenter(new THREE.Vector3()), 0.45 * Math.max(size.x, size.z, SLICE)];
   });
@@ -345,6 +357,7 @@ export function createSerpent(x, z, scale, lookX, lookZ, heightAt) {
   group.rotation.order = "YXZ";
   group.rotation.y = Math.atan2(lookX - x, lookZ - z); // the head points along +z
   const surface = group.position.y; // the water surface
+  const origin = new THREE.Vector3();
 
   const [EYE_AT, AHEAD_AT] = [v(0, 6, 0), v(0, 2, 120)].map((p) => p.applyMatrix4(HEAD));
   const [eye, ahead] = [EYE_AT.toArray(), AHEAD_AT.toArray()];
@@ -356,14 +369,24 @@ export function createSerpent(x, z, scale, lookX, lookZ, heightAt) {
     const swayZ = Math.sin(seconds * 0.6 - 2.0 + 1.3) * 3.5;
     [eye[0], eye[2]] = [EYE_AT.x + swayX, EYE_AT.z + swayZ];
     [ahead[0], ahead[2]] = [AHEAD_AT.x + swayX, AHEAD_AT.z + swayZ];
-    group.position.y = surface - HIGH * scale * (0.125 - 0.125 * Math.sin(seconds * 0.2));
     const t = seconds % 10;
-    group.rotation.x =
+    const tilt =
       t < 6
         ? -0.18 * ease(t, 0, 6)
         : t < 6.4
           ? -0.18 + 0.48 * ease(t, 6, 6.4)
           : 0.3 * (1 - ease(t, 6.4, 10));
+    // Tilting about where it leaves the water, so its foot there stays in place, wherever the group
+    // it is in lies.
+    const water = group.parent ? surface - group.parent.getWorldPosition(origin).y : surface;
+    const up = surface - HIGH * scale * (0.125 - 0.125 * Math.sin(seconds * 0.2)) - water;
+    const aside = up * Math.sin(tilt);
+    group.rotation.x = tilt;
+    group.position.set(
+      x + aside * Math.sin(group.rotation.y),
+      water + up * Math.cos(tilt),
+      z + aside * Math.cos(group.rotation.y),
+    );
     const chew = 0.32 + 0.06 * Math.sin(seconds * 1.7);
     jaw.value =
       t < 6
