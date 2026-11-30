@@ -191,7 +191,8 @@ function build(id, city) {
       const n = variants.slice(0, k + 1).filter((v) => v === variants[k]).length;
       tag = `${plate(order.indexOf(variants[k]))}${same.length > 1 ? `.${n}` : ""} city`;
     }
-    figures.push({ key, object: group, inner, anchor: new THREE.Vector3(), made, tag });
+    const vehicle = built.vehicles?.[k];
+    figures.push({ key, object: group, inner, anchor: new THREE.Vector3(), made, tag, vehicle });
   }
   return built;
 }

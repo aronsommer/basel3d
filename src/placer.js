@@ -78,6 +78,11 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
   const frame = frameLines(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5)),
   );
+  // Where a picked vehicle (src/drive.js) meets walls: its length and width, 1 m up.
+  const bounds = frameLines(
+    new THREE.EdgesGeometry(new THREE.PlaneGeometry().rotateX(-Math.PI / 2).translate(0, 1, 0)),
+    0x00ffff,
+  );
   const gizmo = new TransformControls(camera, canvas);
   gizmo.setColors(0xe8432a, 0x8ad63d, 0x3a7eeb, 0xffe24a);
   // Only the three positive axes, plus a cube to move it over the ground.
@@ -140,7 +145,9 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     gizmo.detach();
     gizmo.getHelper().removeFromParent();
     frame.removeFromParent();
+    bounds.removeFromParent();
     if (!picked) return;
+    if (picked.vehicle?.half) scene.add(bounds);
     if (!picked.mark) scene.add(frame);
     if (picked.fixed) return; // named, not moved
     if (!picked.label) center(picked);
@@ -347,6 +354,12 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
       frame.visible = !(picked.fixed ? box : boxOf(picked.object)).isEmpty();
       frame.position.copy(box.min);
       frame.scale.copy(box.getSize(size));
+      if (bounds.parent) {
+        const { group, half, width } = picked.vehicle;
+        bounds.visible = frame.visible;
+        group.matrixWorld.decompose(bounds.position, bounds.quaternion, bounds.scale);
+        bounds.scale.multiply(size.set(width, 1, 2 * half));
+      }
       if (!picked.tag) return;
       if (picked.fixed)
         box.getCenter(top).setY(box.max.y); // over its box's top middle

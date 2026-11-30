@@ -124,7 +124,7 @@ export const PIVOTS = [0.9, 1.41, 0.34, 0.34, 1.15];
 export const KNEE = 0.5;
 const FOOT = [0, 0.08];
 export const CRANKS = {
-  ride: [0.378, 0.436, 0.145, -0.25, 0.016, 0.03],
+  ride: [0.378, 0.436, 0.145, -0.25, 0.016, 0.027],
   trike: [0.626, 0.607, 0.156, -0.1, 0.022, 0.045],
 };
 // The thigh's and (from the knee to FOOT) the shin's lengths, and the radians FOOT is ahead of the

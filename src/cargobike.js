@@ -312,7 +312,7 @@ export function createCargoBikes(places, boost, world) {
   // Unlit, so they shine: the head and tail lights.
   const lit = mergeGeometries([
     box(0.08, 0.05, 0.05, 0xffffff, [0, 0.62, 2.51]),
-    box(0.12, 0.04, 0.03, TAIL, [0, 0.7, -0.86]),
+    box(0.12, 0.04, 0.03, TAIL, [0, 0.7, -0.865]),
   ]);
   // The stern's blue lights, apart: brighter boosting.
   const nozzles = mergeGeometries(
@@ -486,7 +486,8 @@ export function createCargoBikes(places, boost, world) {
       rolled = s.rolled;
       for (const [wheel, r] of spinning)
         wheel.rotation.x += THREE.MathUtils.clamp(turned / r, -SPIN, SPIN);
-      steered.rotation.y = handlebar.rotation.y = s.steer;
+      steered.rotation.y = s.steer;
+      handlebar.rotation.y = s.steer / 8; // little, its grips staying in her hands
       if (steer?.climb > 0 && s.speed > 0) pedals += CADENCE * dt;
       crank.rotation.x = pedals;
       girl.place(0, 0, ...RIDER, 0, pedals, SIZE, LEAN);

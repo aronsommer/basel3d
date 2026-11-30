@@ -18,12 +18,12 @@ export function checkLines(vertices, color = MAGENTA) {
   return lines;
 }
 
-// The Dev tools' lines (frames round what they pick, the scene's axes): segments in MAGENTA, 1 px,
-// drawn over everything, last.
-export function frameLines(segments) {
+// The Dev tools' lines (frames round what they pick, the scene's axes): segments in MAGENTA unless
+// given a color, 1 px, drawn over everything, last.
+export function frameLines(segments, color = MAGENTA) {
   const lines = new THREE.LineSegments(
     segments,
-    new THREE.LineBasicMaterial({ color: MAGENTA, depthTest: false }),
+    new THREE.LineBasicMaterial({ color, depthTest: false }),
   );
   lines.renderOrder = 1e9;
   return lines;
