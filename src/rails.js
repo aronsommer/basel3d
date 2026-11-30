@@ -14,9 +14,9 @@ const HEAD = 0.12; // meters a rail is wide, wider than a real one, to show from
 
 // buffer: the file; the terrain's x0, z0, chunk, columns and rows; ground(x, z): the terrain's
 // height as its mesh has it; deck(x, z): the height of the highest bridge deck there, -Infinity if
-// none. Gives a group of one mesh per terrain tile ("column_row") with the tracks first on the
-// terrain on it, only their points on the terrain, and cut(deck): takes the rails off a bridge's
-// deck (deckOf in src/main.js) for good.
+// none. Gives a group of one mesh per terrain tile ("column_row") with the tracks on it, only their
+// points on the terrain, and cut(deck): takes the rails off a bridge's deck (deckOf in src/main.js)
+// for good.
 export function createRails(buffer, { x0, z0, chunk, columns, rows }, ground, deck) {
   const [x1, z1] = [x0 + columns * chunk, z0 + rows * chunk];
   const onTerrain = ([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
@@ -37,6 +37,12 @@ export function createRails(buffer, { x0, z0, chunk, columns, rows }, ground, de
   // Per tile: position; track: per vertex the meters across from the track's middle and its
   // kind; index.
   const tiles = new Map();
+  const tileAt = (px, pz) => {
+    const column = Math.min(Math.floor((px - x0) / chunk), columns - 1);
+    const name = `${column}_${Math.min(Math.floor((pz - z0) / chunk), rows - 1)}`;
+    if (!tiles.has(name)) tiles.set(name, { position: [], track: [], index: [] });
+    return tiles.get(name);
+  };
   let [x, y] = [0, 0];
   for (let left = packed.number(); left > 0; left--) {
     const flags = packed.number();
@@ -63,29 +69,33 @@ export function createRails(buffer, { x0, z0, chunk, columns, rows }, ground, de
         line.push(next);
       }
     }
-    const [fx, fz] = line.find(onTerrain) ?? [];
-    if (fx === undefined) continue;
-    const column = Math.min(Math.floor((fx - x0) / chunk), columns - 1);
-    const name = `${column}_${Math.min(Math.floor((fz - z0) / chunk), rows - 1)}`;
-    if (!tiles.has(name)) tiles.set(name, { position: [], track: [], index: [] });
-    const { position, track, index } = tiles.get(name);
-    let joined = false; // whether the point before is on the terrain, its two vertices made
+    // Each piece goes to the tile it starts on; into another tile, the point between is in both.
+    let tile = null; // the one the point before is the last point of; null if off the terrain
     line.forEach(([px, pz], i) => {
-      if (!onTerrain([px, pz])) return void (joined = false);
+      if (!onTerrain([px, pz])) return void (tile = null);
       const [ax, az] = line[Math.max(i - 1, 0)];
       const [bx, bz] = line[Math.min(i + 1, line.length - 1)];
       const length = Math.hypot(bx - ax, bz - az) || 1;
-      for (const side of [-1, 1]) {
-        // Kept on the terrain, so where a track ends at its edge the strip does too.
-        const vx = THREE.MathUtils.clamp(px - ((bz - az) / length) * EDGE[kind] * side, x0, x1);
-        const vz = THREE.MathUtils.clamp(pz + ((bx - ax) / length) * EDGE[kind] * side, z0, z1);
-        const height = Math.max(ground(vx, vz), flags & 1 ? deck(vx, vz) : -Infinity);
-        position.push(vx, height + LIFT, vz);
-        track.push(EDGE[kind] * side, kind);
+      // Its strip's two points.
+      const put = ({ position, track }) => {
+        for (const side of [-1, 1]) {
+          // Kept on the terrain, so where a track ends at its edge the strip does too.
+          const vx = THREE.MathUtils.clamp(px - ((bz - az) / length) * EDGE[kind] * side, x0, x1);
+          const vz = THREE.MathUtils.clamp(pz + ((bx - ax) / length) * EDGE[kind] * side, z0, z1);
+          const height = Math.max(ground(vx, vz), flags & 1 ? deck(vx, vz) : -Infinity);
+          position.push(vx, height + LIFT, vz);
+          track.push(EDGE[kind] * side, kind);
+        }
+      };
+      if (tile) {
+        put(tile);
+        const v = tile.position.length / 3;
+        tile.index.push(v - 4, v - 3, v - 2, v - 3, v - 1, v - 2);
       }
-      const v = position.length / 3;
-      if (joined) index.push(v - 4, v - 3, v - 2, v - 3, v - 1, v - 2);
-      joined = true;
+      const own = tileAt(px, pz);
+      if (own === tile) return;
+      put(own);
+      tile = own;
     });
   }
   // All colors are linear.
