@@ -4,9 +4,9 @@
 // light bar over the cab and blue lights at the back flash in turn. Driven as in src/drive.js.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { glow, part, profile } from "./parts.js";
+import { part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
-import { HEAD, LEFT, RIGHT, TAIL, createLamps } from "./lamps.js";
+import { HEAD, LEFT, RIGHT, TAIL, createBlueLights, createLamps } from "./lamps.js";
 
 const WIDTH = 2.2; // meters, the box's
 const CAB = 1.99; // meters wide
@@ -133,10 +133,10 @@ export function createAmbulances(places, boost, world) {
     [LEFT, RIGHT].flatMap((blinker, k) => {
       const side = k ? -1 : 1;
       return [
-        [HEAD, [0.4, 0.14, 0.04], [side * 0.68, 1.0, 3.4]],
-        [blinker, [0.28, 0.07, 0.04], [side * 0.74, 0.87, 3.44]],
+        [HEAD, [0.4, 0.14, 0.04], [side * 0.63, 1.0, 3.4]],
+        [blinker, [0.15, 0.14, 0.04], [side * 0.905, 1.0, 3.4]],
         [TAIL, [0.14, 0.4, 0.04], [side * 0.98, 0.95, -BACK - 0.02]],
-        [blinker, [0.14, 0.12, 0.04], [side * 0.98, 0.67, -BACK - 0.02]],
+        [blinker, [0.14, 0.12, 0.04], [side * 0.98, 0.69, -BACK - 0.02]],
       ];
     }),
   );
@@ -284,19 +284,17 @@ export function createAmbulances(places, boost, world) {
       .translate(0, 1.6, -BACK - 0.005), // under the back windows
   ]);
   const decalMaterial = new THREE.MeshLambertMaterial({ map: markings, alphaTest: 0.5 });
-  // The flashing lights, lit: a bright core in a blue glow added onto what is behind it; else blue
-  // as their covers. The light bar's halves on the box's front over the cab, and at the box's top
-  // back corners, left then right; each [lens, x, y, z].
-  const on = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3060ff).multiplyScalar(3) });
-  const off = new THREE.MeshBasicMaterial({ color: 0x1a3a8a });
+  // The blue lights: the light bar's halves on the box's front over the cab, and at the box's top
+  // back corners. The front ones' glow shows over the box's roof from behind, the back ones' not
+  // through it from ahead.
   const bar = new THREE.BoxGeometry(0.78, 0.12, 0.26).rotateX(brow);
   const lens = new THREE.BoxGeometry(0.3, 0.12, 0.2);
-  // The front ones' shows over the box's roof from behind, the back ones' not through it from ahead.
-  const [frontGlow, backGlow] = [glow(0x1848ff, 4.8), glow(0x1848ff, 3)];
-  const LIGHTS = [-1, 1].flatMap((side) => [
-    [bar, side * 0.4, ...onBrow(0.11)],
-    [lens, side * 0.85, 2.82, -BACK + 0.06],
-  ]);
+  const blues = createBlueLights(
+    [-1, 1].flatMap((side, k) => [
+      [bar, [side * 0.4, ...onBrow(0.11)], k, 4.8],
+      [lens, [side * 0.85, 2.82, -BACK + 0.06], k],
+    ]),
+  );
   // Front, back: a wheel, the back ones doubled.
   const tires = [0.24, 0.42].map((width) =>
     mergeGeometries([
@@ -326,15 +324,8 @@ export function createAmbulances(places, boost, world) {
       ...lights.meshes,
       new THREE.Mesh(decals, decalMaterial),
     );
-    const flashers = LIGHTS.map(([geometry, ...at]) => {
-      const core = new THREE.Mesh(geometry, off);
-      core.position.set(...at);
-      const glow = new THREE.Sprite(at[2] > 0 ? frontGlow : backGlow);
-      glow.position.copy(core.position);
-      glow.scale.setScalar(1.6); // meters across
-      group.add(core, glow);
-      return { core, glow };
-    });
+    const blue = blues(late);
+    group.add(...blue.objects);
     // Front left, front right, back left, back right.
     const wheels = AXLES.flatMap((z, end) =>
       [1, -1].map((side) => {
@@ -359,13 +350,7 @@ export function createAmbulances(places, boost, world) {
         wheel.rotation.x = s.rolled / WHEEL;
         if (k < 2) wheel.rotation.y = s.steer;
       });
-      // The left lights flash twice, then the right ones, 0.6 s in all.
-      const t = (seconds + late) % 0.6;
-      const flash = t % 0.3 < 0.07 || (t % 0.3 > 0.12 && t % 0.3 < 0.19);
-      flashers.forEach(({ core, glow }, k) => {
-        glow.visible = flash && t < 0.3 === k < 2;
-        core.material = glow.visible ? on : off;
-      });
+      blue.update(seconds);
     }
     update(0, 0, null); // in place before the first frame
 

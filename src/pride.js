@@ -1,6 +1,7 @@
 // The rainbow flag (six stripes, red on top): on a pole, and a building dressed in its stripes.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { lampUniforms } from "./lamps.js";
 import { part } from "./parts.js";
 
 const STRIPES = [0xe50000, 0xff8d00, 0xffee00, 0x028121, 0x004cff, 0x770088];
@@ -29,6 +30,8 @@ export function createPride(x, y, z, heading) {
 
 // The building dressed in the stripes (its number, -1: none), twice from its top to its bottom.
 const BANDS = 2 * STRIPES.length;
+const SHINE = 0.45; // by night, of their color
+const SPEED = 0.6; // stripes a second up
 const dressed = {
   prideNumber: { value: -1 },
   prideRange: { value: new THREE.Vector2() }, // scene y of its bottom and top
@@ -41,8 +44,9 @@ export function dress(number, bottom, top) {
 
 // Dresses it on a buildings' material (onBeforeCompile): after src/facade.js's shader, so the
 // facade lies on the stripes, and with the highlight's (src/buildings.js), which declares _building.
+// By night its windows are dark, the stripes shining a little and slowly moving up.
 export function prideShader(shader) {
-  Object.assign(shader.uniforms, dressed);
+  Object.assign(shader.uniforms, dressed, lampUniforms);
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
@@ -55,14 +59,26 @@ export function prideShader(shader) {
   shader.fragmentShader = shader.fragmentShader
     .replace(
       "#include <common>",
-      "#include <common>\nuniform vec2 prideRange;\nuniform vec3 prideStripes[6];\nvarying float vPride;",
+      "#include <common>\nuniform vec2 prideRange;\nuniform vec3 prideStripes[6];\nuniform float lampNight, lampTime;\nvarying float vPride;",
     )
     .replace(
       "#include <color_fragment>",
       `#include <color_fragment>
       if (vPride > -1e3) {
-        float down = (prideRange.y - vPride) / (prideRange.y - prideRange.x); // 0 at the top
-        diffuseColor.rgb = prideStripes[int(min(down * ${BANDS}.0, ${BANDS - 1}.0)) % 6];
+        float row = (prideRange.y - vPride) / (prideRange.y - prideRange.x) * ${BANDS}.0; // 0 at the top
+        vec3 still = prideStripes[int(min(row, ${BANDS - 1}.0)) % 6];
+        vec3 moving = prideStripes[int(min(mod(row + lampTime * ${SPEED}, 6.0), 5.99))];
+        diffuseColor.rgb = mix(still, moving, lampNight);
+      }`,
+    )
+    .replace(
+      "#include <emissivemap_fragment>",
+      `#include <emissivemap_fragment>
+      if (vPride > -1e3) {
+        #ifdef FACADE_LIT
+        facadeGlow = 0.0;
+        #endif
+        totalEmissiveRadiance += ${SHINE} * lampNight * diffuseColor.rgb;
       }`,
     );
 }

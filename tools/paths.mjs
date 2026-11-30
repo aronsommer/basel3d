@@ -5,7 +5,8 @@
 // - tram, train: the lines of the route=tram (train) relations, downloaded once into
 //   data/osm-<kind>s.json, there and back;
 // - car: round trips through the roads of data/osm.json (tools/osm.mjs), on the right of the
-//   way's middle.
+//   way's middle;
+// - bus: line 50's route=bus relations, downloaded once into data/osm-buses.json, there and back.
 // Vehicles follow the network of the OSM ways and never turn back on it. Heights come from the terrain,
 // from the 3D bridges where a deck lies at the vehicle's height (OSM does not mark every way on a
 // bridge), run straight across OSM bridges that have no 3D model and go underground in tunnels of
@@ -61,6 +62,15 @@ const KINDS = {
     turn: Math.PI / 4,
     reach: 3000,
   },
+  // The double-articulated buses' line, on the right of the roads' middle.
+  bus: {
+    highway: [],
+    refs: ["50"],
+    lane: 1.8,
+    step: 4,
+    turn: (2 * Math.PI) / 3,
+    reach: 400,
+  },
   car: {
     highway: ["motorway", "trunk", "primary", "secondary", "tertiary"].flatMap((h) => [
       h,
@@ -77,6 +87,7 @@ if (!config) throw new Error(`Usage: node tools/paths.mjs ${Object.keys(KINDS).j
 const isWay = (tags = {}) =>
   config.railway ? config.railway.includes(tags.railway) : config.highway.includes(tags.highway);
 const STEP = config.step; // meters between points
+const FILES = KIND === "bus" ? "buses" : `${KIND}s`;
 const ON_DECK = 3; // meters: a bridge deck this close to the vehicle's height carries it
 const NEAR_BRIDGE = 5; // meters: a track this close to an OSM bridge track is on it (twin tracks)
 const TUNNEL_DEPTH = 20; // meters below the terrain in tunnels, so the terrain hides the vehicles
@@ -130,17 +141,18 @@ const inside = (p) =>
   p.x >= toX(E_MIN) && p.x <= toX(E_MAX) && p.z >= toZ(N_MAX) && p.z <= toZ(N_MIN);
 const nodes = new Map(); // id -> { x, z }
 const edges = new Map(); // id -> [{ from, to, tags, length }] leaving it
-// For trams and trains also every way of their relations, whatever its tags (a track under
+// For trams, trains and buses also every way of their relations, whatever its tags (a track under
 // construction, one of another kind of railway).
 const [west, south, east, north] = BBOX_WGS84.split(",");
-const relations = config.railway
-  ? (
-      await overpass(
-        `[out:json][timeout:300][bbox:${south},${west},${north},${east}];relation[route=${KIND}];out geom;`,
-        join(DATA, `osm-${KIND}s.json`),
-      )
-    ).filter((el) => el.type === "relation" && el.tags.ref)
-  : [];
+const relations =
+  config.railway || config.refs
+    ? (
+        await overpass(
+          `[out:json][timeout:300][bbox:${south},${west},${north},${east}];relation[route=${KIND}]${config.refs ? `[ref~"^(${config.refs.join("|")})$"]` : ""};out geom;`,
+          join(DATA, `osm-${FILES}.json`),
+        )
+      ).filter((el) => el.type === "relation" && el.tags.ref)
+    : [];
 const members = new Set(relations.flatMap((r) => r.members.map((m) => m.type === "way" && m.ref)));
 const ways = osm.filter(
   (el) => el.type === "way" && ((isWay(el.tags) && el.tags.area !== "yes") || members.has(el.id)),
@@ -509,5 +521,5 @@ for (const { tags, ring, share, parts } of KIND === "car" ? trips() : lines()) {
 console.log(
   `${routesOut.length} loops, ${(routesOut.reduce((sum, r) => sum + r.length, 0) / 1000).toFixed(0)} km`,
 );
-writeFileSync(join(PUBLIC, `${KIND}s.json`), JSON.stringify({ routes: routesOut }));
-writeFileSync(join(PUBLIC, `${KIND}s.bin`), packPoints(out));
+writeFileSync(join(PUBLIC, `${FILES}.json`), JSON.stringify({ routes: routesOut }));
+writeFileSync(join(PUBLIC, `${FILES}.bin`), packPoints(out));

@@ -9,7 +9,15 @@
 // weapons.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createSearchlight } from "./lamps.js";
+import {
+  CLEAR,
+  PORT,
+  STARBOARD,
+  beacon,
+  createFlightLights,
+  createSearchlight,
+  strobe,
+} from "./lamps.js";
 import { night } from "./daylight.js";
 import { bulb, glow, part } from "./parts.js";
 
@@ -243,8 +251,6 @@ function sign(text, color, wide, [x, y, z]) {
   });
 }
 
-const light = (color, at) => bulb(color, at, 0.15);
-
 // The model on its pad ({ x, y, z, heading }): { pad, group, material, update(seconds, flown),
 // land(y): moves the pad, and it parked, to the height y, search, speed, turn, lift, low, unarmed }
 // (speed, turn, lift and low as createFlight and fly in src/main.js take them); boost as for the
@@ -286,18 +292,22 @@ export function createRega({ x, y, z, heading }, model, boost) {
     mesh.position.fromArray(at);
     return mesh;
   });
-  const beacon = light(0xff2010, lights.beacon);
-  const strobe = light(0xffffff, lights.strobe);
   const [lx, ly, lz] = lights.left;
+  const lamps = createFlightLights(
+    [
+      [PORT, lights.beacon, beacon],
+      [CLEAR, lights.strobe, strobe],
+      [PORT, [lx, ly, lz]],
+      [STARBOARD, [-lx, ly, lz]],
+      [CLEAR, lights.back],
+    ].map(([color, at, blink]) => [color, at, 0.15, blink]),
+    1.5,
+  )();
   group.add(
     new THREE.Mesh(mergeGeometries(body), material),
     ...spinning,
     ...sign(registration, "#fff", 1.6, lettering),
-    beacon,
-    strobe,
-    light(0xff2010, [lx, ly, lz]),
-    light(0x20ff40, [-lx, ly, lz]),
-    light(0xffffff, lights.back),
+    ...lamps.objects,
   );
   const parked = new THREE.Vector3(x, y + 0.3 + floor, z);
 
@@ -315,9 +325,7 @@ export function createRega({ x, y, z, heading }, model, boost) {
     group.scale.setScalar(boost(group.position));
     green.opacity = night.value;
     for (const lamp of edge) lamp.visible = night.value > 0;
-    beacon.visible = seconds % 1 < 0.15;
-    const t = seconds % 1.5;
-    strobe.visible = t < 0.06 || (t > 0.18 && t < 0.24);
+    lamps.update(seconds);
   };
   update(0, null);
   const land = (y) => {

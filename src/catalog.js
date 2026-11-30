@@ -13,6 +13,8 @@ import { FLOCKS, createBirds } from "./birds.js";
 import { createBoats } from "./boats.js";
 import { createCargoBikes } from "./cargobike.js";
 import { createCatCars } from "./catcar.js";
+import { createCranes } from "./crane.js";
+import CRANES from "./cranes-data.js";
 import { createDinos } from "./dino.js";
 import { createDrones } from "./drone.js";
 import { createClique } from "./fasnacht.js";
@@ -482,6 +484,12 @@ const afloat =
     };
   };
 
+// Where the museum's cranes put their loads down (src/cranes-data.js).
+const MUSEUM_SITES = [
+  [0.5, 20],
+  [1.5, 14],
+  [2.6, 22],
+];
 export const CATALOG = {
   L1: {
     name: "Basiliskbrunnen",
@@ -503,6 +511,25 @@ export const CATALOG = {
     make: (places, { water }) => ({
       objects: places.map(({ x, z }) => createTripoint(x, water - 1, z)),
     }),
+  },
+  L3: {
+    // As registered (src/cranes-data.js); in the museum the lowest of each type, the one
+    // with a peak turning over its western half, the flat one, east of it, over its eastern.
+    name: "Tower crane",
+    places: CRANES.map(({ x, z, type }) => ({ x, z, type })),
+    make(places, { heightAt }) {
+      const lowest = (type) =>
+        CRANES.filter((c) => c.type === type).reduce((a, b) => (b.height < a.height ? b : a));
+      const cranes = places.map(({ x, z, type, museum }) =>
+        museum
+          ? {
+              ...lowest(type),
+              ...{ x, z, from: type === "peak" ? -Math.PI : 0, arc: Math.PI, sites: MUSEUM_SITES },
+            }
+          : CRANES.find((c) => c.x === x && c.z === z),
+      );
+      return createCranes(cranes, heightAt);
+    },
   },
   S1: {
     name: "Old man feeding swans",
@@ -826,6 +853,7 @@ export const CATALOG = {
       return { objects: ferries.ferries.map(({ objects }) => objects), ...ferries };
     },
   },
+  T6: { name: "Double-articulated bus", places: [] },
   A2: { name: "Whales", places: [] }, // passing with the ships
   P1: { name: "Pedestrians", places: [] },
   P2: { name: "Rhine swimmers", places: [] },

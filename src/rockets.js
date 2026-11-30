@@ -1,7 +1,8 @@
 // Rockets flying straight with a whoosh and a smoke trail to where they were aimed (aim), there
 // hitting what was aimed at (onHit(met, where)); with nothing aimed at, they end PAST it (a shell:
 // ACROSS). Those of a plane first drop from it for DROP seconds, going along with it, then light
-// and fly towards where they were aimed. The basilisk's fire shots fly so too.
+// and fly towards where they were aimed. Those aimed at a craft follow it. The basilisk's fire
+// shots fly so too.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { audio, fade, play } from "./sound.js";
@@ -86,6 +87,22 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
     mesh.frustumCulled = false; // they fly all over
     scene.add(mesh);
   }
+  // A rocket aimed at a craft (met) on towards it, as far as it is now; once it is gone, on as if
+  // aimed at nothing.
+  function follow(rocket) {
+    const { met, position, to } = rocket;
+    if (met.gone) {
+      rocket.met = null;
+      rocket.range += PAST;
+      return;
+    }
+    if (met.still) return;
+    met.group.getWorldPosition(to);
+    if (rocket.wait > 0) return;
+    rocket.range = rocket.traveled + position.distanceTo(to);
+    rocket.direction.copy(to).sub(position).normalize();
+    rocket.turn.setFromUnitVectors(FORWARD, rocket.direction);
+  }
   // { position, direction (unit), speed, thrust, top, turn (from +z), size, traveled, range, to
   // (where it is aimed at), met (what is aimed at there), ball (a fireball) }; a plane's also
   // { wait (seconds it still drops), carried (the plane's velocity) }.
@@ -162,8 +179,8 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
     },
     // A rocket from a scene point towards another, unless MAX are flying; or a shell, smaller and
     // silent (its bang is the gun's); or a plane's, dropped at the plane's velocity (carried); or
-    // a fireball (ball). It hits what was aimed at there (met, from aim) when it gets there,
-    // whatever is on its way; with nothing aimed at, it flies on past.
+    // a fireball (ball). It hits what was aimed at there (met, from aim, or a craft, { group,
+    // gone }) when it gets there, whatever is on its way; with nothing aimed at, it flies on past.
     fire(from, to, { met = null, shell = false, carried = null, ball = false } = {}) {
       if (flying.size >= MAX) return;
       const direction = to.clone().sub(from).normalize();
@@ -197,6 +214,7 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
       let [n, b] = [0, 0]; // rockets and fireballs drawn
       for (const rocket of flying) {
         const { position, carried } = rocket;
+        if (rocket.met?.group) follow(rocket);
         const dropping = rocket.wait > 0;
         if (dropping) {
           rocket.wait -= dt;

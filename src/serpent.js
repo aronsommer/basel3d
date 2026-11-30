@@ -288,6 +288,22 @@ const GLOWING = mergeGeometries(
   ),
 );
 
+// Its body in slices SLICE high, from the water up: [middle, radius] each, before swaying.
+const SLICE = 4; // meters before scaling
+const SLICES = (() => {
+  const { position } = BODY.attributes;
+  const boxes = [];
+  const p = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    const k = Math.floor(p.fromBufferAttribute(position, i).y / SLICE);
+    if (k >= 0) (boxes[k] ??= new THREE.Box3()).expandByPoint(p);
+  }
+  return boxes.filter(Boolean).map((box) => {
+    const size = box.getSize(new THREE.Vector3());
+    return [box.getCenter(new THREE.Vector3()), 0.45 * Math.max(size.x, size.z, SLICE)];
+  });
+})();
+
 export function createSerpent(x, z, scale, lookX, lookZ, heightAt) {
   // The jaw opens about its hinge, then the neck sways.
   const time = { value: 0 };
@@ -358,5 +374,18 @@ export function createSerpent(x, z, scale, lookX, lookZ, heightAt) {
             ? (chew + 0.65) * (1 - ease(t, 6.3, 6.45))
             : chew * ease(t, 6.45, 6.95);
   };
-  return { group, update, ride };
+  // Where its slices over the water are now, to be shot at (src/targets.js): [middle, radius] each.
+  const now = SLICES.map(([, radius]) => [new THREE.Vector3(), radius * scale]);
+  const spheres = () => {
+    group.updateWorldMatrix(true, false);
+    SLICES.forEach(([middle], k) => {
+      const h = THREE.MathUtils.clamp(middle.y / HIGH, 0, 1);
+      const [t, at] = [time.value, now[k][0].copy(middle)];
+      at.x += Math.sin(t * 0.9 - h * 2.5) * h * h * 5;
+      at.z += Math.sin(t * 0.6 - h * 2 + 1.3) * h * h * 3.5;
+      group.localToWorld(at);
+    });
+    return now.filter(([at]) => at.y > surface);
+  };
+  return { group, update, ride, spheres, still: true };
 }

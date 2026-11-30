@@ -1,4 +1,5 @@
 {
+  "bazl-obstacles.json": 134728,
   "bs-bruecken/0.b3dm": 205960,
   "bs-bruecken/1.b3dm": 53936,
   "bs-bruecken/10.b3dm": 589816,
@@ -33,6 +34,7 @@
   "bs-bruecken/9.b3dm": 59520,
   "bs-bruecken/tiles.json": 2423,
   "iwb-brunnen.json": 268229,
+  "osm-buses.json": 77890,
   "osm-names.json": 19431,
   "osm-sides.json": 26973,
   "osm-sites.json": 2817,

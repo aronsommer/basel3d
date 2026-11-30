@@ -28,6 +28,7 @@ place in the museum too.
 | --- | ----------------------------------------- | --------------------- | --------------------------------------------- |
 | L1  | 30 Basiliskbrunnen                        | all over the city     | `fountains.js`, `catalog.js`, `sites-data.js` |
 | L2  | Tetrahedron in the three countries' flags | Dreiländereck         | `tripoint.js`, `catalog.js`                   |
+| L3  | Tower cranes, with a peak or flat         | building sites        | `crane.js`, `catalog.js`                      |
 |     | St. Jakob-Park in FC Basel's colors       | St. Jakob             | `main.js`                                     |
 |     | Roche's buildings, a green roof gray      | Roche site            | `main.js`                                     |
 |     | Basel SBB: platform roofs, front, clocks  | Basel SBB             | `main.js`, `station.js`, `clocks.js`          |
@@ -37,6 +38,7 @@ place in the museum too.
 |     | Elisabethenkirche in rainbow stripes      | Elisabethenkirche     | `main.js`, `pride.js`                         |
 |     | Red obstruction lights by night           | high buildings        | `beacons.js`, `obstacles-data.js`             |
 |     | St. Jakob-Park's pitch lit by night       | St. Jakob             | `floodlight.js`, `main.js`                    |
+|     | Golden lights by night, flags by day      | Mittlere Brücke       | `bridgelights.js`, `main.js`                  |
 |     | A building with old-town windows          |                       | `main.js`, `facade.js`                        |
 |     | Novartis Pavillon's light show and ticker | Novartis Campus       | `pavilion.js`, `main.js`                      |
 |     | "PUMA" mown into a lawn                   | Erlenmatt             | `lawn.js`                                     |
@@ -113,6 +115,7 @@ place in the museum too.
 | T3  | Trains: SBB coaches, goods wagons                                     | rail lines | `movers.js`, `vehicles.js`    |
 | T4  | Ships: tankers, container ships, passenger ships, speedboats          | Rhine      | `ships.js`                    |
 | T5  | The four ferries                                                      | Rhine      | `ferries.js`, `sites-data.js` |
+| T6  | Line 50's double-articulated buses                                    | line 50    | `movers.js`, `vehicles.js`    |
 
 ## Effects
 
@@ -136,6 +139,8 @@ the bigger plate "Pins" pins or unpins all at once, below the biggest, "Museum".
 | ----- | -------------------------------------------------------- |
 | L1    | Basiliskbrunnen                                          |
 | L2    | Dreiländereck                                            |
+| L3-1  | Tower crane                                              |
+| L3-2  | Tower crane                                              |
 | S1    | Old man feeding swans                                    |
 | S2    | Sunbathing, yoga and dancing                             |
 | S3    | Men in Kleinbasel (all 30)                               |
@@ -216,6 +221,7 @@ the bigger plate "Pins" pins or unpins all at once, below the biggest, "Museum".
 | T4-3  | Passenger ship                                           |
 | T4-4  | Speedboat                                                |
 | T5    | Ferry                                                    |
+| T6    | Double-articulated bus                                   |
 | P1    | Pedestrians                                              |
 | P2    | Rhine swimmers (with swans)                              |
 | P3-1  | Cyclists                                                 |

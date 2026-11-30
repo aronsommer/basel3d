@@ -197,9 +197,9 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
   }
 
   // A crashed object's opaque, visible meshes fly apart from the middle, cut along a grid of
-  // cells a CHUNKS-th of its size wide (placed at random) into chunks, each a piece; they keep
+  // cells a count-th of its size wide (placed at random) into chunks, each a piece; they keep
   // PUSH of its velocity (meters per second) along the ground, and every third trails smoke.
-  function wreck(object, middle, scale, velocity) {
+  function wreck(object, middle, scale, velocity, count = CHUNKS) {
     const triangles = []; // each [color [r, g, b], its corners [x, y, z]], in scene coordinates
     const box = new THREE.Box3();
     const corner = new THREE.Vector3();
@@ -223,7 +223,7 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
         triangles.push([shade.toArray(), corners]);
       }
     });
-    const size = Math.max(...box.getSize(corner).toArray()) / CHUNKS;
+    const size = Math.max(...box.getSize(corner).toArray()) / count;
     const from = box.min.toArray().map((x) => x - Math.random() * size);
     // The parts of a convex polygon in the cells along dimension d, each [cell, polygon].
     const slices = (polygon, d) => {
@@ -541,6 +541,18 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
         12,
       );
       bang(camera.position.distanceTo(point), 1);
+    },
+    // Something big (an object of meshes) bursting, with blasts extent meters across at these scene
+    // points.
+    burstApart(object, points, extent) {
+      const middle = points
+        .reduce((sum, p) => sum.add(p), new THREE.Vector3())
+        .divideScalar(points.length);
+      wreck(object, middle, 3, new THREE.Vector3(), 3 * CHUNKS);
+      const size = new THREE.Vector3().setScalar(0.6 * extent);
+      for (const point of points)
+        blast(new THREE.Box3().setFromCenterAndSize(point, size), 2, extent, 5);
+      bang(camera.position.distanceTo(middle), 2);
     },
     // Leaves the ones with these numbers as explode does in the end, at once: gone, a building's
     // ground burning; returns the numbers of those it removed.

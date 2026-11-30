@@ -5,7 +5,8 @@
 // flicker. It fires rockets and does not hover.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { bulb, glow, part, profile } from "./parts.js";
+import { CLEAR, PORT, STARBOARD, createFlightLights, strobe } from "./lamps.js";
+import { glow, part, profile } from "./parts.js";
 
 const SCALE = 2;
 const GRAY = 0x8a9199;
@@ -131,23 +132,22 @@ export function createJet({ x, y, z, heading }, boost, level) {
     sprite.position.set(side * 0.5 * SCALE, 0, NOZZLE - 1);
     return sprite;
   });
-  // Outside the rockets on the wing tips; on the body's tail.
-  const light = (color, at) =>
-    bulb(
-      color,
-      at.map((v) => v * SCALE),
-      0.3,
-    );
-  const strobe = light(0xffffff, [0, 0.8, -5.3]);
+  // Its lights (src/lamps.js): outside the rockets on the wing tips; on the body's tail.
+  const lights = createFlightLights(
+    [
+      [PORT, [TIP + 0.3, 0, -2.6]],
+      [STARBOARD, [-TIP - 0.3, 0, -2.6]],
+      [CLEAR, [0, 0.35, -5.55]],
+      [CLEAR, [0, 0.8, -5.3], strobe],
+    ].map(([color, at, blink]) => [color, at.map((v) => v * SCALE), 0.3, blink]),
+    3,
+  )();
   const group = new THREE.Group().add(
     new THREE.Mesh(body, material),
     legs,
     cores,
     ...glows,
-    light(0xff2010, [TIP + 0.3, 0, -2.6]),
-    light(0x20ff40, [-TIP - 0.3, 0, -2.6]),
-    light(0xffffff, [0, 0.35, -5.55]),
-    strobe,
+    ...lights.objects,
   );
   group.rotation.order = "YXZ"; // heading first, then pitch and bank
   const parked = new THREE.Vector3(x, y + FLOOR * SCALE, z);
@@ -167,8 +167,7 @@ export function createJet({ x, y, z, heading }, boost, level) {
     }
     cores.visible = glows[0].visible = glows[1].visible = !!flown;
     legs.visible = !flown;
-    const t = seconds % 1.5;
-    strobe.visible = t < 0.06 || (t > 0.18 && t < 0.24);
+    lights.update(seconds);
     group.scale.setScalar(boost(group.position));
   };
   update(0, null);

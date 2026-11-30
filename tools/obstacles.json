@@ -287,14 +287,44 @@
       "blinking": false
     },
     {
+      "registration": "BL25000525_0000",
+      "type": "CRANE",
+      "lighting": "NONE",
+      "marking": "NONE",
+      "radius": 60,
+      "height": 30,
+      "top": 391.6,
+      "since": "2026-02-17",
+      "lv95": [2611297.2, 1263545.9],
+      "why": "not lit",
+      "shown": false
+    },
+    {
+      "registration": "BL25001183_0000",
+      "type": "CRANE",
+      "lighting": "NONE",
+      "marking": "NONE",
+      "radius": 65,
+      "height": 111,
+      "top": 371.7,
+      "since": "2025-08-28",
+      "lv95": [2614007.7, 1265494.4],
+      "why": "not lit",
+      "shown": false
+    },
+    {
       "registration": "BL25002545_0000",
       "type": "CRANE",
       "lighting": "LOW",
       "marking": "ORANGE_MARKS",
+      "radius": 60,
       "height": 70,
       "top": 355.8,
       "since": "2026-01-19",
-      "lv95": [2612902.8, 1264268.5]
+      "lv95": [2612902.8, 1264268.5],
+      "shown": true,
+      "free": 360,
+      "sites": 3
     },
     {
       "registration": "BL26002050_0000",
@@ -325,140 +355,192 @@
       "type": "CRANE",
       "lighting": "LOW",
       "marking": "ORANGE_MARKS",
+      "radius": 70,
       "height": 75.3,
       "top": 333.4,
       "since": "2026-06-23",
-      "lv95": [2610608.5, 1268120.9]
+      "lv95": [2610608.5, 1268120.9],
+      "shown": true,
+      "free": 360,
+      "sites": 3
     },
     {
       "registration": "BS24001330_0000",
       "type": "CRANE",
       "lighting": "LOW",
       "marking": "ORANGE_MARKS",
+      "radius": 15,
       "height": 98,
       "top": 357,
       "since": "2024-08-20",
-      "lv95": [2612753.4, 1267626.8]
+      "lv95": [2612753.4, 1267626.8],
+      "shown": false,
+      "free": 0,
+      "why": "jibs not free"
     },
     {
       "registration": "BS24002483_0000",
       "type": "CRANE",
       "lighting": "LOW",
       "marking": "ORANGE_MARKS",
+      "radius": 65,
       "height": 71,
       "top": 326.3,
       "since": "2026-08-03",
-      "lv95": [2613290.9, 1267857]
+      "lv95": [2613290.9, 1267857],
+      "shown": false,
+      "why": "mast in a building"
     },
     {
       "registration": "BS25000026_0000",
       "type": "CRANE",
       "lighting": "LOW",
       "marking": "ORANGE_MARKS",
+      "radius": 60,
       "height": 66,
       "top": 322.4,
       "since": "2026-01-05",
-      "lv95": [2610759.9, 1269270.4]
+      "lv95": [2610759.9, 1269270.4],
+      "shown": true,
+      "free": 60,
+      "sites": 3
     },
     {
       "registration": "BS25001493_0000",
       "type": "CRANE",
       "lighting": "LIGHTED",
       "marking": "MARKED",
+      "radius": 55,
       "height": 76.5,
       "top": 336.5,
       "since": "2025-09-01",
-      "lv95": [2610009, 1269235.4]
+      "lv95": [2610009, 1269235.4],
+      "shown": true,
+      "free": 360,
+      "sites": 3
     },
     {
       "registration": "BS25001816_0000",
       "type": "CRANE",
       "lighting": "LIGHTED",
       "marking": "MARKED",
+      "radius": 67.5,
       "height": 85.1,
       "top": 346,
       "since": "2025-09-03",
-      "lv95": [2610888.7, 1267862.5]
+      "lv95": [2610888.7, 1267862.5],
+      "shown": true,
+      "free": 360,
+      "sites": 3
     },
     {
       "registration": "BS25002151_0000",
       "type": "CRANE",
       "lighting": "LIGHTED",
       "marking": "MARKED",
+      "radius": 45,
       "height": 64.8,
       "top": 324.4,
       "since": "2025-10-15",
-      "lv95": [2609981.3, 1269366.6]
+      "lv95": [2609981.3, 1269366.6],
+      "shown": true,
+      "free": 324,
+      "sites": 3
     },
     {
       "registration": "BS25002532_0000",
       "type": "CRANE",
       "lighting": "LIGHTED",
       "marking": "ORANGE_MARKS",
+      "radius": 45,
       "height": 72.7,
       "top": 332.5,
       "since": "2025-11-19",
-      "lv95": [2609920, 1269374.5]
+      "lv95": [2609920, 1269374.5],
+      "shown": false,
+      "free": 57,
+      "why": "jibs not free"
     },
     {
       "registration": "BS25002547_0000",
       "type": "CRANE",
       "lighting": "LOW",
       "marking": "MARKED",
+      "radius": 70,
       "height": 80,
       "top": 335.9,
       "since": "2026-11-26",
-      "lv95": [2610759.2, 1269159.2]
+      "lv95": [2610759.2, 1269159.2],
+      "shown": true,
+      "free": 360,
+      "sites": 3
     },
     {
       "registration": "BS26000102_0000",
       "type": "CRANE",
       "lighting": "LOW",
       "marking": "ORANGE_MARKS",
+      "radius": 60,
       "height": 57.7,
       "top": 329.9,
       "since": "2026-02-25",
-      "lv95": [2613386, 1266191]
+      "lv95": [2613386, 1266191],
+      "shown": true,
+      "free": 360,
+      "sites": 3
     },
     {
       "registration": "BS26000771_0000",
       "type": "CRANE",
       "lighting": "LOW",
       "marking": "MARKED",
+      "radius": 60,
       "height": 101.1,
       "top": 358.8,
       "since": "2026-04-27",
-      "lv95": [2612653.4, 1267738.4]
+      "lv95": [2612653.4, 1267738.4],
+      "shown": false,
+      "why": "mast in a building"
     },
     {
       "registration": "BS26002269_0000",
       "type": "CRANE",
       "lighting": "LOW",
       "marking": "ORANGE_MARKS",
+      "radius": 40,
       "height": 81.6,
       "top": 339.2,
       "since": "2026-08-22",
-      "lv95": [2612626.5, 1267723.4]
+      "lv95": [2612626.5, 1267723.4],
+      "shown": false,
+      "why": "mast in a building"
     },
     {
       "registration": "BS26002863_0000",
       "type": "CRANE",
       "lighting": "LOW",
       "marking": "ORANGE_MARKS",
+      "radius": 50,
       "height": 50,
       "top": 312.7,
       "since": "2026-11-16",
-      "lv95": [2612342.2, 1269211.1]
+      "lv95": [2612342.2, 1269211.1],
+      "shown": false,
+      "why": "mast in a building"
     },
     {
       "registration": "BS26002968_0000",
       "type": "CRANE",
       "lighting": "LIGHTED",
       "marking": "MARKED",
+      "radius": 50,
       "height": 140.1,
       "top": 398,
       "since": "2026-11-12",
-      "lv95": [2612755.2, 1267626.9]
+      "lv95": [2612755.2, 1267626.9],
+      "shown": true,
+      "free": 84,
+      "sites": 0
     }
   ]
 }

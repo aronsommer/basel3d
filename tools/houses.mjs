@@ -121,3 +121,5 @@ set({ name: "joch" }, "ID_1CE42FD2-4F5F-433D-AAE9-F8513D7AA724");
 // fighter jet on its roof (V11).
 set({ name: "rega" }, "ID_5EEBEA27-69B4-4078-8DCE-21FD1902A9CC");
 set({ name: "biz" }, "ID_A7DE6D5C-97E1-404E-8AD0-7D3EF42E5972");
+// The Novartis Pavillon: its text field closes with it (src/pavilion.js).
+set({ name: "pavilion" }, "ID_B4D7500E-D9D4-41BD-8FEF-16453FACA80F");

@@ -181,7 +181,7 @@ export function facadeShader(shader) {
       vWall = _wall.xyz - 100.0; // the wall's bottom and top, the building's foot`,
     );
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", `#include <common>\n${HELPERS}`)
+    .replace("#include <common>", `#include <common>\n#define FACADE_LIT\n${HELPERS}`)
     .replace(
       "#include <color_fragment>",
       `float facadeGlow = 0.0;\n#include <color_fragment>\n${FACADE}`,

@@ -28,8 +28,16 @@
   "hash": "d3322c77"
  },
  "bridges.glb": {
-  "size": 301252,
-  "hash": "d5b7768c"
+  "size": 301260,
+  "hash": "0a8a07ec"
+ },
+ "buses.bin": {
+  "size": 10071,
+  "hash": "1badc5bd"
+ },
+ "buses.json": {
+  "size": 132,
+  "hash": "93de921e"
  },
  "canopy.bin": {
   "size": 149166,
@@ -48,8 +56,8 @@
   "hash": "4899c214"
  },
  "ground/map.bin": {
-  "size": 884765,
-  "hash": "ee0003a5"
+  "size": 886418,
+  "hash": "d13d12de"
  },
  "ground/photo/0_0.ktx2": {
   "size": 254930,
@@ -313,7 +321,7 @@
  },
  "ground/soft.bin": {
   "size": 3476510,
-  "hash": "6fd6ad2f"
+  "hash": "4fb47580"
  },
  "ids.json": {
   "size": 1616077,
@@ -444,7 +452,7 @@
   "hash": "2e211b83"
  },
  "water.ktx2": {
-  "size": 373334,
-  "hash": "54a452fb"
+  "size": 373316,
+  "hash": "a8ba884a"
  }
 }

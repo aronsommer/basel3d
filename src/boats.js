@@ -9,8 +9,15 @@
 // Moving ahead, a boat draws a wake of foam behind it, longer and stronger the faster it goes.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { AFLOAT, HEAD, createLamps, lightWindows, windowShader } from "./lamps.js";
-import { glow, part, profile } from "./parts.js";
+import {
+  AFLOAT,
+  HEAD,
+  createBlueLights,
+  createLamps,
+  lightWindows,
+  windowShader,
+} from "./lamps.js";
+import { part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
 
 const RED = 0xd8231f;
@@ -272,11 +279,8 @@ export function createBoats(kind, places, boost, world) {
     ),
   );
   const signMaterial = new THREE.MeshLambertMaterial({ map: lettering, alphaTest: 0.5 });
-  // The blue lights: lit, a bright core in a blue glow added onto what is behind it.
-  const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3060ff).multiplyScalar(3) });
-  const unlit = new THREE.MeshBasicMaterial({ color: 0x1a3a8a });
   const lens = box(0.3, 0.2, 0.3);
-  const glowMaterial = glow(0x1848ff, 3);
+  const blues = createBlueLights(lights.map((at, k) => [lens, at, k % 2]));
   const driving = { ...spec, spin: 0.1, react: 3, axles, half, width };
   // Each boat's lights flash this many seconds later than the one before.
   return places.map((place, k) => createBoat(place, k * 0.31));
@@ -294,20 +298,12 @@ export function createBoats(kind, places, boost, world) {
     const wake = createWake(width);
     wake.mesh.position.z = -half;
     group.add(rocking, wake.mesh);
-    const flashers = lights.map((at) => {
-      const core = new THREE.Mesh(lens, unlit);
-      core.position.set(...at);
-      const light = new THREE.Sprite(glowMaterial);
-      light.position.copy(core.position);
-      light.scale.setScalar(1.6); // meters across
-      rocking.add(core, light);
-      return { core, light };
-    });
+    const blue = blues(late);
+    rocking.add(...blue.objects);
     const drive = createDriving(place, driving, world);
     const s = drive.state;
 
-    // Driven by input (createDriving), else in its place; rocking, its lights flashing in turn,
-    // each twice, 0.6 s in all.
+    // Driven by input (createDriving), else in its place; rocking, its lights flashing.
     function update(seconds, dt, input) {
       drive.step(dt, input);
       heads.update(input);
@@ -321,12 +317,7 @@ export function createBoats(kind, places, boost, world) {
         0.02 * Math.sin(seconds * 1.1),
       );
       wake.update(seconds, s.speed);
-      const t = (seconds + late) % 0.6;
-      const flash = t % 0.3 < 0.07 || (t % 0.3 > 0.12 && t % 0.3 < 0.19);
-      flashers.forEach(({ core, light }, k) => {
-        light.visible = flash && Math.floor(t / 0.3) === k % 2;
-        core.material = light.visible ? lit : unlit;
-      });
+      blue.update(seconds);
     }
     update(0, 0, null); // in place before the first frame
 

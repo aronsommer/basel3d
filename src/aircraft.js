@@ -1,8 +1,17 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createSearchlight, lightWindows, windowShader } from "./lamps.js";
-import { night } from "./daylight.js";
-import { bulb, glow, part, profile } from "./parts.js";
+import {
+  CLEAR,
+  PORT,
+  STARBOARD,
+  beacon,
+  createFlightLights,
+  createSearchlight,
+  lightWindows,
+  strobe,
+  windowShader,
+} from "./lamps.js";
+import { part, profile } from "./parts.js";
 import { riders } from "./riders.js";
 
 // Ovals over the city (scene meters), so the planes always stay in view.
@@ -144,19 +153,17 @@ export function createPlanes(boost, flight, places) {
     ...leg(0, 11, 0.45, 0.55, -1.5), // into the nose
   ]).scale(SCALE, SCALE, SCALE);
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  // Its lights, unlit, so they glow: red on the left wing tip, green on the right and white at the
-  // tail, steady; red beacons on top and below flashing once a second and white strobes at the wing tips
-  // flashing twice every 1.5 seconds; by night each with a glow. Each [color, at, blink(seconds)].
-  const flash = (seconds) => seconds % 1 < 0.15;
-  const strobe = (seconds) =>
-    seconds % 1.5 < 0.06 || (seconds % 1.5 > 0.18 && seconds % 1.5 < 0.24);
-  const LIGHTS = [
-    [0xff2010, [17, 0.6, -3.8]],
-    [0x20ff40, [-17, 0.6, -3.8]],
-    [0xffffff, [0, 0, -21]],
-    ...[2, -2].map((y) => [0xff2010, [0, y, 3], flash]),
-    ...[17, -17].map((x) => [0xffffff, [x, 0.6, -5], strobe]),
-  ].map(([color, at, blink]) => [color, at.map((v) => v * SCALE), blink, glow(color)]);
+  // Its lights (src/lamps.js): on the wing tips, at the tail, beacons on top and below, strobes.
+  const lightsOf = createFlightLights(
+    [
+      [PORT, [17.25, 0.6, -3.8]],
+      [STARBOARD, [-17.25, 0.6, -3.8]],
+      [CLEAR, [0, 0, -21.15]],
+      ...[2.25, -2.25].map((y) => [PORT, [0, y, 3], beacon]),
+      ...[17.25, -17.25].map((x) => [CLEAR, [x, 0.6, -5], strobe]),
+    ].map(([color, at, blink]) => [color, at.map((v) => v * SCALE), 0.4, blink]),
+    4,
+  );
   const OVALS = [
     { height: 700, direction: 1 },
     { height: 950, direction: -1 },
@@ -178,14 +185,8 @@ export function createPlanes(boost, flight, places) {
       mesh.rotation.order = "YXZ"; // heading, then pitch and bank in the plane's frame
       const gear = new THREE.Mesh(wheels, mesh.material);
       mesh.add(gear);
-      const lights = LIGHTS.map(([color, at, blink, halo]) => {
-        const light = bulb(color, at, 0.4);
-        const sprite = new THREE.Sprite(halo);
-        sprite.scale.setScalar(5); // meters across
-        light.add(sprite);
-        mesh.add(light);
-        return { light, sprite, halo, blink };
-      });
+      const lights = lightsOf();
+      mesh.add(...lights.objects);
       // Riding along: from behind and above.
       const ride = riders([{ object: mesh, eye: [0, 12, -70], ahead: [0, 0, 60] }]);
       // Its wheels low below its middle; a plane does not hover.
@@ -208,11 +209,7 @@ export function createPlanes(boost, flight, places) {
   // place; its gear out only there.
   const update = (seconds, flier, flown) => {
     for (const { mesh, gear, lights, height, direction, start, craft, place } of flights) {
-      for (const { light, sprite, halo, blink } of lights) {
-        light.visible = !blink || blink(seconds);
-        sprite.visible = night.value > 0;
-        halo.opacity = night.value;
-      }
+      lights.update(seconds);
       mesh.scale.setScalar(boost(mesh.position));
       gear.visible = !!place && craft !== flier;
       if (craft === flier) {
@@ -340,16 +337,21 @@ export function createHelicopter(cx, cz, radius, height, scale, flight) {
   main.position.set(0, 1.8, -0.4);
   const tail = new THREE.Mesh(tailRotor, material);
   tail.position.set(0, 0.35, -5.7); // in the middle of the duct
-  // Blinking lights: a red beacon on top, a white strobe at the tail; steady ones: red on the left
-  // stub wing's tip, green on the right, white at the tail; unlit, so they glow.
-  const beacon = bulb(0xff2010, [0, 1.15, -1.4], 0.3);
-  const strobe = bulb(0xffffff, [0, 1.75, -5.75], 0.3);
-  group.add(new THREE.Mesh(body, material), main, tail, beacon, strobe);
-  group.add(
-    bulb(0xff2010, [1.75, -0.6, 0.2], 0.12),
-    bulb(0x20ff40, [-1.75, -0.6, 0.2], 0.12),
-    bulb(0xffffff, [0, 0.35, -6.45], 0.12),
-  );
+  group.add(new THREE.Mesh(body, material), main, tail);
+  // Its lights (src/lamps.js): a beacon on top, a strobe at the tail, on the stub wings' tips and at
+  // the tail.
+  const lights = createFlightLights(
+    [
+      [PORT, [0, 1.15, -1.4], 0.3, beacon],
+      [CLEAR, [0, 1.75, -5.75], 0.3, strobe],
+      [PORT, [1.75, -0.6, 0.2], 0.12],
+      [STARBOARD, [-1.75, -0.6, 0.2], 0.12],
+      [CLEAR, [0, 0.35, -6.45], 0.12],
+    ],
+    5,
+    8,
+  )();
+  group.add(...lights.objects);
   group.scale.setScalar(scale);
   group.rotation.order = "YXZ"; // heading first, then pitch and bank in the helicopter's frame
 
@@ -368,8 +370,7 @@ export function createHelicopter(cx, cz, radius, height, scale, flight) {
     }
     main.rotation.y = seconds * 25;
     tail.rotation.x = seconds * 40;
-    beacon.visible = seconds % 1 < 0.15; // once a second
-    strobe.visible = seconds % 1.5 < 0.06 || (seconds % 1.5 > 0.18 && seconds % 1.5 < 0.24); // double flash
+    lights.update(seconds);
   };
   // Riding along: from behind and above, looking down on it a little (before scaling), its
   // crosshair (dip) just above the front of its rotor.

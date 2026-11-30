@@ -13,6 +13,7 @@ export default {
     joch: 18157,
     rega: 7497,
     biz: 15980,
+    pavilion: 190,
   },
   "basel.glb": {
     stadium: 38441,
@@ -26,5 +27,6 @@ export default {
     joch: 23132,
     rega: 13845,
     biz: 25218,
+    pavilion: 13932,
   },
 };

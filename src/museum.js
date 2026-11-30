@@ -169,6 +169,11 @@ const AT = {
   V12: [between([47.58032, 7.580003], [47.580766, 7.580079])],
   V13: [between([47.579729, 7.58164], [47.579173, 7.5815])],
   V14: [{ x: (PADS[0][0] + PADS[1][0]) / 2, z: (PADS[0][1] + PADS[1][1]) / 2, heading: 0 }],
+  // The cranes side by side south of the scenes, each turning over its own half (src/catalog.js).
+  L3: [
+    { ...point(47.57713, 7.578295), heading: 0 },
+    { ...point(47.57713, 7.578894), heading: 0 },
+  ],
   // The sea serpent in the Rhine south of the boats, looking at the scenes; a flock of birds north
   // of the trains' round.
   A3: [{ ...point(47.579101, 7.583587), look: fromWGS84(47.579701, 7.580487) }],

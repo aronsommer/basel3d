@@ -72,7 +72,9 @@ import { riders } from "./riders.js";
 import { createShips } from "./ships.js";
 import { createBeacons } from "./beacons.js";
 import OBSTACLES from "./obstacles-data.js";
+import { createBridgeLights } from "./bridgelights.js";
 import { createFloodlight } from "./floodlight.js";
+import { createTargets } from "./targets.js";
 import { lampTime, shine } from "./lamps.js";
 import { CELL, CELLS, WARN, carCell, createMovers } from "./movers.js";
 import { createFlight } from "./aircraft.js";
@@ -100,7 +102,8 @@ const TREE_FAR = 1500;
 const TERRAIN_DETAIL = 2000;
 const TERRAIN_COARSE = 40;
 const SKY = 0xbcdcf2; // at the horizon
-const MOVER_KINDS = ["tram", "train", "car"]; // public/<kind>s.json, .bin
+const MOVER_KINDS = ["tram", "train", "bus", "car"];
+const moverFile = (kind) => (kind === "bus" ? "buses" : `${kind}s`); // public/….json, .bin
 // Far from the camera, moving things grow so they can be seen from above: from BOOST_FROM meters
 // on, linearly up to BOOST_MAX times. Up close they have their real size. Vehicles on tracks and
 // ships grow only in width and height, so their lengths and distances stay right; vehicles on
@@ -335,7 +338,7 @@ const [
     "ships.bin",
     "names.json",
     "walks.bin",
-    ...MOVER_KINDS.flatMap((kind) => [`${kind}s.json`, `${kind}s.bin`]),
+    ...MOVER_KINDS.flatMap((kind) => [`${moverFile(kind)}.json`, `${moverFile(kind)}.bin`]),
     ...MAP_FILES,
   ],
   // Up to 90%: the rest is building the scene, until the loading screen goes.
@@ -629,7 +632,8 @@ function save(numbers) {
 const fireSound = load(["fireball.mp3"], () => {}).then(([bytes]) => bytes);
 // What a shot does where it arrives, by what it was aimed at (rockets.aim): a building or bridge
 // is destroyed, the ground gets a small blast.
-const strike = (met, at) => (met === "ground" ? explosions.burst(at) : destroy(met));
+const strike = (met, at) =>
+  met === "ground" ? explosions.burst(at) : met.group ? targets.hit(met, pilot()) : destroy(met);
 const rockets = createRockets(scene, structures, heightAt, camera, strike, fireSound);
 
 // Shows the map or the aerial photo ("Aerial" in the Dev panel, src/dev.js) as the ground; the
@@ -687,7 +691,7 @@ const traffic = {
 const ROAD_STEP = 8;
 function withRoad(kind, data, points) {
   if (!OPEN) return [data, points];
-  const ring = { car: ROAD, tram: TRAM, train: TRACK }[kind];
+  const ring = { car: ROAD, bus: ROAD, tram: TRAM, train: TRACK }[kind];
   const lengths = ring.map(([x, z], k) => {
     const [nx, nz] = ring[(k + 1) % ring.length];
     return Math.hypot(nx - x, nz - z);
@@ -823,7 +827,7 @@ const { planes } = build("V13", { heightAt, boost, flight }); // src/catalog.js
 const birds = build("A4", { boost, heightAt }); // src/catalog.js
 
 // The menu shows the names (see updateNames) and the loops of the trams (each line on its
-// own), trains and cars, the course of the ships and the pedestrians' loops (kindLines.walk, set
+// own), trains, buses and cars, the course of the ships and the pedestrians' loops (kindLines.walk, set
 // with them below) as lines above them; at first none. "Trams"
 // shows or hides all tram lines (ticked when all are shown).
 const trams = movers[MOVER_KINDS.indexOf("tram")];
@@ -1146,10 +1150,11 @@ function buttonAt(x, y, reach = 0) {
   return front && Math.hypot(bx - x, by - y) < reach && !hidden(top);
 }
 // The Pavillon's text field (src/pavilion.js): a click or tap on it, if in sight, or walking the
-// dot on it, lets one type; the mouse over it gets the hand cursor.
+// dot on it, lets one type; the mouse over it gets the hand cursor. Not once it is closed.
 const tickerField = createTickerField(heightAt, renderer.capabilities.getMaxAnisotropy());
 scene.add(tickerField.plate);
 function fieldAt(x, y) {
+  if (tickerField.closed()) return false;
   raycaster.setFromCamera(
     new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1),
     camera,
@@ -1206,25 +1211,30 @@ function alongBuilding(number, near) {
   const [base, quarter] = [Math.atan2(s, c) / 4, Math.PI / 2];
   return base + Math.round((near - base) / quarter) * quarter;
 }
-// What stands on a roof comes down to the ground there, and graffiti on its walls go, when
-// destroy() blows its building up.
+// What stands on a roof comes down to the ground there, graffiti on its walls go and the Pavillon's
+// text field closes, when destroy() blows its building up.
 const grounding = new Map(); // building number → what to call then
-const landOn = (number, land, { x, z }) =>
-  grounding.set(number, [...(grounding.get(number) ?? []), () => land(heightAt(x, z))]);
+const goWith = (map, number, ...list) => map.set(number, [...(map.get(number) ?? []), ...list]);
+const landOn = (number, land, { x, z }) => goWith(grounding, number, () => land(heightAt(x, z)));
+// The Pavillon's text field closes with it.
+const pavilion = house("pavilion");
+if (pavilion) goWith(grounding, pavilion.number, tickerField.close);
+else tickerField.close();
 // The Rega's helicopters and the fighter jet (src/catalog.js), on roofs.
 const regas = build("V10", { heightAt, house, alongBuilding, landOn, boost }).vehicles;
 const jets = build("V11", { heightAt, house, landOn, boost, flight }).vehicles;
 // The friends dancing on the Roche towers' roofs (src/catalog.js); destroy() removes them with
 // their tower.
 const onRoofs = new Map(); // building number → the meshes that go with it
-for (const [number, meshes] of build("S5", { house, heightAt }).roofs) onRoofs.set(number, meshes);
+for (const [number, meshes] of build("S5", { house, heightAt }).roofs)
+  goWith(onRoofs, number, ...meshes);
 // Basel SBB's front (src/station.js) and its clocks (src/clocks.js), with its building.
 const station = house("station");
 if (station) {
   const sbb = createStation();
   const meshes = [sbb.mesh, createClocks(sbb.clocks)];
   scene.add(...meshes);
-  onRoofs.set(station.number, meshes);
+  goWith(onRoofs, station.number, ...meshes);
 }
 // The fire station's gates and name (src/firestation.js) on its two buildings' fronts, measured on
 // the model, each with its building (tools/houses.mjs grays their walls).
@@ -1258,7 +1268,7 @@ for (const [name, front] of [
   if (!roof) continue;
   const mesh = createFireStation(front);
   scene.add(mesh);
-  onRoofs.set(roof.number, [mesh]);
+  goWith(onRoofs, roof.number, mesh);
 }
 // A rainbow flag (src/pride.js) on the tip of each of the Münster's towers: its building's highest
 // vertex within 3 m of a point on the Georgsturm's (WGS84 47.556348, 7.59192) and on the
@@ -1276,14 +1286,21 @@ for (const [x, z] of spires) {
         tip.splice(0, 3, ...p.slice(i, i + 3));
   const flag = createPride(...tip, prideHeading);
   scene.add(flag);
-  onRoofs.set(roof.number, [...(onRoofs.get(roof.number) ?? []), flag]);
+  goWith(onRoofs, roof.number, flag);
+}
+// The Mittlere Brücke's lights (src/bridgelights.js), with it.
+if (mittlere >= 0 && !destroyed.has(mittlere)) {
+  const deck = (x, z) => Math.max(heightAt(x, z), ...bridgeDecks().heights(x, z));
+  const lights = createBridgeLights(deck, heightAt);
+  scene.add(lights);
+  goWith(onRoofs, mittlere, lights);
 }
 // The pitch of the St. Jakob-Park lit by night (src/floodlight.js), with its stadium.
 const stadium = house("stadium");
 if (stadium) {
   const floodlight = createFloodlight(GOALS, terrainAt, roof);
   scene.add(floodlight);
-  onRoofs.set(stadium.number, [floodlight]);
+  goWith(onRoofs, stadium.number, floodlight);
 }
 // The obstruction lights (src/beacons.js), each obstacle's with the building they are on: the one
 // met just inside its corners, none if destroyed.
@@ -1298,9 +1315,10 @@ for (const { blinking, steady } of OBSTACLES) {
   if (number === undefined) continue;
   const lights = createBeacons(blinking, steady);
   scene.add(lights);
-  onRoofs.set(number, [...(onRoofs.get(number) ?? []), lights]);
+  goWith(onRoofs, number, lights);
 }
 build("L2", { water: WATER }); // the Dreiländereck (src/catalog.js)
+const cranes = build("L3", { heightAt }); // src/catalog.js
 // Graffiti on walls, roofs and bridges (src/graffiti.js), in its fonts; and whole cars on trams
 // and trains, each design in WHOLE_CARS on SHARE of the vehicles of its kind in the city (by a
 // chance of their own, so always the same) and on all on the museum's round; of the trams, SONG
@@ -1342,7 +1360,7 @@ load(
   graffitiMeshes = meshes;
   for (const [number, hide] of marks)
     if (destroyed.has(number)) hide();
-    else grounding.set(number, [...(grounding.get(number) ?? []), hide]);
+    else goWith(grounding, number, hide);
   // Each part of a design once per text and size of car, with the cars it is on (on) and its
   // group, the parts of one design's side, the longest first: the others' letters no bigger than
   // its.
@@ -2106,9 +2124,12 @@ function fly(dt) {
       .heights(x, z)
       .some((h) => under < h && h <= flownFrom.y);
   const met = built || under < heightAt(x, z) || front.y < heightAt(front.x, front.z);
-  if (rising || !met) return craft;
-  const velocity = flownTo.clone().sub(flownFrom).setY(0);
-  explosions.crash(flownTo, craft.group, velocity.divideScalar(dt || 1));
+  // Into another craft, a crane or a sea serpent (src/targets.js), half its nose's reach round:
+  // both go.
+  const other = rising ? null : targets.touched(flownTo, (craft.nose * scale.y) / 2, craft);
+  if (rising || !(met || other)) return craft;
+  if (other) targets.hit(other);
+  targets.hit(craft);
   if (built) destroy(structures.hit(bottom.set(x, under, z), front, false));
   camera.getWorldDirection(looking);
   looking.y = Math.min(
@@ -2431,6 +2452,9 @@ const pilots = new Map([
   ...basilisks.map((basilisk) => [basilisk.ride, basilisk]),
 ]);
 const pilot = () => pilots.get(riding?.ride);
+// What shots can hit but buildings, bridges and the ground, and what one can fly into
+// (src/targets.js): all that is flown, the sea serpents and the cranes.
+const targets = createTargets([...pilots.values(), ...serpents, ...cranes.cranes], explosions);
 // What shines a searchlight by night (src/lamps.js): the helicopters and UFOs always, the Rega's
 // flown. The nearest one's that shines within SEARCH meters of the camera, if any.
 const searchers = [...helicopters, ...ufos, ...regas];
@@ -2622,7 +2646,8 @@ function steering() {
 // (rockets.aim), which the crosshair shows. The helicopter sends a rocket there every FIRE_GAP
 // seconds, the jet every MISSILE_GAP, the basilisk a fireball every BREATH_GAP, from their
 // launchers in turn; the UFO a laser bolt every BOLT_GAP seconds, from its cannons in turn; the
-// tank a shell every SHELL_GAP seconds. Each hits what was met there when fired (strike),
+// tank a shell every SHELL_GAP seconds. Each hits what was met there when fired (strike; a craft,
+// src/targets.js, wherever it has gone since, the crosshair red while on one),
 // whatever is on its way. With "Mouse aim" ticked, all aim along the line from the camera through
 // the mouse instead, while it is over the scene: the craft fire at what it first meets, the tank's
 // turret turns towards it as far as it goes.
@@ -2696,7 +2721,10 @@ function shoot(seconds) {
   else through.copy(muzzle).addScaledVector(nose, AHEAD).sub(camera.position).normalize();
   const abreast = start.copy(muzzle).sub(camera.position).dot(through); // meters along it
   start.copy(camera.position).addScaledVector(through, abreast);
-  const [target, met] = rockets.aim(start, through, within(start, through));
+  const ahead = rockets.aim(start, through, within(start, through));
+  const craft = targets.aim(start, through, start.distanceTo(ahead[0]), flier);
+  const [target, met] = craft ?? ahead;
+  crosshair.classList.toggle("locked", !!craft);
   flier?.look?.(ray ? target : null);
   const { x, y, front } = onScreen(target);
   crosshair.hidden = !front;
@@ -2732,7 +2760,7 @@ function shoot(seconds) {
     return;
   }
   nextShot = seconds + BOLT_GAP;
-  flier.fire(target, () => met !== null && strike(met, target));
+  flier.fire(target, () => met !== null && strike(met, target), craft?.[1]);
 }
 
 const raycaster = new THREE.Raycaster();
@@ -2963,6 +2991,7 @@ function vehicleAt(clientX, clientY, reach = 0) {
   let [best, nearest] = [null, REACH + reach];
   for (const { ride, vehicle, object, up } of handles) {
     if (riding?.ride === ride && riding.vehicle === vehicle) continue;
+    if (!object.visible) continue;
     middle.copy(object.position).y += up * object.scale.y;
     const { x, y, front } = onScreen(middle);
     const away = Math.hypot(x - clientX, y - clientY);
@@ -2996,7 +3025,9 @@ function vehicleOn(clientX, clientY) {
     -(clientY / innerHeight) * 2 + 1,
   );
   raycaster.setFromCamera(pointer, camera);
-  const hit = raycaster.intersectObjects(rides.flatMap((r) => r.objects))[0];
+  const hit = raycaster.intersectObjects(
+    rides.flatMap((r) => r.objects.filter((o) => o.visible)), // not one shot down
+  )[0];
   if (!hit) return null;
   const ride = rides.find((r) => r.objects.some((o) => o.getObjectById(hit.object.id)));
   const vehicle = ride.vehicleOf(hit);
@@ -3610,6 +3641,7 @@ renderer.setAnimationLoop((time) => {
   for (const basilisk of basilisks) basilisk.update(time / 1000, flier === basilisk ? flown : null);
   for (const rega of regas) rega.update(time / 1000, flier === rega ? flown : null);
   for (const ufo of ufos) ufo.update(time / 1000, dt, flier === ufo ? flown : null);
+  cranes.update(dt);
   for (const craft of searchers) {
     const flies = craft === flier;
     craft.search.update(craft, flies, flies || !regas.includes(craft), dt, heightAt);
@@ -3632,8 +3664,9 @@ renderer.setAnimationLoop((time) => {
   animals.update(time / 1000, dt);
   feeding.update(time / 1000, dt);
   explosions.update(dt);
-  rockets.update(dt);
   planes.update(time / 1000, flier, flown);
+  targets.update(dt);
+  rockets.update(dt);
   birds.update(time / 1000);
   if (riding) {
     riding.ride.cab(riding.vehicle, camera); // after all that moves

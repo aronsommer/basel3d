@@ -12,7 +12,7 @@ import {
   createGlows,
   lampUniforms,
 } from "./lamps.js";
-import { ROAD, trainCar, tramCar } from "./vehicles.js";
+import { BUS, ROAD, doubleBus, trainCar, tramCar } from "./vehicles.js";
 import { checkLines } from "./lines.js";
 
 export const CELL = 20; // meters of the grids of the traffic's car points
@@ -25,8 +25,8 @@ export const carCell = (x, z) =>
 
 // What moves along paths (tools/paths.mjs): trams, trains and cars, all called vehicles below;
 // boost, camera, heightAt: src/main.js's.
-// A vehicle has CARS cars (one for road vehicles); each car follows the path on its
-// own, so long vehicles bend in curves. Its variant (say a goods train or a lorry) sets the model,
+// A vehicle has CARS cars (one for road vehicles but the double-articulated bus); each car follows
+// the path on its own, so long vehicles bend in curves. Its variant (say a goods train or a lorry) sets the model,
 // length, height and color of its cars.
 // Also returns the paths as lines to check them (checkLines), one per line named by its ref (a
 // loop of two lines has two), in a group hidden at first.
@@ -34,12 +34,13 @@ export const carCell = (x, z) =>
 // point every ALONG up to LOOK ahead and at most SIDE beside it, so nothing that joins its path
 // (at a switch or crossing) is missed.
 // Those on the parallel way of the other direction pass; those ahead and at crossings block.
-// Trams and trains go first: they wait only for each other, cars for all. Every path is a closed
-// loop that its vehicles run round forever, about SPACING apart (round trips of cars by their
+// Trams and trains go first: they wait only for each other, cars and buses for all. Every path is a
+// closed loop that its vehicles run round forever, about SPACING apart (round trips of cars by their
 // share of the roads, so shared roads are not more crowded); on a route marked every, its VARIANTS
 // in turn (at least one of each: tram colors, kinds of train, models of ROAD), not by chance.
-// Trams and cars show a brake light waiting and blink where their path turns by more than BEND
-// within the next AHEAD meters. Cars and trains flash their headlights at one walking or driving oneself (warn).
+// Trams, buses and cars show a brake light waiting and blink where their path turns by more than
+// BEND within the next AHEAD meters. All flash their headlights at one walking or driving oneself
+// (warn).
 export function createMovers({ routes }, points, kind, traffic, { boost, camera, heightAt }) {
   const pick = (r, list) => list[Math.floor(r * list.length) % list.length];
   const KINDS = {
@@ -80,6 +81,21 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
         (every ? k % 2 : r < 0.25)
           ? { model: 1, length: 20, height: 3.6, color: 0x2f4f7f }
           : { length: 25, height: 4, color: 0xf2f2f0 },
+    },
+    // Its cars of different lengths (lengths).
+    bus: {
+      CARS: BUS.lengths.length,
+      GAP: BUS.gap,
+      SPACING: 1900, // seven on the line
+      SPEED: 11,
+      LOOK: 12,
+      ALONG: 2.5,
+      SIDE: 1.2,
+      HALF: 1.3,
+      EYE: 2.1,
+      models: () => [doubleBus()],
+      VARIANTS: 1,
+      variant: () => ({ length: BUS.lengths[0], lengths: BUS.lengths, height: 1, color: 0xffffff }),
     },
     car: {
       CARS: 1,
@@ -167,11 +183,16 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     for (let k = 0; k < n; k++) {
       const {
         length,
+        lengths = Array(CARS).fill(length),
         height,
         color,
         model = 0,
       } = variant(line, random(vehicles.length + k * 7919), k);
-      const total = CARS * (length + GAP);
+      // Meters behind its front each car begins, and all of it.
+      const starts = lengths.map((_, c) =>
+        lengths.slice(0, c).reduce((sum, l) => sum + l + GAP, 0),
+      );
+      const total = starts.at(-1) + lengths.at(-1) + GAP;
       const d = (k * line.length) / n;
       const body = [];
       for (let s = d - total; s <= d + LOOK; s += Math.min(2, length)) {
@@ -187,7 +208,10 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
               free = Math.hypot(list[q] - body[b], list[q + 1] - body[b + 1]) > SIDE;
           }
       if (!free) continue;
-      vehicles.push({ line, d, start: d, length, height, model, color: new THREE.Color(color) });
+      vehicles.push({
+        ...{ line, d, start: d, length, lengths, starts, total, height, model },
+        color: new THREE.Color(color),
+      });
       for (let b = 0; b < body.length; b += 2) {
         const key = cell(body[b], body[b + 1]);
         if (!taken.has(key)) taken.set(key, []);
@@ -231,7 +255,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
           "#include <color_vertex>",
           `#include <color_vertex>
           vLamp = only > 2.5 && only < 4.5 ? 1.0 + 2.0 * lampNight : 0.0;
-          if (only > 5.5) vLamp = -lampNight; // a window
+          if (only > 5.5 && only < 7.5) vLamp = -lampNight; // a window
           if (only > 2.5 && only < 5.5) vColor.rgb = color.rgb;
           if (lamp > 0.5) {
             int kind = int(lamp + 0.5);
@@ -244,7 +268,9 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
           "#include <begin_vertex>",
           `#include <begin_vertex>
           int part = int(only + 0.5) - (only > 6.5 ? 5 : only > 2.5 ? 2 : 0), car = gl_InstanceID % ${CARS};
-          if (part == 1 && car != 0 || part == 2 && car != ${CARS - 1}) transformed = vec3(0.0);`,
+          if (part == 1 && car != 0 || part == 2 && car != ${CARS - 1} || only > 7.5 && car == 0
+                || only > 8.5 && car == ${CARS - 1})
+            transformed = vec3(0.0);`,
         );
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", "#include <common>\nvarying float vLamp;")
@@ -298,10 +324,9 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   const BACK = 20; // seconds
   const pointAt = (line, d) =>
     Math.floor((((d % line.length) + line.length) % line.length) / line.step) % line.count;
-  const overGap = ({ line, length }, d) => {
+  const overGap = ({ line, total }, d) => {
     if (!line.gone) return false;
-    for (let s = d - CARS * (length + GAP); s <= d; s += line.step)
-      if (line.gone[pointAt(line, s)]) return true;
+    for (let s = d - total; s <= d; s += line.step) if (line.gone[pointAt(line, s)]) return true;
     return line.gone[pointAt(line, d)] === 1;
   };
 
@@ -309,7 +334,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   const first = blockers.length;
   blockers.push(...vehicles.map(() => -1));
   traffic.halves.push(...vehicles.map(() => HALF));
-  const rail = kind === "car" ? 0 : 1;
+  const rail = kind === "tram" || kind === "train" ? 1 : 0;
   const stretches = Math.ceil((SPEED * WARN) / STRETCH);
   const stretch = (SPEED * WARN) / stretches; // meters
   // Each vehicle's points among the traffic's, POINTS from base + v * POINTS on: its stretches'
@@ -393,7 +418,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   // away are hidden.
   const place = () => {
     vehicles.forEach((vehicle, v) => {
-      const { line, d, length, height, away, model, slot } = vehicle;
+      const { line, d, lengths, starts, height, away, model, slot } = vehicle;
       // Far away, placed only every other frame (half of them in turn): in between, its points
       // stay where they were, so the others still wait for it.
       if (vehicle.far && away === undefined && vehicle.placed && (v + frame) % 2) return;
@@ -417,7 +442,8 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
           matrices.fill(0, m, m + 15); // no size
           continue;
         }
-        const end = d - c * (length + GAP);
+        const length = lengths[c];
+        const end = d - starts[c];
         at(line, end, front);
         at(line, end - length, back);
         forward.subVectors(front, back).normalize();
@@ -472,15 +498,15 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     });
   };
   // Those going towards one walking or driving (walker: scene x, y, z and half its width; null:
-  // none), at most FLASH_AHEAD seconds away on their way, flash thrice in FLASH_FOR seconds, again only once they have had none ahead for REST
-  // seconds.
-  const [FLASH_AHEAD, FLASH_FOR, REST] = [2.5, 0.75, 3];
+  // none), at most FLASH_AHEAD seconds away on their way, flash thrice in FLASH_FOR seconds, again
+  // only once they have had none ahead for REST seconds.
+  const [FLASH_AHEAD, FLASH_FOR, REST] = [4, 0.75, 3];
   const REACH = SPEED * FLASH_AHEAD; // meters
   const ASIDE = 0.5; // meters beside a vehicle that still count
   const LEVEL = 3; // meters higher or lower, at most
   let flashing = false;
   const warn = (walker) => {
-    if (!walker || kind === "tram") return;
+    if (!walker) return;
     vehicles.forEach((vehicle, v) => {
       const { line, d, away } = vehicle;
       if (away !== undefined || blockers[first + v] >= 0) return;

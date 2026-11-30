@@ -102,6 +102,23 @@ const BOAT = mergeGeometries([
     0xd9d9d4,
     [0, 2.26, -3.9],
   ), // roof
+  // A strip of light round the roof's edge: along both eaves and over both its ends.
+  ...[-1, 1].map((side) => part(box(0.07, 0.07, 6.3), LIT, [side * 1.76, 2.26, -3.9])),
+  ...[-1, 1].flatMap((end) =>
+    [...Array(10)].map((_, k) => {
+      const at = (i) => {
+        const a = Math.PI * (i / 10);
+        return [1.76 * Math.cos(a), 2.27 + 0.53 * Math.sin(a)];
+      };
+      const [[x0, y0], [x1, y1]] = [at(k), at(k + 1)];
+      const long = Math.hypot(x1 - x0, y1 - y0) + 0.03;
+      return part(box(long, 0.07, 0.07).rotateZ(Math.atan2(y1 - y0, x1 - x0)), LIT, [
+        (x0 + x1) / 2,
+        (y0 + y1) / 2,
+        -3.9 + end * 3.12,
+      ]);
+    }),
+  ),
   part(box(0.08, 1, 1), DARK, [0, 0.2, -7.3]), // rudder
   part(box(0.07, 3.6, 0.07), WHITE, [0.9, 2.2, -0.9]), // flagpole
   part(box(0.02, 0.6, 0.9), WHITE, [0.9, 3.65, -1.36]), // flag

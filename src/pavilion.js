@@ -141,6 +141,9 @@ const PAVILION = `
   vec2 off = vPavilion.xz - ${SETTINGS.center};
   float r = length(off);
   if (r < ${SETTINGS.radius} && vHighlight < 0.5) {
+    #ifdef FACADE_LIT
+    facadeGlow = 0.0; // no lit windows of a facade (src/facade.js) on it
+    #endif
     vec3 n = inverseTransformDirection(normal, viewMatrix);
     float mpp = length(fwidth(vPavilion)); // meters per pixel
     float aa = mpp * 0.7;
@@ -203,7 +206,8 @@ const [FIELD_WIDTH, LETTERS, PAD] = [1024, 0.6, 0.2];
 
 // The field as a black plate flat over the ground (ground(x, z): its height), as the museum's
 // labels (settle; anisotropy: the renderer's most); focus() lets one type into it, through a
-// hidden input (style.css), Enter or Escape ends it. It shows a hint, while typing the text.
+// hidden input (style.css), Enter or Escape ends it. It shows a hint, while typing the text; closed
+// by close(), a sad face, with no text typed into it any more.
 export function createTickerField(ground, anisotropy) {
   const [a1, a2, b1, b2] = FIELD.map(([lat, lon]) => new THREE.Vector2(...fromWGS84(lat, lon)));
   const [width, height] = [
@@ -243,10 +247,11 @@ export function createTickerField(ground, anisotropy) {
   document.body.append(input);
   const context = canvas.getContext("2d");
   const [letters, pad] = [LETTERS, PAD].map((part) => Math.round(part * tall));
-  // The text in capitals, scrolled so the caret shows, while typing; else the hint.
+  // The text in capitals, scrolled so the caret shows, while typing; else the hint or sad face.
   const paint = () => {
     const typing = document.activeElement === input;
-    const text = typing ? input.value.toUpperCase() : "TYPE TEXT";
+    const hint = input.disabled ? ":(" : "TYPE TEXT";
+    const text = typing ? input.value.toUpperCase() : hint;
     context.clearRect(0, 0, FIELD_WIDTH, tall);
     context.fillStyle = "#000";
     context.beginPath();
@@ -282,5 +287,15 @@ export function createTickerField(ground, anisotropy) {
   });
   for (const type of ["keyup", "focus", "blur"]) input.addEventListener(type, paint);
   document.fonts.ready.then(paint); // in Inter
-  return { plate, focus: () => input.focus() };
+  return {
+    plate,
+    focus: () => input.focus(),
+    closed: () => input.disabled,
+    close() {
+      input.blur();
+      input.disabled = true;
+      setTicker("");
+      paint();
+    },
+  };
 }

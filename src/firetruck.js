@@ -7,9 +7,9 @@
 // takes all in before it drives on.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { glow, part, profile } from "./parts.js";
+import { part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
-import { HEAD, LEFT, RIGHT, TAIL, createLamps } from "./lamps.js";
+import { HEAD, LEFT, RIGHT, TAIL, createBlueLights, createLamps } from "./lamps.js";
 
 const WIDTH = 2.5; // meters
 const HALF = 5; // meters from the middle to the front
@@ -167,9 +167,9 @@ export function createFireTrucks(places, boost, world) {
       const side = k ? -1 : 1;
       return [
         [HEAD, [0.4, 0.16, 0.04], [side * 0.85, 0.94, HALF + 0.05]],
-        [blinker, [0.12, 0.16, 0.04], [side * 1.13, 0.94, HALF + 0.05]],
+        [blinker, [0.12, 0.16, 0.04], [side * 1.11, 0.94, HALF + 0.05]],
         [TAIL, [0.4, 0.2, 0.04], [side * 0.85, 0.825, -BACK - 0.02]],
-        [blinker, [0.12, 0.2, 0.04], [side * 1.13, 0.825, -BACK - 0.02]],
+        [blinker, [0.12, 0.2, 0.04], [side * 1.11, 0.825, -BACK - 0.02]],
       ];
     }),
   );
@@ -243,16 +243,15 @@ export function createFireTrucks(places, boost, world) {
       box(0.4, 0.06, 0.4, DARK, [side * 1.21, 0.58, 0]),
     ]);
   const outriggers = [-1, 1].map(outrigger);
-  // The flashing lights, lit: a bright core in a blue glow added onto what is behind it; else blue
-  // as their covers. Over the cab's front corners and at the body's back corners; each [x, y, z].
-  const on = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3060ff).multiplyScalar(3) });
-  const off = new THREE.MeshBasicMaterial({ color: 0x1a3a8a });
+  // The blue lights: over the cab's front corners and at the body's back corners.
   const lens = new THREE.BoxGeometry(0.3, 0.14, 0.24);
-  const glowMaterial = glow(0x1848ff, 3);
-  const LIGHTS = [-1, 1].flatMap((side) => [
-    [side * 0.95, CAB_TOP + 0.07, HALF - 0.45],
-    [side * 1.05, BODY_TOP + 0.07, -BACK + 0.15],
-  ]);
+  const blues = createBlueLights(
+    [-1, 1].flatMap((side, k) => [
+      [lens, [side * 0.95, CAB_TOP + 0.07, HALF - 0.45], k],
+      [lens, [side * 1.05, BODY_TOP + 0.07, -BACK + 0.15], k],
+    ]),
+    1.8,
+  );
   // Single wheels front and back, the back ones doubled.
   const waterMaterial = new THREE.PointsMaterial({
     color: 0xd8ecff,
@@ -287,15 +286,8 @@ export function createFireTrucks(places, boost, world) {
       ...lights.meshes,
       new THREE.Mesh(number, numberMaterial),
     );
-    const flashers = LIGHTS.map((at) => {
-      const core = new THREE.Mesh(lens, off);
-      core.position.set(...at);
-      const glow = new THREE.Sprite(glowMaterial);
-      glow.position.copy(core.position);
-      glow.scale.setScalar(1.8); // meters across
-      group.add(core, glow);
-      return { core, glow };
-    });
+    const blue = blues(late);
+    group.add(...blue.objects);
     // Front left, front right, back left, back right.
     const wheels = AXLES.flatMap((z, end) =>
       [1, -1].map((side) => {
@@ -434,13 +426,7 @@ export function createFireTrucks(places, boost, world) {
         view[2] = THREE.MathUtils.lerp(driven[2], TURNTABLE - x * sn + z * c, u);
       }
       spray(seconds, dt, input?.stop && input.fire && setup === 1);
-      // The left lights flash twice, then the right ones, 0.6 s in all.
-      const t = (seconds + late) % 0.6;
-      const flash = t % 0.3 < 0.07 || (t % 0.3 > 0.12 && t % 0.3 < 0.19);
-      flashers.forEach(({ core, glow }, k) => {
-        glow.visible = flash && t < 0.3 === k < 2;
-        core.material = glow.visible ? on : off;
-      });
+      blue.update(seconds);
     }
     // Sends drops from the nozzle the way the ladder turns, a little up, while on; moves those in
     // the air, those below the ground out of the way; nothing once all have fallen.

@@ -176,8 +176,43 @@ for (let t = 0; t < inside.length; t += 9) {
 }
 console.log(`${(inside.length - triangles.length) / 9} of them replaced`);
 
-// Each crossing from swissTLM3D is one bridge, numbered after the canton's.
 const quad = (a, b, c, d) => triangles.push(...a, ...b, ...c, ...a, ...c, ...d);
+// Canton bridges ending short of the ground, over its slope, lengthened to it: each the corners of
+// the piece added, the first two a little inside the bridge's end (LV95, counter-clockwise), its
+// road's and its underside's height.
+const LONGER = [
+  // The Viaduktstrasse's, at its west end.
+  {
+    corners: [
+      [2610838.34, 1266589.05],
+      [2610847.5, 1266605.12],
+      [2610836.46, 1266611.22],
+      [2610827.51, 1266595.03],
+    ],
+    top: 279.1,
+    low: 277.1,
+  },
+];
+for (const { corners, top, low } of LONGER) {
+  const at = ([e, n], y) => [toX(e), y, toZ(n)];
+  const [a, b, c, d] = corners.map((p) => at(p, top));
+  const [a0, b0, c0, d0] = corners.map((p) => at(p, low));
+  // The bridge's with a corner nearest to its own.
+  let [number, nearest] = [-1, Infinity];
+  for (let k = 0; k < triangles.length; k += 3) {
+    const away = Math.hypot(...a.map((v, i) => v - triangles[k + i]));
+    if (away < nearest) [number, nearest] = [bridges[Math.floor(k / 9)], away];
+  }
+  quad(a, b, c, d);
+  quad(d0, c0, b0, a0);
+  quad(b, b0, c0, c);
+  quad(c, c0, d0, d);
+  quad(d, d0, a0, a);
+  while (bridges.length < triangles.length / 9) bridges.push(number);
+  console.log(`bridge ${number} lengthened, its corner ${nearest.toFixed(2)} m away`);
+}
+
+// Each crossing from swissTLM3D is one bridge, numbered after the canton's.
 for (const [n, { points, width }] of simple.entries()) {
   const start = triangles.length;
   for (let i = 1; i < points.length; i++) {

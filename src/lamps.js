@@ -1,9 +1,9 @@
-// The lamps of all vehicles on the ground, alike: head, tail and brake lights and turn signals, by
-// night with a glow; searchlights; and the beam of the one ridden. Day or night: src/daylight.js.
+// The lamps of all vehicles, alike: on the ground head, tail and brake lights and turn signals, by
+// night with a glow; blue lights; aircraft's lights; searchlights; and the beam of the one ridden. Day or night: src/daylight.js.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { night } from "./daylight.js";
-import { part } from "./parts.js";
+import { bulb, glow, part } from "./parts.js";
 
 // The kinds of lamps; a tail light is the brake light too, an EYE a yellow head light.
 export const [HEAD, TAIL, LEFT, RIGHT, EYE] = [1, 2, 3, 4, 5];
@@ -100,6 +100,7 @@ const CORNERS = [
 ];
 const BOX = 36; // corners of a lamp's triangles
 const SMALLEST = 0.004;
+const GROUND = 0.1; // meters over the ground, at least, as near as a glow is drawn
 function glowGeometry(geometry, pool) {
   const { position, lamp } = geometry.attributes;
   const [at, corners, kinds, index] = [[], [], [], []];
@@ -177,6 +178,15 @@ void main() {
   }
   vCorner = corner;
   gl_Position = shown && vTint.a > 0.0 ? projectionMatrix * at : vec4(0.0, 0.0, 2.0, 1.0);
+  if (kind == 0 || !shown) return;
+  // Where a glow is below the ground its vehicle is on, as near as the ground, seen from above, so
+  // that does not cut it.
+  vec3 up = normalize(frame[1].xyz);
+  float ground = dot(frame[3].xyz, up) + ${GROUND}, deep = dot(at.xyz, up);
+  if (ground < 0.0 && deep < ground) {
+    vec4 near = projectionMatrix * vec4(at.xyz * ground / deep, 1.0);
+    gl_Position.z = near.z / near.w * gl_Position.w;
+  }
 }`;
 const GLOW_FRAGMENT = /* glsl */ `
 varying vec2 vCorner;
@@ -277,6 +287,72 @@ export function createLamps(lamps, reach = HEADLIGHT.reach) {
         glow.localToWorld(from.copy(head));
         way.set(0, -DIP, 1).transformDirection(glow.matrixWorld);
         return { ...HEADLIGHT, reach };
+      },
+    };
+  };
+}
+
+// The flashing blue lights of a kind of vehicle, each [geometry, [x, y, z], half (0 or 1), pull
+// (glow's)], as a function making those of one vehicle, whose model they are for, late seconds
+// later than another's: { objects, update(seconds) }. Lit, a bright core in a blue glow (meters
+// across) added onto what is behind it; else blue as its cover. The first half flashes twice, then
+// the second, 0.6 s in all.
+export function createBlueLights(lights, across = 1.6) {
+  const on = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3060ff).multiplyScalar(3) });
+  const off = new THREE.MeshBasicMaterial({ color: 0x1a3a8a });
+  const glows = new Map(); // pull → its material
+  for (const [, , , pull = 3] of lights)
+    if (!glows.has(pull)) glows.set(pull, glow(0x1848ff, pull));
+  return (late) => {
+    const made = lights.map(([geometry, at, half, pull = 3]) => {
+      const core = new THREE.Mesh(geometry, off);
+      const halo = new THREE.Sprite(glows.get(pull));
+      core.position.set(...at);
+      halo.position.copy(core.position);
+      halo.scale.setScalar(across);
+      return { core, halo, half };
+    });
+    return {
+      objects: made.flatMap(({ core, halo }) => [core, halo]),
+      update(seconds) {
+        const t = (seconds + late) % 0.6;
+        const flash = t % 0.3 < 0.07 || (t % 0.3 > 0.12 && t % 0.3 < 0.19);
+        for (const { core, halo, half } of made) {
+          halo.visible = flash && (t < 0.3 ? 0 : 1) === half;
+          core.material = halo.visible ? on : off;
+        }
+      },
+    };
+  };
+}
+
+// How an aircraft's lights blink: a beacon once a second, a strobe twice every 1.5 seconds.
+export const beacon = (seconds) => seconds % 1 < 0.15;
+export const strobe = (seconds) =>
+  seconds % 1.5 < 0.06 || (seconds % 1.5 > 0.18 && seconds % 1.5 < 0.24);
+export const [PORT, STARBOARD, CLEAR] = [0xff2010, 0x20ff40, 0xffffff]; // left, right, the rest
+// The lights of a kind of aircraft, each [color, [x, y, z], radius, blink (beacon or strobe; none:
+// steady)], as a function making those of one, for its model: { objects, update(seconds) }. Unlit, so
+// they glow, by night in a halo `wide` times their radius across, drawn pull meters nearer (glow).
+export function createFlightLights(lights, pull, wide = 12.5) {
+  const halos = new Map(lights.map(([color]) => [color, null]));
+  for (const color of halos.keys()) halos.set(color, glow(color, pull));
+  return () => {
+    const made = lights.map(([color, at, radius, blink]) => {
+      const light = bulb(color, at, radius);
+      const halo = new THREE.Sprite(halos.get(color));
+      halo.scale.setScalar(wide * radius);
+      light.add(halo);
+      return { light, halo, blink };
+    });
+    return {
+      objects: made.map(({ light }) => light),
+      update(seconds) {
+        for (const { light, halo, blink } of made) {
+          light.visible = !blink || blink(seconds);
+          halo.visible = night.value > 0;
+          halo.material.opacity = night.value;
+        }
       },
     };
   };

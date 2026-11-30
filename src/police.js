@@ -4,9 +4,9 @@
 // the roof. Driven as in src/drive.js.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { glow, part, profile } from "./parts.js";
+import { part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
-import { HEAD, LEFT, RIGHT, TAIL, createLamps } from "./lamps.js";
+import { HEAD, LEFT, RIGHT, TAIL, createBlueLights, createLamps } from "./lamps.js";
 
 const WIDTH = 1.9; // meters
 const AXLES = 3; // meters between them
@@ -142,10 +142,10 @@ export function createPolice(places, boost, world) {
     [LEFT, RIGHT].flatMap((blinker, k) => {
       const side = k ? -1 : 1;
       return [
-        [HEAD, [0.46, 0.11, 0.04], [side * 0.64, 0.9, 2.42]],
-        [blinker, [0.3, 0.05, 0.04], [side * 0.72, 0.815, 2.445]],
+        [HEAD, [0.38, 0.11, 0.04], [side * 0.6, 0.9, 2.43]],
+        [blinker, [0.14, 0.11, 0.04], [side * 0.86, 0.9, 2.43]],
         [TAIL, [0.12, 0.4, 0.04], [side * 0.85, 1.05, -2.445]],
-        [blinker, [0.12, 0.12, 0.04], [side * 0.85, 0.77, -2.445]],
+        [blinker, [0.12, 0.12, 0.04], [side * 0.85, 0.79, -2.445]],
       ];
     }),
   );
@@ -235,13 +235,12 @@ export function createPolice(places, boost, world) {
     word().rotateY(Math.PI).translate(0, 0.85, -2.45),
   ]);
   const decalMaterial = new THREE.MeshLambertMaterial({ map: markings, alphaTest: 0.5 });
-  // The flashing lights, lit: a bright core in a blue glow added onto what is behind it; else blue
-  // as their covers.
-  const on = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3060ff).multiplyScalar(3) });
-  const off = new THREE.MeshBasicMaterial({ color: 0x1a3a8a });
+  // The blue lights: across the light bar, its two halves; or one over the driver.
   const lens = new THREE.BoxGeometry(0.76, 0.1, 0.26);
-  const beacon = new THREE.CylinderGeometry(0.08, 0.1, 0.14, 8);
-  const glowMaterial = glow(0x1848ff, 3);
+  const bar = createBlueLights([-1, 1].map((s, k) => [lens, [s * 0.39, ROOF + 0.11, 0.35], k]));
+  const single = createBlueLights([
+    [new THREE.CylinderGeometry(0.08, 0.1, 0.14, 8), [0.45, ROOF + 0.07, 0.5], 0],
+  ]);
   const tire = mergeGeometries([
     part(new THREE.CylinderGeometry(WHEEL, WHEEL, 0.22, 10).rotateZ(Math.PI / 2), DARK, [0, 0, 0]),
     part(
@@ -261,20 +260,8 @@ export function createPolice(places, boost, world) {
     const lights = lamps();
     group.add(new THREE.Mesh(place.unmarked ? unmarked : marked, material), ...lights.meshes);
     if (!place.unmarked) group.add(new THREE.Mesh(decals, decalMaterial));
-    // Across the light bar, its two halves; or one beacon over the driver.
-    const flashers = (
-      place.unmarked
-        ? [[0.45, ROOF + 0.07, 0.5]]
-        : [-1, 1].map((side) => [side * 0.39, ROOF + 0.11, 0.35])
-    ).map((at) => {
-      const core = new THREE.Mesh(place.unmarked ? beacon : lens, off);
-      core.position.set(...at);
-      const glow = new THREE.Sprite(glowMaterial);
-      glow.position.copy(core.position);
-      glow.scale.setScalar(1.6); // meters across
-      group.add(core, glow);
-      return { core, glow };
-    });
+    const blue = (place.unmarked ? single : bar)(late);
+    group.add(...blue.objects);
     // Front left, front right, back left, back right.
     const wheels = [1, -1].flatMap((end) =>
       [1, -1].map((side) => {
@@ -299,14 +286,7 @@ export function createPolice(places, boost, world) {
         wheel.rotation.x = s.rolled / WHEEL;
         if (k < 2) wheel.rotation.y = s.steer;
       });
-      // Each light flashes twice, then the other (a beacon alone flashes twice and waits), 0.6 s
-      // in all.
-      const t = (seconds + late) % 0.6;
-      const flash = t % 0.3 < 0.07 || (t % 0.3 > 0.12 && t % 0.3 < 0.19);
-      flashers.forEach(({ core, glow }, k) => {
-        glow.visible = flash && t < 0.3 === (k === 0);
-        core.material = glow.visible ? on : off;
-      });
+      blue.update(seconds);
     }
     update(0, 0, null); // in place before the first frame
 

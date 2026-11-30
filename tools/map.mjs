@@ -14,7 +14,8 @@ import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/exte
 import { MeshoptDecoder } from "meshoptimizer";
 import { E_MIN, E_MAX, N_MIN, N_MAX, CHUNK, PUBLIC, TREE_GRID, toX, toZ } from "./area.mjs";
 import { osmElements, toLV95, roadWidth, SIDEWALK_WIDTH, onBridge, joinRings } from "./osm.mjs";
-import { underBridges, BRIDGES_FILE } from "./bsbridges.mjs";
+import { bridgeTop, BRIDGES_FILE } from "./bsbridges.mjs";
+import { heightAt } from "./heights.mjs";
 import { PASSAGE } from "../src/passage.js";
 import { inPassage, passageEnds } from "./passage.mjs";
 import { encodeTexture } from "./tiles.mjs";
@@ -35,7 +36,7 @@ const elements = await osmElements();
 // decks (src/main.js), only on the tiles holding the middle of a 3D bridge triangle, as the
 // viewer sorts them.
 const bridgeTriangles = new Float32Array(new Uint8Array(readFileSync(BRIDGES_FILE)).buffer);
-const underBridge = underBridges(bridgeTriangles);
+const deckTop = bridgeTop(bridgeTriangles);
 const deckTiles = new Set();
 for (let i = 0; i < bridgeTriangles.length; i += 9) {
   const [x, z] = [0, 2].map(
@@ -47,7 +48,48 @@ function coveredBridge(way) {
   if (!onBridge(way.tags ?? {})) return false;
   const points = way.geometry.filter(Boolean);
   const [a, b] = [points[(points.length - 1) >> 1], points[points.length >> 1]].map(toLV95);
-  return underBridge({ x: toX((a[0] + b[0]) / 2), z: toZ((a[1] + b[1]) / 2) });
+  return deckTop({ x: toX((a[0] + b[0]) / 2), z: toZ((a[1] + b[1]) / 2) }) > -Infinity;
+}
+// The pieces of such a bridge's way (WGS84 points) off its deck, SHORT meters or longer, where the
+// ground is about as high as the deck's last point (LEVEL meters, STEEP more per meter from there),
+// drawn on the ground, up to OVER more meters under the deck's end where it lies on the ground.
+const [SHORT, LEVEL, STEEP, OVER] = [6, 1, 0.06, 5];
+function offDeck({ geometry }) {
+  const line = []; // a point a meter or less: { lat, lon, top: the deck's height, y: the ground's }
+  for (let k = 0; k + 1 < geometry.length; k++) {
+    const [a, b] = [geometry[k], geometry[k + 1]];
+    if (!a || !b) continue; // outside the query box
+    const [pa, pb] = [a, b].map(toLV95);
+    const steps = Math.max(1, Math.ceil(Math.hypot(pb[0] - pa[0], pb[1] - pa[1])));
+    for (let i = line.length ? 1 : 0; i <= steps; i++) {
+      const f = i / steps;
+      const [x, z] = [toX(pa[0] + (pb[0] - pa[0]) * f), toZ(pa[1] + (pb[1] - pa[1]) * f)];
+      const [lat, lon] = [a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f];
+      line.push({ lat, lon, top: deckTop({ x, z }), y: heightAt(x, z), off: false });
+    }
+  }
+  for (const way of [line, line.toReversed()]) {
+    let [last, since] = [null, 0];
+    for (const p of way) {
+      if (p.top > -Infinity) [last, since] = [p.top, 0];
+      else if (last !== null && Math.abs(p.y - last) <= LEVEL + STEEP * ++since) p.off = true;
+    }
+  }
+  const pieces = [];
+  for (let from = 0; from < line.length; from++) {
+    if (!line[from].off) continue;
+    let to = from;
+    while (line[to + 1]?.off) to++;
+    if (to - from >= SHORT) {
+      const under = (p) => p && Math.abs(p.y - p.top) <= LEVEL;
+      let [first, last] = [from, to];
+      while (from - first < OVER && under(line[first - 1])) first--;
+      while (last - to < OVER && under(line[last + 1])) last++;
+      pieces.push(line.slice(first, last + 1));
+    }
+    from = to;
+  }
+  return pieces;
 }
 // The first JOIN meters of a way from each of its ends on such a bridge (WGS84 points), drawn on
 // the decks too, where these reach beyond the OSM bridge.
@@ -181,9 +223,10 @@ for (const el of elements) {
   const geometry = { rings: [ring(open ? passageEnds : el.geometry)], closed: Boolean(area) };
   if (area) shapes.push({ ...area, deck, geometry });
   else if (line) {
-    const pieces = deck ? [] : joins(el).map((piece) => ({ rings: [ring(piece)], closed: false }));
+    const pieces = (deck ? offDeck : joins)(el);
+    const more = pieces.map((piece) => ({ rings: [ring(piece)], closed: false }));
     for (const style of [line].flat())
-      for (const [on, g] of [[deck, geometry], ...pieces.map((p) => [true, p])])
+      for (const [on, g] of [[deck, geometry], ...more.map((p) => [!deck, p])])
         shapes.push({ ...style, deck: on, geometry: g });
   }
 }
@@ -257,7 +300,8 @@ const ground = shapes.filter((s) => !s.deck);
 // --- public/ground/rails.bin: the tracks drawn on the ground, for the rails the viewer lays on
 // them (src/rails.js), packed (tools/pack.mjs): per track 2 for a railway or 0 for a tram, + 1 on
 // a deck, and its points in tenths of a meter from the north-west corner, each as the step from
-// the point before. The pieces of tracks joining a deck (joins) also once more, on it.
+// the point before. The pieces of tracks joining a deck (joins) also once more, on it. Those off
+// their deck lie on the ground anyway (src/rails.js).
 {
   const bytes = new Bytes();
   const tracks = elements

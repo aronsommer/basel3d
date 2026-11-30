@@ -144,6 +144,7 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
   const one = new THREE.Vector3(1, 1, 1);
   const size = new THREE.Vector3();
   const still = new THREE.Quaternion();
+  const FORWARD = new THREE.Vector3(0, 0, 1);
   let side = 0; // the cannon the next bolt leaves
 
   const place = new THREE.Vector3(); // its place
@@ -174,6 +175,12 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
 
     let n = 0;
     for (const bolt of flying) {
+      if (bolt.craft && !bolt.craft.gone && !bolt.craft.still) {
+        bolt.craft.group.getWorldPosition(bolt.target);
+        bolt.velocity.copy(bolt.target).sub(bolt.position).setLength(BOLT_SPEED);
+        bolt.turn.setFromUnitVectors(FORWARD, size.copy(bolt.velocity).normalize());
+        bolt.left = bolt.position.distanceTo(bolt.target) / BOLT_SPEED;
+      }
       bolt.left -= dt;
       bolt.position.addScaledVector(bolt.velocity, dt);
       if (bolt.left <= 0) {
@@ -213,19 +220,16 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
     dip: 0.14, // radians it fires below its tilt, so its crosshair shows just above its rim
     material,
     update,
-    // A bolt from the next cannon to a scene point, with a zap; there arrive() is called. None
-    // while MAX_BOLTS are flying.
-    fire(target, arrive) {
+    // A bolt from the next cannon to a scene point, with a zap, following craft ({ group, gone })
+    // if aimed at one; there arrive() is called. None while MAX_BOLTS are flying.
+    fire(target, arrive, craft) {
       if (flying.size >= MAX_BOLTS) return;
       const cannon = cannons[side];
       side = 1 - side;
       group.updateMatrixWorld(); // this frame's place
       const position = group.localToWorld(cannon.at.clone());
       const velocity = target.clone().sub(position).setLength(BOLT_SPEED);
-      const turn = new THREE.Quaternion().setFromUnitVectors(
-        new THREE.Vector3(0, 0, 1),
-        velocity.clone().normalize(),
-      );
+      const turn = new THREE.Quaternion().setFromUnitVectors(FORWARD, velocity.clone().normalize());
       flying.add({
         position,
         velocity,
@@ -233,6 +237,7 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
         left: position.distanceTo(target) / BOLT_SPEED,
         target: target.clone(),
         arrive,
+        craft,
       });
       cannon.muzzle.scale.setScalar(2);
       zap();
