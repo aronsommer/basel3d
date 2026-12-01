@@ -2,8 +2,10 @@
 // writes public/<kind>s.json, listing the loops (start, count of points, length, for round trips
 // their share of the roads, for lines where each line runs), and public/<kind>s.bin, their points
 // (x, y, z about STEP meters apart, to a tenth of a meter, packed by tools/pack.mjs), for these kinds:
-// - tram, train: the lines of the route=tram (train) relations, downloaded once into
-//   data/osm-<kind>s.json, there and back;
+// - tram: the lines of the route=tram relations, downloaded once into data/osm-trams.json, there
+//   and back;
+// - train: one loop out to every end of the railways in config.ends and back on the track beside
+//   (network);
 // - car: round trips through the roads of data/osm.json (tools/osm.mjs), on the right of the
 //   way's middle;
 // - bus: line 50's route=bus relations, downloaded once into data/osm-buses.json, there and back.
@@ -59,8 +61,39 @@ const KINDS = {
     railway: ["rail", "light_rail", "narrow_gauge"],
     lane: 0,
     step: 4,
-    turn: Math.PI / 4,
-    reach: 3000,
+    turn: 0.35,
+    reach: Infinity,
+    // Where tracks cross the area's edge (scene x, z).
+    ends: {
+      strasbourg: [-2472.2, -4000],
+      delemont: [2413.7, 4000],
+      muttenz: [4000, 2236.2],
+      freiburg: [1750.9, -4000],
+      waldshut: [4000, -593.6],
+    },
+    // The tracks trains follow from end to end; back they run beside them (network).
+    guides: {
+      muttenz: ["strasbourg", "muttenz"],
+      delemont: ["strasbourg", "delemont"],
+      freiburg: ["strasbourg", "freiburg"],
+      waldshut: ["waldshut", "freiburg"],
+    },
+    // Each loop: from the area's edge to its edge, along guides (-: back beside them), from one onto
+    // the next where they fork, so the trains go out to every end once, round the whole network; and
+    // how many trains, evenly spaced.
+    loops: [
+      {
+        ref: "Trains",
+        vehicles: 18,
+        ways: [
+          ["delemont"],
+          ["-delemont", "muttenz"],
+          ["-muttenz", "freiburg", "-waldshut"],
+          ["waldshut"],
+          ["-freiburg", "-muttenz"],
+        ],
+      },
+    ],
   },
   // The double-articulated buses' line, on the right of the roads' middle.
   bus: {
@@ -137,15 +170,19 @@ const top = bridgeTop(new Float32Array(new Uint8Array(readFileSync(BRIDGES_FILE)
 
 // The network: the OSM nodes inside the area and the directed edges between them along the ways,
 // one-way ways (and roundabouts) only forwards.
-const inside = (p) =>
-  p.x >= toX(E_MIN) && p.x <= toX(E_MAX) && p.z >= toZ(N_MAX) && p.z <= toZ(N_MIN);
+const inside = (p, beyond = 0) =>
+  p.x >= toX(E_MIN) - beyond &&
+  p.x <= toX(E_MAX) + beyond &&
+  p.z >= toZ(N_MAX) - beyond &&
+  p.z <= toZ(N_MIN) + beyond;
+const BEYOND = config.ends ? 700 : 0; // meters outside the area the network goes on
 const nodes = new Map(); // id -> { x, z }
 const edges = new Map(); // id -> [{ from, to, tags, length }] leaving it
 // For trams, trains and buses also every way of their relations, whatever its tags (a track under
 // construction, one of another kind of railway).
 const [west, south, east, north] = BBOX_WGS84.split(",");
 const relations =
-  config.railway || config.refs
+  !config.ends && (config.railway || config.refs)
     ? (
         await overpass(
           `[out:json][timeout:300][bbox:${south},${west},${north},${east}];relation[route=${KIND}]${config.refs ? `[ref~"^(${config.refs.join("|")})$"]` : ""};out geom;`,
@@ -162,11 +199,12 @@ for (const way of ways) {
     if (!way.geometry[i]) return; // outside the query box
     const [e, n] = toLV95(way.geometry[i]);
     const p = { x: toX(e), z: toZ(n) };
-    if (inside(p)) nodes.set(id, p);
+    if (inside(p, BEYOND)) nodes.set(id, p);
   });
-  const { oneway, junction } = way.tags;
-  const ahead = oneway !== "-1";
-  const back = !["yes", "1", "true", "-1"].includes(oneway) && junction !== "roundabout";
+  const { oneway, junction } = way.tags; // trains go both ways
+  const ahead = oneway !== "-1" || config.ends;
+  const back =
+    (!["yes", "1", "true", "-1"].includes(oneway) && junction !== "roundabout") || config.ends;
   const add = (from, to) => {
     const length = Math.hypot(
       nodes.get(to).x - nodes.get(from).x,
@@ -194,8 +232,8 @@ const onwards = (e) =>
   (edges.get(e.to) ?? []).filter((f) => f.to !== e.from && turn(e, f) <= config.turn);
 const edge = (from, to) => edges.get(from)?.find((e) => e.to === to);
 // The shortest way (node ids after e.to) from edge e to node target, arriving so that it may go
-// on to node then; null if there is none within config.reach meters.
-function route(e, target, then) {
+// on to node then; null if there is none within config.reach meters (by cost).
+function route(e, target, then, cost = (f) => f.length) {
   const best = new Map([[e, 0]]);
   const before = new Map();
   const queue = [[0, e]];
@@ -212,7 +250,7 @@ function route(e, target, then) {
       }
     }
     for (const g of onwards(f)) {
-      const total = length + g.length;
+      const total = length + cost(g);
       if (total > config.reach || total >= (best.get(g) ?? Infinity)) continue;
       best.set(g, total);
       before.set(g, f);
@@ -343,6 +381,322 @@ function lines() {
   return loops;
 }
 
+// Trains: two tracks side by side to every end: the one config.guides follow, real tracks, and
+// beside each the way back, on the track to its left where there is one. At the area's edge they
+// turn from the one onto the other.
+const SERVICE = 1.4; // times as long counts a service track,
+const ALONE = 6; // one without another to its left,
+const SHARED = 0.3; // one another guide follows
+const BESIDE = [3.2, 8]; // meters the track to the left is off, least and most
+const USUAL = 4; // meters where there is none
+const EVEN = 8; // points (STEP apart) the distance is evened out over, each way
+const TURN = 8; // points of a turn
+const FORK = 8; // meters apart two tracks are where a train goes from one onto the other
+const MERGE = 15; // points
+const ON = 0.8; // meters a track under a point is off at most
+const REACH = 300; // meters on to where two tracks meet, at most
+const BACK = 110; // points before a fork to look for tracks
+const TIP = 2.4; // meters
+const CLEAR = 3.2; // meters from the way back
+function network() {
+  // Each track's pieces by cell, to find the one to the left.
+  const CELL = 40;
+  const pieces = new Map();
+  for (const e of [...edges.values()].flat()) {
+    const [a, b] = [nodes.get(e.from), nodes.get(e.to)];
+    const n = Math.ceil(e.length / CELL) || 1;
+    for (let i = 0; i <= n; i++) {
+      const key = `${Math.floor((a.x + ((b.x - a.x) * i) / n) / CELL)} ${Math.floor((a.z + ((b.z - a.z) * i) / n) / CELL)}`;
+      if (!pieces.has(key)) pieces.set(key, new Set());
+      pieces.get(key).add(e);
+    }
+  }
+  // Meters from p, on the way (ux, uz), to the track beside it to the left, NaN if none.
+  const leftOf = (p, ux, uz) => {
+    let best = NaN;
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++)
+        for (const e of pieces.get(`${Math.floor(p.x / CELL) + i} ${Math.floor(p.z / CELL) + j}`) ??
+          []) {
+          const [a, b] = [nodes.get(e.from), nodes.get(e.to)];
+          const [vx, vz] = [(b.x - a.x) / e.length, (b.z - a.z) / e.length];
+          if (ux * vx + uz * vz < 0.985) continue; // each piece is there both ways
+          const t = (p.x - a.x) * vx + (p.z - a.z) * vz;
+          if (t < -1 || t > e.length + 1) continue;
+          const left = (a.x + vx * t - p.x) * uz - (a.z + vz * t - p.z) * ux;
+          if (left > BESIDE[0] && left < BESIDE[1] && !(left > best)) best = left;
+        }
+    return best;
+  };
+  const wayOf = (e) => {
+    const [a, b] = [nodes.get(e.from), nodes.get(e.to)];
+    return [(b.x - a.x) / e.length, (b.z - a.z) / e.length];
+  };
+  const half = (toX(E_MAX) - toX(E_MIN)) / 2;
+  // The edge that crosses the area's border at p, out of it (or into it).
+  const border = (p, outwards) => {
+    let best = { d: 1 };
+    for (const e of [...edges.values()].flat()) {
+      const [a, b] = [nodes.get(e.from), nodes.get(e.to)];
+      if (inside(a) !== outwards || inside(b) === outwards) continue;
+      const [q, r] = outwards ? [a, b] : [b, a];
+      const t = Math.min(
+        ...["x", "z"].map((k) =>
+          Math.abs(r[k]) > half ? (Math.sign(r[k]) * half - q[k]) / (r[k] - q[k]) : 1,
+        ),
+      );
+      const at = { x: q.x + (r.x - q.x) * t, z: q.z + (r.z - q.z) * t };
+      const d = Math.hypot(at.x - p[0], at.z - p[1]);
+      if (d < best.d) best = { d, e, at };
+    }
+    if (!best.e) throw new Error(`no track crosses the border at ${p}`);
+    return best;
+  };
+  const followed = new Set(); // "from>to" of the guides' edges
+  const weights = new Map();
+  const weight = (e) => {
+    if (!weights.has(e)) {
+      const [a, b] = [nodes.get(e.from), nodes.get(e.to)];
+      const left = leftOf({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, ...wayOf(e));
+      weights.set(e, (e.tags.service ? SERVICE : 1) * (Number.isNaN(left) ? ALONE : 1));
+    }
+    return weights.get(e);
+  };
+  const cost = (e) =>
+    e.length *
+    weight(e) *
+    (followed.has(`${e.from}>${e.to}`) ? SHARED : 1) *
+    (followed.has(`${e.to}>${e.from}`) ? 100 : 1);
+  let made = 0;
+  const add = (node) => {
+    const id = `made ${made++}`;
+    nodes.set(id, node);
+    return id;
+  };
+  // Per guide its points, STEP apart at most on each edge (so the same where guides share it): the
+  // nodes there and beside, in pairs.
+  const apart = new Map(); // "from>to i" -> meters to the left
+  const guides = {};
+  for (const [name, [from, to]] of Object.entries(config.guides)) {
+    const [start, end] = [border(config.ends[from], false), border(config.ends[to], true)];
+    const way = route(start.e, end.e.from, end.e.to, cost);
+    if (!way) throw new Error(`no way from ${from} to ${to}`);
+    const ids = [start.e.from, start.e.to, ...way, end.e.to];
+    const points = [];
+    for (let i = 1; i < ids.length; i++) {
+      followed.add(`${ids[i - 1]}>${ids[i]}`);
+      const e = edge(ids[i - 1], ids[i]);
+      const a = i === 1 ? start.at : nodes.get(e.from);
+      const b = i === ids.length - 1 ? end.at : nodes.get(e.to);
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / STEP));
+      for (let k = 0; k < n; k++)
+        points.push({
+          key: `${ids[i - 1]}>${ids[i]} ${k}`,
+          x: a.x + ((b.x - a.x) * k) / n,
+          z: a.z + ((b.z - a.z) * k) / n,
+          way: wayOf(e),
+          tags: e.tags,
+        });
+      if (i === ids.length - 1) points.push({ ...points.at(-1), key: "end", ...b });
+    }
+    // How far the track to the left is, where there is none as before and after, evened out.
+    const left = points.map((p) => leftOf(p, ...p.way));
+    const known = left.flatMap((d, i) => (Number.isNaN(d) ? [] : [i]));
+    const filled = left.map((d, i) => {
+      if (!Number.isNaN(d)) return d;
+      const [before, after] = [known.findLast((k) => k < i), known.find((k) => k > i)];
+      if (before === undefined || after === undefined) return left[before ?? after] ?? USUAL;
+      return left[before] + ((left[after] - left[before]) * (i - before)) / (after - before);
+    });
+    const median = filled.map((_, i) => {
+      const near = filled.slice(Math.max(0, i - EVEN), i + EVEN + 1).sort((p, q) => p - q);
+      return near[near.length >> 1];
+    });
+    points.forEach((p, i) => {
+      const near = median.slice(Math.max(0, i - EVEN), i + EVEN + 1);
+      const mean = near.reduce((sum, d) => sum + d, 0) / near.length;
+      if (!apart.has(p.key) || p.key === "end") apart.set(p.key, mean);
+    });
+    guides[name] = points.map((p) => {
+      const d = apart.get(p.key);
+      const { x, z, tags } = p;
+      const [ux, uz] = p.way;
+      return [add({ x, z, tags }), add({ x: x + uz * d, z: z - ux * d, tags })];
+    });
+  }
+  // The turn at the border from the end of one way onto the start of the next: a half circle as
+  // wide as they are apart that just reaches it.
+  const turnBack = (from, to) => {
+    const [a, b, p] = [from.at(-1), to[0], from.at(-2)].map((id) => nodes.get(id));
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const r = Math.hypot(dx, dz) / 2;
+    const length = Math.hypot(a.x - p.x, a.z - p.z);
+    const [ux, uz] = [(a.x - p.x) / length, (a.z - p.z) / length];
+    return Array.from({ length: TURN + 1 }, (_, i) => {
+      const angle = (i / TURN) * Math.PI;
+      const [across, on] = [(1 - Math.cos(angle)) / 2, (Math.sin(angle) - 1) * r];
+      const [x, z] = [a.x + dx * across + ux * on, a.z + dz * across + uz * on];
+      return add({ x, z, tags: a.tags });
+    });
+  };
+  const at = (id) => nodes.get(id);
+  const lane = (way) =>
+    way[0] === "-"
+      ? guides[way.slice(1)].map(([, back]) => back).reverse()
+      : guides[way].map(([there]) => there);
+  const heading = (p, q) => {
+    const length = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+    return { x: (q.x - p.x) / length, z: (q.z - p.z) / length };
+  };
+  const distance = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+  // The track under p that runs the way u, null if none within ON meters.
+  const under = (p, u) => {
+    let best = [ON, null];
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++)
+        for (const e of pieces.get(`${Math.floor(p.x / CELL) + i} ${Math.floor(p.z / CELL) + j}`) ??
+          []) {
+          const [vx, vz] = wayOf(e);
+          if (u.x * vx + u.z * vz < 0.985) continue;
+          const a = nodes.get(e.from);
+          const t = Math.min(Math.max((p.x - a.x) * vx + (p.z - a.z) * vz, 0), e.length);
+          const d = Math.hypot(a.x + vx * t - p.x, a.z + vz * t - p.z);
+          if (d < best[0]) best = [d, e];
+        }
+    return best[1];
+  };
+  // Points STEP apart at most from p along the nodes of a way.
+  const spaced = (p, way) => {
+    const points = [];
+    let a = p;
+    for (const b of way.map(at)) {
+      const n = Math.max(1, Math.ceil(distance(a, b) / STEP));
+      for (let k = 1; k <= n; k++)
+        points.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+      a = b;
+    }
+    return points;
+  };
+  // The nodes ahead on the tracks from e on, clear of the points others: id -> [meters, the nodes
+  // there].
+  const ahead = (e, others) => {
+    const clear = (g) =>
+      spaced(at(g.from), [g.to]).every((p) => others.every((o) => distance(o, p) > CLEAR));
+    const found = new Map([[e.to, [0, [e.to]]]]);
+    const queue = [[0, e, [e.to]]];
+    while (queue.length) {
+      queue.sort((p, q) => q[0] - p[0]);
+      const [length, f, way] = queue.pop();
+      for (const g of onwards(f)) {
+        const total = length + g.length;
+        if (total > REACH || total >= (found.get(g.to)?.[0] ?? Infinity) || !clear(g)) continue;
+        found.set(g.to, [total, [...way, g.to]]);
+        queue.push([total, g, [...way, g.to]]);
+      }
+    }
+    return found;
+  };
+  // The points of a curve from p, heading u, to q, heading v.
+  const curve = (p, u, q, v, reach) =>
+    Array.from({ length: TURN - 1 }, (_, k) => {
+      const t = (k + 1) / TURN;
+      const mix = (c) =>
+        (1 - t) ** 3 * p[c] +
+        3 * (1 - t) ** 2 * t * (p[c] + u[c] * reach) +
+        3 * (1 - t) * t * t * (q[c] - v[c] * reach) +
+        t ** 3 * q[c];
+      return { x: mix("x"), z: mix("z") };
+    });
+  // The run a, up to where the run b comes within FORK meters of it, and there onto b: where b runs
+  // the same way over MERGE points; else on along the tracks under both to where these meet, and
+  // back: round a bend TIP meters wide just before.
+  const onto = (a, b, others) => {
+    const nearest = (p) => {
+      const ds = b.map((id) => distance(at(id), p));
+      const d = Math.min(...ds);
+      return [d, ds.indexOf(d)];
+    };
+    const i = a.findIndex((id, k) => k && nearest(at(id))[0] < FORK);
+    if (i < 1) throw new Error("no fork");
+    const j = nearest(at(a[i]))[1];
+    const u = heading(at(a[i - 1]), at(a[i]));
+    const v = heading(at(b[j]), at(b[j + 1]));
+    const { tags } = at(a[i]);
+    const [p, q] = [at(a[i]), at(b[j])];
+    if (u.x * v.x + u.z * v.z > 0) {
+      const far = at(b[j + MERGE]);
+      const points = curve(p, u, far, heading(far, at(b[j + MERGE + 1])), distance(p, far) / 3);
+      return [
+        ...a.slice(0, i + 1),
+        ...points.map((point) => add({ ...point, tags })),
+        ...b.slice(j + MERGE),
+      ];
+    }
+    // From a point of both with a track under it, the shortest way to where these meet.
+    const near = others.filter((o) => distance(o, p) < (BACK + 1) * STEP + REACH);
+    const ways = new Map(); // edge -> ahead
+    const from = (id, before) => {
+      const e = under(at(id), heading(at(before), at(id)));
+      if (e && !ways.has(e)) ways.set(e, ahead(e, near));
+      return ways.get(e) ?? new Map();
+    };
+    const range = Array.from({ length: BACK }, (_, k) => k);
+    const outs = range.map((k) => from(a[i - k], a[i - k - 1]));
+    const homes = range.map((k) => from(b[j + k], b[j + k + 1]));
+    let best = { total: Infinity };
+    for (const m of range)
+      for (const n of range)
+        for (const [id, [d, way]] of outs[m]) {
+          if (!homes[n].has(id)) continue;
+          const [d2, way2] = homes[n].get(id);
+          const total = d + d2 - (m + n) * STEP;
+          if (total < best.total) best = { total, m: i - m, n: j + n, way, way2 };
+        }
+    if (!best.way) {
+      const points = curve(p, u, q, v, (distance(p, q) * 2) / 3);
+      return [
+        ...a.slice(0, i + 1),
+        ...points.map((point) => add({ ...point, tags })),
+        ...b.slice(j),
+      ];
+    }
+    const { m, n, way, way2 } = best;
+    const [out, home] = [spaced(at(a[m]), way), spaced(at(b[n]), way2)];
+    // Up to where they come within TIP meters of each other.
+    const apartOf = (point) => Math.min(...home.map((h) => distance(h, point)));
+    const k = out.findIndex((point) => apartOf(point) < TIP);
+    const tip = out[k];
+    const l = home.findIndex((h) => distance(h, tip) === apartOf(tip));
+    const [there, back] = [out.slice(0, k + 1), home.slice(0, l + 1).reverse()];
+    const points = curve(
+      tip,
+      heading(there.at(-2) ?? at(a[m]), tip),
+      back[0],
+      heading(back[0], back[1] ?? at(b[n])),
+      TIP,
+    );
+    return [
+      ...a.slice(0, m + 1),
+      ...[...there, ...points, ...back].map((point) => add({ ...point, tags })),
+      ...b.slice(n),
+    ];
+  };
+  return config.loops.map(({ ref, vehicles, ways }) => {
+    const runs = ways.map((way) =>
+      way.map(lane).reduce((run, next, k) => {
+        // Beside both, what trains run on the other way.
+        const others = [way[k - 1], way[k]].map((w) => (w[0] === "-" ? w.slice(1) : `-${w}`));
+        return onto(run, next, others.flatMap(lane).map(at));
+      }),
+    );
+    const ring = runs.flatMap((run, k) => [
+      ...run.slice(1, -1),
+      ...turnBack(run, runs[(k + 1) % runs.length]),
+    ]);
+    return { tags: { ref }, ring, vehicles };
+  });
+}
+
 // Cars: round trips through the road network, as many as cover most of it. Each starts on a road
 // not driven yet and goes on at random, mostly straight on and preferring roads not driven yet,
 // until it comes back onto a road it took before: the loop is the trip from there. Loops shorter
@@ -406,7 +760,7 @@ function trips() {
 // known anywhere (all on OSM bridges without a deck).
 function sample(ring) {
   const track = [...ring, ring[0]].map((id, i, all) => {
-    const tags = (i && edge(all[i - 1], id)?.tags) || {};
+    const tags = (i && edge(all[i - 1], id)?.tags) || nodes.get(id).tags || {};
     return { ...nodes.get(id), bridge: onBridge(tags), tunnel: inTunnel(tags) };
   });
   // The right of (fx, fz) is (-fz, fx); the neighbors go round the loop.
@@ -497,7 +851,8 @@ function shareBefore(ring, i) {
 // Each loop with evenly spaced points, about STEP apart.
 const out = [];
 const routesOut = [];
-for (const { tags, ring, share, parts } of KIND === "car" ? trips() : lines()) {
+const loops = { car: trips, train: network }[KIND] ?? lines;
+for (const { tags, ring, share, parts, vehicles } of loops()) {
   const points = sample(ring);
   if (!points) continue;
   const closed = [...points, points[0]];
@@ -524,6 +879,7 @@ for (const { tags, ring, share, parts } of KIND === "car" ? trips() : lines()) {
     count,
     length: round(length),
     share: share && Math.round(share), // meters of roads that are its own (round trips)
+    vehicles, // how many run on it, if not by its length
     // Lines: each one's color and from how many meters along the loop on it runs.
     parts: parts?.map(({ tags, at }) => ({
       ref: tags.ref,

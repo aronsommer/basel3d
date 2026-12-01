@@ -13,7 +13,7 @@ import {
   lampUniforms,
 } from "./lamps.js";
 import { BUS, ROAD, SIGN, STROKES, TRAINS, articulatedBus, signOf, trams } from "./vehicles.js";
-import { checkLines } from "./lines.js";
+import { LIFT, checkLines } from "./lines.js";
 
 export const CELL = 20; // meters of the grids of the traffic's car points
 export const cell = (x, z) => (Math.floor(x / CELL) + 1000) * 4096 + Math.floor(z / CELL) + 1000;
@@ -34,9 +34,9 @@ export const carCell = (x, z) =>
 // point every ALONG up to LOOK ahead and at most SIDE beside it, so nothing that joins its path
 // (at a switch or crossing) is missed.
 // Those on the parallel way of the other direction pass; those ahead and at crossings block.
-// Trams and trains go first: they wait only for each other, cars and buses for all. Every path is a
-// closed loop that its vehicles run round forever, about SPACING apart (round trips of cars by their
-// share of the roads, so shared roads are not more crowded); on a route marked every, its VARIANTS
+// Trams and trains go first: trains wait only for trains, trams for both, cars and buses for all.
+// Every path is a closed loop that its vehicles run round forever, about SPACING apart (round trips
+// of cars by their share of the roads, so shared roads are not more crowded); on a route marked every, its VARIANTS
 // in turn (at least one of each: kinds of tram, train and articulated bus, models of ROAD), not by
 // chance.
 // Trams, buses and cars show a brake light waiting and blink where their path turns by more than
@@ -78,11 +78,11 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       HALF: 1.5,
       EYE: 2.6,
       models: () => TRAINS.map(({ shape }) => shape()),
-      // S-Bahn trains, on the lines of others than SBB GmbH a quarter freight trains (on a route
-      // marked every, in turn, the second two without graffiti).
+      // S-Bahn trains, a quarter freight trains (on a route marked every, in turn, the second two
+      // without graffiti).
       VARIANTS: 4,
-      variant: ({ operator, every }, r, k) => {
-        const model = (every ? k % 2 : operator !== "SBB GmbH" && r < 0.25) ? 1 : 0;
+      variant: ({ every }, r, k) => {
+        const model = (every ? k % 2 : r < 0.25) ? 1 : 0;
         const { lengths, short = lengths, height, engine, colors } = TRAINS[model];
         return {
           ...{ model, length: lengths[0], lengths: every ? short : lengths, height },
@@ -161,7 +161,20 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   const MAX_WIDER = 1.4;
 
   const lines = routes.map(
-    ({ ref, start, count, length, share, operator, parts, every, fronts, speed, look }) => ({
+    ({
+      ref,
+      start,
+      count,
+      length,
+      share,
+      operator,
+      parts,
+      every,
+      fronts,
+      speed,
+      look,
+      vehicles,
+    }) => ({
       start,
       count,
       operator,
@@ -169,6 +182,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       fronts, // where its vehicles start, else evenly
       speed: speed ?? SPEED,
       look: look ?? LOOK, // meters its vehicles look ahead
+      vehicles, // how many, evenly, never in each other's way (tools/paths.mjs), else by its share
       ref,
       length,
       share: share ?? length,
@@ -218,7 +232,8 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   const spot = new THREE.Vector3();
   const vehicles = [];
   for (const line of lines) {
-    const n = Math.max(line.every ? VARIANTS : 1, Math.round(line.share / SPACING));
+    const n =
+      line.vehicles ?? Math.max(line.every ? VARIANTS : 1, Math.round(line.share / SPACING));
     for (let k = 0; k < n; k++) {
       const {
         length,
@@ -358,19 +373,49 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     return createGlows(mesh, CARS, [2, 0.15 / height, 0.5, 0.5 + 9 / length]);
   });
 
-  // The loops 3 m above the ground, one line segment per pair of points, each part of a loop on
+  // The loops, LIFT meters up, one line segment per pair of points, each part of a loop on
   // its own (part.lines), for trams in the line's color.
   const routeLines = new THREE.Group();
+  // Whether the point k of line lies on a way drawn already, along it, either way, at one of the
+  // points passed (cell of 4 m → [line, k, x, y, z, way x, z], …), so each is one line.
+  const drawn = (passed, line, k) => {
+    const [i, j] = [k % line.count, (k + 1) % line.count].map((n) => 3 * (line.start + n));
+    const [x, y, z] = points.subarray(i, i + 3);
+    const length = Math.hypot(points[j] - x, points[j + 2] - z) || 1;
+    const [ux, uz] = [(points[j] - x) / length, (points[j + 2] - z) / length];
+    const [cx, cz] = [Math.floor(x / 4), Math.floor(z / 4)];
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++)
+        for (const [l, n, px, py, pz, vx, vz] of passed.get(`${cx + a} ${cz + b}`) ?? []) {
+          const [ox, oz] = [x - px, z - pz];
+          if ((l === line && k - n < 4) || Math.abs(y - py) > 3) continue;
+          if (Math.abs(ux * vx + uz * vz) < 0.998) continue; // crossing it
+          if (Math.abs(ox * vz - oz * vx) < 0.3 && Math.abs(ox * vx + oz * vz) < 4) return true;
+        }
+    const key = `${cx} ${cz}`;
+    if (!passed.has(key)) passed.set(key, []);
+    passed.get(key).push([line, k, x, y, z, ux, uz]);
+    return false;
+  };
+  const JOIN = 3; // points
+  const all = new Map();
   for (const line of lines)
     line.parts.forEach((part, p) => {
       const next = line.parts[p + 1];
       const end = next ? Math.ceil(next.from / line.step) : line.count;
+      const passed = kind === "tram" ? new Map() : all; // each tram line is shown on its own
       const vertices = [];
-      for (let k = Math.ceil(part.from / line.step); k < end; k++)
+      const first = Math.ceil(part.from / line.step);
+      const on = Array.from({ length: end + 1 - first }, (_, n) => drawn(passed, line, first + n));
+      for (let k = first; k < end; k++) {
+        // Where it leaves another or comes onto it, a little of both.
+        if (on.slice(Math.max(0, k - first - JOIN), k - first + 2 + JOIN).every(Boolean)) continue;
         for (const j of [line.start + k, line.start + ((k + 1) % line.count)])
-          vertices.push(points[3 * j], points[3 * j + 1] + 3, points[3 * j + 2]);
+          vertices.push(points[3 * j], points[3 * j + 1] + LIFT, points[3 * j + 2]);
+      }
+      if (!vertices.length) return;
       const color = kind === "tram" ? part.color : undefined;
-      part.lines = Object.assign(checkLines(vertices, color), { name: part.ref });
+      part.lines = Object.assign(checkLines(vertices, color, kind), { name: part.ref });
       routeLines.add(part.lines);
     });
   routeLines.visible = false;
@@ -396,7 +441,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   const first = blockers.length;
   blockers.push(...vehicles.map(() => -1));
   traffic.halves.push(...vehicles.map(() => HALF));
-  const rail = kind === "tram" || kind === "train" ? 1 : 0;
+  const rail = { tram: 1, train: 2 }[kind] ?? 0;
   const stretches = Math.ceil((SPEED * WARN) / STRETCH);
   const stretch = (SPEED * WARN) / stretches; // meters
   // Each vehicle's points among the traffic's, POINTS from base + v * POINTS on: its stretches'
@@ -616,17 +661,22 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   // Moves each vehicle that waits for none, but those on the museum's round while held; one over a
   // gap, even a waiting one, vanishes.
   let held = false;
+  const go = (vehicle, dt) => {
+    vehicle.d = (vehicle.d + vehicle.line.speed * dt) % vehicle.line.length;
+  };
   const move = (dt) => {
     flashing = false;
     vehicles.forEach((vehicle, v) => {
       if (vehicle.away !== undefined) {
         vehicle.away -= dt;
-        if (vehicle.away > 0 || overGap(vehicle, vehicle.start)) return;
+        // Where it would be by now, or back at its start.
+        if (vehicle.line.vehicles) go(vehicle, dt);
+        const back = vehicle.line.vehicles ? vehicle.d : vehicle.start;
+        if (vehicle.away > 0 || overGap(vehicle, back)) return;
         vehicle.away = undefined;
-        vehicle.d = vehicle.start;
+        vehicle.d = back;
       } else if (overGap(vehicle, vehicle.d)) vehicle.away = BACK;
-      else if (blockers[first + v] < 0 && !(held && vehicle.line.ref === "Museum"))
-        vehicle.d = (vehicle.d + vehicle.line.speed * dt) % vehicle.line.length;
+      else if (blockers[first + v] < 0 && !(held && vehicle.line.ref === "Museum")) go(vehicle, dt);
       signal(vehicle, blockers[first + v] >= 0, dt);
       if (NUMBERED) number(vehicle);
     });

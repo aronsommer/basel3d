@@ -14,7 +14,7 @@
 // copies one such line and pins its spot with a mark without a number, "Coordinates copied" above
 // it ("Release to copy" while a finger is held), until the next press.
 import { copy } from "./copy.js";
-import { checkLines } from "./lines.js";
+import { LIFT, checkLines } from "./lines.js";
 
 const PANEL_KEY = "basel3d.pointsPanel"; // "1" (on) or "0"
 const POINTS_KEY = "basel3d.points"; // the marks' lines, as Copy points copies them
@@ -131,7 +131,7 @@ export function createPoints(pointAt, toText, fromText, onScreen, show, overlay,
       route = checkLines(
         points.slice(1).flatMap(({ point: b }, i) => {
           const a = points[i].point;
-          return [a.x, a.y, a.z, b.x, b.y, b.z];
+          return [a.x, a.y + LIFT, a.z, b.x, b.y + LIFT, b.z];
         }),
       );
       overlay.add(route);

@@ -5,11 +5,13 @@
 // work to the GPU) and the wait for the GPU to finish, timed every SAMPLE-th frame only, so the
 // others run as usual; the triangles drawn and the draw calls. Below, a button steps through the
 // SCALES of the resolution; a box per part hides and shows it, to see what it costs; then "Aerial"
-// shows the aerial photo as the ground, "Riders" and "Axes" (src/axes.js). "Tools" holds the click
-// modes Transform (src/placer.js), Graffiti and God mode. All of it lives here, the menu entry in
-// index.html and the styles in style.css (#dev-box, #dev), so it can be taken out whole (but
-// godAt, showRiders, src/sprayer.js, src/placer.js and src/axes.js).
+// shows the aerial photo as the ground, "Riders", "Axes" (src/axes.js) and "Arrows" (src/lines.js,
+// which way what moves along the menu's lines goes). "Tools" holds the click modes Transform
+// (src/placer.js), Graffiti and God mode. All of it lives here, the menu entry in index.html and
+// the styles in style.css (#dev-box, #dev), so it can be taken out whole (but
+// godAt, showRiders, src/sprayer.js, src/placer.js, src/axes.js and src/lines.js's showArrows).
 import { copy } from "./copy.js";
+import { showArrows } from "./lines.js";
 
 const KEY = "basel3d.devPanel"; // "1" (on) or "0"
 const SAMPLE = 5;
@@ -104,6 +106,7 @@ export function createDev(renderer, render, parts, aerial, god, riders, axes, gr
   };
   const riding = toggle("Riders", riders);
   const showingAxes = toggle("Axes", axes);
+  const showingArrows = toggle("Arrows", showArrows);
   page = pages.Tools;
   placer.mount(page, unticked);
   // What a click in the scene does, one at a time.
@@ -152,6 +155,7 @@ export function createDev(renderer, render, parts, aerial, god, riders, axes, gr
     for (const input of boxes) input.checked = true;
     riders((riding.checked = false));
     axes((showingAxes.checked = false));
+    showArrows((showingArrows.checked = false));
     choose(0);
     rescale(0);
     [frames, timed, cpu, gpu, since, fresh] = [0, 0, 0, 0, performance.now(), true];

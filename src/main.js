@@ -69,7 +69,7 @@ import HOUSE_NUMBERS from "./houses-data.js";
 import { createAxes } from "./axes.js";
 import { TIP, createPoints, moveMark } from "./points.js";
 import { LV95, fromWGS84, toWGS84 } from "./geo.js";
-import { MAGENTA, checkLines } from "./lines.js";
+import { LIFT, MAGENTA, checkLines } from "./lines.js";
 import { highlightShader } from "./highlight.js";
 import { riders } from "./riders.js";
 import { createShips } from "./ships.js";
@@ -1179,7 +1179,7 @@ function fieldAt(x, y) {
 const pedestrians = [swimmers.people, walkers.members];
 // Their loops in the layer "Walks", on the bridge or ground.
 kindLines.walk = Object.assign(
-  checkLines(walkers.stretches.flatMap(([x, z]) => [x, walkGround(x, z, Infinity) + 0.3, z])),
+  checkLines(walkers.stretches.flatMap(([x, z]) => [x, walkGround(x, z, Infinity) + LIFT, z])),
   { visible: false },
 );
 overlay.add(kindLines.walk);
@@ -1191,8 +1191,10 @@ const wayLines = (points, closed) =>
       points
         .slice(0, closed ? points.length : -1)
         .flatMap((a, i) =>
-          [a, points[(i + 1) % points.length]].flatMap(([x, z]) => [x, heightAt(x, z) + 0.3, z]),
+          [a, points[(i + 1) % points.length]].flatMap(([x, z]) => [x, heightAt(x, z) + LIFT, z]),
         ),
+      undefined,
+      closed && "swim", // the swimmers' round, one way
     ),
     { visible: false },
   );
