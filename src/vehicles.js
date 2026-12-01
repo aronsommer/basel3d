@@ -61,8 +61,9 @@ const outline = (points, width, color, only) =>
 
 const DARK = 0x2a2d30; // skirts, bogies, tires, pantographs
 const GLASS = 0x1f2a30;
-const LIGHT = 0xdadcd6; // roofs, tinted as the body; rims of lorries and buses
+const LIGHT = 0xdadcd6; // roofs, tinted as the body; rims of lorries
 const SILVER = 0xb8bcc2; // rims
+export const BVB_GREEN = 0x00843d; // trams and buses
 
 // The bellows from a car's front to the back of the one ahead, gap further on, half wide to either
 // side: with ribs a little out of it.
@@ -409,64 +410,67 @@ export const ROAD = [
         ],
       ),
   },
-  // A bus: a window band, a door on the right, a destination display and a box on the roof.
-  {
-    share: 0.04,
-    length: 12,
-    colors: [0x2e8b3a],
-    shape: () =>
-      road(
-        12,
-        2.55,
-        0.5,
-        LIGHT,
-        [3.6, -2.9],
-        [0.6, 0.75],
-        [
-          block(-1.27, 0.35, -6, 1.27, 2.95, 6, 0xffffff),
-          block(-1.29, 1.3, -5.6, 1.29, 2.5, 5.4, GLASS, 5),
-          block(-1.15, 1, 5.99, 1.15, 2.6, 6.02, GLASS, 5),
-          ...[4.6, -0.2].map((z) => block(1.2, 0.4, z, 1.29, 2.5, z + 0.8, GLASS, 5)),
-          block(-0.8, 2.95, -4, 0.8, 3.15, -1, LIGHT),
-          block(-0.9, 2.65, 6, 0.9, 2.85, 6.03, 0xffb000, 3),
-        ],
-      ),
-  },
+  // A bus, as the double-articulated one but in one part.
+  { share: 0.04, length: 12, colors: [0xffffff], shape: bus },
 ];
 
-// The double-articulated bus of line 50: its cars' lengths and the gaps between them, in meters.
-export const BUS = { lengths: [9.8, 5.6, 5.6], gap: 1.5 };
-// Its cars in meters but length 1 along +z, untinted: green above and below a black window band with
-// a white line under it, gray bellows between; the first with a black rounded front framed in white,
-// its line's display, two axles; the others with one each, the last with a back window.
-export function doubleBus() {
-  const [w, GREEN, BLACK, WHITE] = [1.275, 0x12964f, 0x14181c, 0xf4f4f2];
-  const [first, rest] = BUS.lengths;
-  // A pair of wheels at z meters from a car's middle, length long, of the cars only.
-  const axle = (z, length, only) => {
-    const disc = (r, wide, color) =>
-      piece(
-        new THREE.CylinderGeometry(r, r, wide, 10).rotateZ(Math.PI / 2).scale(1, 1, 1 / length),
-        color,
-        [0, 0.48, z / length],
-        only,
-      );
-    return [disc(0.48, 2 * w + 0.04, DARK), disc(0.28, 2 * w + 0.06, 0xb8bcc2)];
-  };
-  // A door at z meters on the right, down to the skirt.
-  const door = (z, length, only) =>
-    block(-w - 0.015, 0.42, (z - 0.6) / length, 0.1 - w, 2.4, (z + 0.6) / length, 0x1e2429, only);
+// Half a bus's width and its wheels' radius, in meters.
+const [BUS_HALF, BUS_WHEEL] = [1.275, 0.48];
+const WHITE = 0xf4f4f2;
+// Of a bus's car length long, at z meters from its middle, of the cars only: a pair of wheels.
+function busAxle(z, length, only) {
+  const disc = (r, wide, color) =>
+    piece(
+      new THREE.CylinderGeometry(r, r, wide, 10).rotateZ(Math.PI / 2).scale(1, 1, 1 / length),
+      color,
+      [0, BUS_WHEEL, z / length],
+      only,
+    );
+  return [disc(BUS_WHEEL, 2 * BUS_HALF + 0.04, DARK), disc(0.28, 2 * BUS_HALF + 0.06, SILVER)];
+}
+// A door on the right, down to the skirt.
+const busDoor = (z, length, only) =>
+  block(
+    -BUS_HALF - 0.015,
+    0.42,
+    (z - 0.6) / length,
+    0.1 - BUS_HALF,
+    2.4,
+    (z + 0.6) / length,
+    0x1e2429,
+    only,
+  );
+// The same framed in white.
+function framedDoor(z, length, only) {
+  const bar = (y, z0, z1) =>
+    block(-BUS_HALF - 0.03, y, (z + z0) / length, -BUS_HALF, 2.48, (z + z1) / length, WHITE, only);
+  return [
+    busDoor(z, length, only),
+    bar(0.42, -0.68, -0.6),
+    bar(0.42, 0.6, 0.68),
+    bar(2.4, -0.6, 0.6),
+  ];
+}
+// The first car's display on the right, from z meters on.
+const busSign = (z, length) =>
+  block(-BUS_HALF - 0.015, 2.28, z / length, -BUS_HALF, 2.48, (z + 0.4) / length, 0xff8a10, 3);
+// A bus's cars in meters but length 1 along +z, untinted, the first and the last this long: green
+// above and below a black window band with a white line under it; the first with a black rounded
+// front framed in white, its line's display there; the last with a back window.
+function busBody(first, last) {
+  const [w, BLACK] = [BUS_HALF, 0x14181c];
   const nose = (meters) => 0.5 + meters / first;
-  return mergeGeometries([
+  const tail = -0.5 - 0.028 / last;
+  return [
     block(0.1 - w, 0.22, -0.49, w - 0.1, 0.4, 0.49, DARK),
-    block(-w, 0.35, -0.5, w, 1.15, 0.5, GREEN),
+    block(-w, 0.35, -0.5, w, 1.15, 0.5, BVB_GREEN),
     block(-w, 1.15, -0.5, w, 2.6, 0.5, BLACK),
     block(-w - 0.01, 1.13, -0.5, w + 0.01, 1.21, 0.5, WHITE),
-    block(-w, 2.6, -0.5, w, 2.95, 0.5, GREEN),
-    block(0.15 - w, 2.95, -0.5, w - 0.15, 3.12, 0.5, GREEN),
-    block(0.5 - w, 3.12, -0.35, w - 0.5, 3.28, 0.35, 0x0f7f43),
+    block(-w, 2.6, -0.5, w, 2.95, 0.5, BVB_GREEN),
+    block(0.15 - w, 2.95, -0.5, w - 0.15, 3.12, 0.5, BVB_GREEN),
+    block(0.5 - w, 3.12, -0.35, w - 0.5, 3.28, 0.35, 0x006f33),
     // The front.
-    block(0.06 - w, 0.35, 0.5, w - 0.06, 1.05, nose(0.28), GREEN, 1),
+    block(0.06 - w, 0.35, 0.5, w - 0.06, 1.05, nose(0.28), BVB_GREEN, 1),
     block(0.04 - w, 1.05, 0.5, w - 0.04, 2.98, nose(0.22), BLACK, 1),
     block(0.25 - w, 2.6, 0.5, w - 0.25, 3.1, nose(0.1), BLACK, 1),
     ...[-1, 1].map((s) =>
@@ -474,20 +478,45 @@ export function doubleBus() {
     ),
     block(0.12 - w, 1.03, 0.5, w - 0.12, 1.1, nose(0.3), WHITE, 1),
     block(-0.95, 2.48, 0.5, 0.95, 2.8, nose(0.235), 0xff8a10, 3), // its display
-    block(-w - 0.015, 2.28, nose(-1.5), -w, 2.48, nose(-1.1), 0xff8a10, 3),
     ...pair(HEADS, w - 0.68, w - 0.26, 0.62, 0.74, nose(0.28), nose(0.3)),
     ...pair(BLINKERS, w - 0.26, w - 0.1, 0.62, 0.74, nose(0.28), nose(0.3)),
-    ...axle(3, first, 1),
-    ...axle(-3.4, first, 1),
-    ...[4.1, 0.6].map((z) => door(z, first, 1)),
+    // The back.
+    block(0.15 - w, 1.2, tail, w - 0.15, 2.5, -0.5, GLASS, 2),
+    ...pair(TAILS, w - 0.46, w - 0.24, 0.7, 0.95, tail, -0.5),
+    ...pair(BLINKERS, w - 0.24, w - 0.1, 0.7, 0.95, tail, -0.5),
+  ];
+}
+// The bus in one part: 12 m long with its front (0.3 m).
+function bus() {
+  const [length, w] = [11.7, BUS_HALF];
+  return mergeGeometries([
+    ...busBody(length, length),
+    ...[3.95, -2.75].flatMap((z) => busAxle(z, length, 0)),
+    busSign(4, length),
+    busDoor(5.05, length, 0),
+    ...[-0.9, -4].flatMap((z) => framedDoor(z, length, 0)),
+    block(-w, 1.1, -5.86 / length, w, 1.21, -5.8 / length, BVB_GREEN), // over the white line's end
+  ])
+    .translate(0, 0, -0.15 / length)
+    .scale(1, 1, length / 12);
+}
+
+// The double-articulated bus of line 50: its cars' lengths and the gaps between them, in meters.
+export const BUS = { lengths: [9.8, 5.6, 5.6], gap: 1.5 };
+// Its cars (busBody), gray bellows between; the first with two axles, the others with one each.
+export function doubleBus() {
+  const [first, rest] = BUS.lengths;
+  return mergeGeometries([
+    ...busBody(first, rest),
+    ...[3, -3.4].flatMap((z) => busAxle(z, first, 1)),
+    busDoor(4.1, first, 1),
+    ...framedDoor(0.6, first, 1),
+    busSign(3.4, first),
     // The middle one, the last one.
-    ...axle(-1.5, rest, 9),
-    door(0.6, rest, 9),
-    ...axle(0.2, rest, 2),
-    door(1.8, rest, 2),
-    block(0.15 - w, 1.2, -0.505, w - 0.15, 2.5, -0.5, GLASS, 2),
-    ...pair(TAILS, w - 0.46, w - 0.24, 0.7, 0.95, -0.505, -0.5),
-    ...pair(BLINKERS, w - 0.24, w - 0.1, 0.7, 0.95, -0.505, -0.5),
-    ...bellows(w - 0.04, 0.4, 2.98, BUS.gap / rest, 0x9a9ea3, 0x84898f),
+    ...busAxle(-1.5, rest, 9),
+    ...framedDoor(0.6, rest, 9),
+    ...busAxle(0.2, rest, 2),
+    ...framedDoor(1.8, rest, 2),
+    ...bellows(BUS_HALF - 0.04, 0.4, 2.98, BUS.gap / rest, 0x9a9ea3, 0x84898f),
   ]);
 }

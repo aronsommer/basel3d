@@ -12,7 +12,7 @@ import {
   createGlows,
   lampUniforms,
 } from "./lamps.js";
-import { BUS, ROAD, doubleBus, trainCar, tramCar } from "./vehicles.js";
+import { BUS, BVB_GREEN, ROAD, doubleBus, trainCar, tramCar } from "./vehicles.js";
 import { checkLines } from "./lines.js";
 
 export const CELL = 20; // meters of the grids of the traffic's car points
@@ -60,7 +60,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       variant: ({ operator, every }, _, k) => ({
         length: 8,
         height: 3,
-        color: (every ? k % 2 : operator === "BLT") ? 0xf2c400 : 0x2e8b3a,
+        color: (every ? k % 2 : operator === "BLT") ? 0xf2c400 : BVB_GREEN,
       }),
     },
     train: {
