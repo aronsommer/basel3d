@@ -115,6 +115,30 @@ const [CHAT_CHANCE, JOIN_CHANCE, LEAVE] = [0.08, 0.3, 1 / 120];
 const CHAT = [8, 20];
 const [MET, SPARE, MOST, DRIFT] = [40, 30, 4, 1];
 
+// A party of each kind (PARTIES), standing side by side, apart meters, facing south, for the showroom.
+export function createParties({ people, dogs }, apart) {
+  const group = new THREE.Group();
+  const members = Object.values(PARTIES).flatMap((party, n) =>
+    party.map(({ look: k = 0, wear, body, at = [0, 0], up = 0, size = 1, poses }) => {
+      const look = k === "dog" ? dogs[n % dogs.length] : people[(n + k) % people.length];
+      body ??= k === "dog" ? "dog" : look.body;
+      // Facing south its right is west.
+      const place = [n * apart - at[0], up, at[1]];
+      return { body, look: { ...look, ...wear }, pose: poses?.[1] ?? "stand", place, size };
+    }),
+  );
+  for (const [body, list] of Map.groupBy(members, (m) => m.body)) {
+    const crowd = createCrowd(body, list.length, false);
+    list.forEach(({ look, pose, place, size }, i) => {
+      crowd.dress(i, look, pose);
+      crowd.place(i, ...place, 0, i, size);
+    });
+    crowd.mesh.frustumCulled = false; // limbs move beyond it
+    group.add(crowd.mesh);
+  }
+  return group;
+}
+
 // buffer: walks.bin; x0, z0: the scene point of the area's north-west corner; people: looks in
 // turn (bodies "man" and "woman"), the children's too; dogs: theirs in turn; ground(x, z, y): the
 // height walked on there, from near y, the highest there for y = Infinity, where one appears;

@@ -42,6 +42,8 @@ import {
   toggle as toggleMuseum,
   variantOf,
 } from "./museum.js";
+import { cluster, flock, inPlace, lineup } from "./lineups.js";
+import { ZONES } from "./sections.js";
 import { createShowroom } from "./showroom.js";
 import { createStation } from "./station.js";
 import { createFireStation } from "./firestation.js";
@@ -52,7 +54,7 @@ import { createSpace } from "./space.js";
 import { createSky } from "./sky.js";
 import { createDaylight } from "./daylight.js";
 import { dodge, mix, peopleTime } from "./people.js";
-import { createWalkers } from "./walkers.js";
+import { createParties, createWalkers } from "./walkers.js";
 import {
   STYLES,
   WHOLE_CARS,
@@ -1378,6 +1380,7 @@ const chance = (v, salt) => (Math.abs(Math.sin(v * 12.9898 + salt)) * 43758.5453
 // the left its left one; off, they go on in their own. The whole tram keeps its own.
 const TEST = 3; // seconds
 let testGraffiti = () => {};
+let graffiti = null; // for the showroom, once the fonts are there (below)
 let graffitiMeshes = []; // every graffito's but the whole cars' (createGraffiti), for src/sprayer.js
 load(
   ["CherryBombOne.woff2", "Rocker.woff2", "Honk.woff2", "Lacquer.woff2", "CraftyGirls.woff2"],
@@ -1515,30 +1518,60 @@ load(
     mesh.material.dispose();
     mesh.material = material;
   };
-  let testing = null; // while on, a token of its own, so an earlier round stops
-  testGraffiti = async (label) => {
-    const token = (testing = testing ? null : {});
-    label.material.color.set(token ? MAGENTA : 0xffffff);
-    MOVER_KINDS.forEach((kind, i) => WHOLE_CARS[kind] && movers[i].hold(!!token));
-    if (!token) return tests.forEach(free);
-    for (let round = 0; testing === token; round++) {
-      for (const part of tests) {
-        if (testing !== token) return;
+  // While on(), each of parts ({ test: { kind, j, s }, length, height, mesh, material }) takes the next
+  // of its kind's texts every TEST seconds.
+  async function rounds(parts, on) {
+    for (let round = 0; on(); round++) {
+      for (const part of parts) {
+        if (!on()) break;
         const { kind, j, s } = part.test;
         const { texts, styles } = pools[kind];
         const style = styles[(2 * j + (s > 0 ? 0 : 1)) % styles.length];
         const look = { ...style, text: texts[round % texts.length] };
         const [material] = await wholeCar(look, part.length, part.height);
-        if (testing !== token) {
+        if (!on()) {
           material.map.dispose();
           material.dispose();
-          return;
+          break;
         }
         free(part);
         part.mesh.material = material;
       }
-      await task(TEST * 1000);
+      if (on()) await task(TEST * 1000);
     }
+  }
+  // For the showroom: wear(kind, sample): its whole cars on a sample (src/movers.js), a promise of
+  // its parts; start(them, on): the test of them, stop(them): ends it.
+  graffiti = {
+    async wear(kind, { side: [length, height], wears, coat }) {
+      const own = [];
+      const designs = WHOLE_CARS[kind];
+      for (const [index, { right, left }] of designs.entries())
+        for (const [s, piece] of [
+          [1, right],
+          [-1, left],
+        ]) {
+          const c = movers[MOVER_KINDS.indexOf(kind)].cars - 1 - index;
+          if (!piece || !wears(c)) continue;
+          const paint = `${index} ${s} ${length} ${height} ${piece.text} 0`;
+          const look = { text: piece.text, ...STYLES[piece.style - 1].look };
+          if (!painted.has(paint)) painted.set(paint, (await wholeCar(look, length, height))[0]);
+          const material = painted.get(paint);
+          const mesh = coat(material, c, s);
+          own.push({ test: { kind, j: index, s }, length, height, material, mesh });
+        }
+      return own;
+    },
+    start: async (list, on) => rounds((await Promise.all(list)).flat(), on),
+    stop: async (list) => (await Promise.all(list)).flat().forEach(free),
+  };
+  let testing = null; // while on, a token of its own, so an earlier round stops
+  testGraffiti = async (label) => {
+    const token = (testing = testing ? null : {});
+    label.material.color.set(token ? MAGENTA : 0xffffff);
+    MOVER_KINDS.forEach((kind, i) => WHOLE_CARS[kind] && movers[i].hold(!!token));
+    if (token) rounds(tests, () => testing === token);
+    else tests.forEach(free);
   };
 });
 // The Elisabethenkirche, dressed in the rainbow's stripes from its foot to its spire's tip.
@@ -2531,27 +2564,16 @@ function checkMuseum() {
     if (!objects.some(({ position: { x, z } }) => atMuseum(x, z)))
       console.warn("Not in the museum (src/museum.js):", objects[0]);
 }
-// The showroom (src/showroom.js), "Showroom" in the menu: some of the city's exhibits, by variant,
-// one of its figures at a time, of the traffic one of each kind, by number in sections. Meanwhile the city waits.
-const SHOWN = `L1 L2 S2 A1 A3 A5 V1 V2 V3 V4 V5 V6 V7 V8 V9 V10 V11 V12 V15 V16 V17 V18 V19 V20
-  T1 T2 T3 T6`.split(/\s+/);
-const SECTIONS = [
-  ["Landmarks", /^L/],
-  ["Scenes", /^S/],
-  ["Animals", /^A/],
-  ["Vehicles", /^V/],
-  ["Cars and lorries", /^T1-[1-6]$/],
-  ["Buses", /^(T1-7|T6-.*)$/],
-  ["Trams", /^T2/],
-  ["Trains", /^T3/],
-];
-const TRAFFIC = { T1: "car", T2: "tram", T3: "train", T6: "bus" };
-const AFLOAT = /^(L2|A3|V15|V16|V17)$/; // on water
-// On the ground, in the city higher or lower by how big they were made from afar (boost).
-const GROUNDED = /^V(1|2|3|4|5|6|7|9|10|11|18|19|20)$/;
-const samples = {}; // by id, made once
+// The showroom (src/showroom.js), "Showroom" in the menu: all of the catalog by number, in the zones of
+// src/sections.js; of what has places in the city each of them, else one. Meanwhile the city waits.
 // Meters the sea serpent's sway takes it to either side.
 const SERPENT_SWAY = 25;
+// On the ground, in the city higher or lower by how big they were made from afar (boost).
+const GROUNDED = /^(V([1-7]|9|10|11|18|19|20))$/;
+const TURNED = /^(A3|L1)$/; // no heading of their places, they are turned themselves
+const ON_SLOPE = /^(A1|S1|S2)$/; // each on the ground under it
+const once = new Map(); // what is made for the showroom, by key
+const madeOnce = (key, make) => once.get(key) ?? once.set(key, make()).get(key);
 // The ground under a figure's people or animals: its slope and y at the figure's place, so that none
 // is below it.
 function groundOf(object) {
@@ -2576,38 +2598,273 @@ function groundOf(object) {
   const over = at.map(([ax, az, h]) => h - slope[0] * (ax - x) - slope[1] * (az - z));
   return { slope, y: Math.min(...over) };
 }
-// A number's figures in the city, but none roaming all over its wood.
+// A number's figures in the city.
 const figuresOf = (number) =>
-  figures.filter(
-    ({ number: own, tag, place }) => own === number && tag.endsWith(" city") && !place?.roam,
-  );
-function exhibitsOfKind(id) {
-  const { name } = CATALOG[id];
-  const color = AFLOAT.test(id) ? 0x6fa3bf : id === "A1" ? 0x8fae7a : 0x7d858c;
-  if (id in TRAFFIC) {
-    samples[id] ??= movers[MOVER_KINDS.indexOf(TRAFFIC[id])].samples();
-    return samples[id].map((object, k) => ({
-      ...{ number: `${id}-${k + 1}`, name: name[k], color },
-      copies: [{ object, x: 0, y: 0, z: 0, heading: 0 }],
-    }));
+  figures.filter(({ number: own, tag }) => own === number && tag.endsWith(" city"));
+// An object's place and turn in the scene, without its size.
+const [seen, spun, scaled] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()];
+const frameOf = (object) => (out) => {
+  object.updateWorldMatrix(true, false, true); // the ships' are not seen as changed
+  object.matrixWorld.decompose(seen, spun, scaled);
+  return out.compose(seen, spun, scaled.setScalar(1));
+};
+// What moves by itself, drawn as it is, wherever it is: grounded as given.
+const moving = (object, grounded = false) => ({ object, frame: frameOf(object), grounded });
+// Where an instance is and the way it is turned.
+const instance = (mesh, i) => {
+  const matrix = new THREE.Matrix4();
+  mesh.getMatrixAt(i, matrix);
+  const [x, y, z] = matrix.elements.slice(12);
+  return { x, y, z, heading: Math.atan2(matrix.elements[8], matrix.elements[10]) };
+};
+// Whether the cranes' loads are shown, their boxes after the trolley, the rope and the hook.
+function craneLoads(on) {
+  for (const { group } of cranes.cranes) {
+    const boxes = group.children[2];
+    boxes.count = on ? boxes.instanceMatrix.count : 3;
   }
-  return numbersOf(id).flatMap(([number]) => {
-    const list = figuresOf(number);
-    if (!list.length) return [];
-    const { group = name } = list[0].place;
-    const copies = list.map(({ place, object }) => {
-      const { x, y, z } = object.position;
-      return {
-        ...{ object, x, y, z, heading: object.rotation.y },
-        around: id === "A1" && animals.rings.get(place),
-        room: id === "A3" ? SERPENT_SWAY : 0,
-        grounded: GROUNDED.test(id),
-        ...(["A1", "S2"].includes(id) && groundOf(object)),
-      };
+}
+// The copies (src/showroom.js) of kinds with figures not shown as they stand: from a figure.
+const NEARER = 0.12; // times as far apart
+const COPIES = {
+  // One beside the other, their places too far apart.
+  S3: (figure) => inRow(figure, 10, 1.4, 30),
+  S4: (figure) => inRow(figure, 8, 1.4, 30),
+  // Flying round its place, NEARER together.
+  A4({ inner, place }) {
+    const { x, z } = place;
+    const y = heightAt(x, z);
+    const [mesh] = inner.children;
+    const object = madeOnce(mesh, () => flock(mesh, new THREE.Vector3(x, y, z), NEARER, 1));
+    const around = [0, 0, 100 * NEARER];
+    return { object, x: 0, y: 0, z: 0, around, look: { x, y: y + 50, z, far: 220 } };
+  },
+  // The sisters riding in place, wherever they are.
+  S6({ inner }) {
+    const object = madeOnce("S6", () => inPlace(inner.children, 2));
+    const girl = () => inner.children[0].getWorldPosition(seen);
+    const look = {
+      far: 12,
+      get x() {
+        return girl().x;
+      },
+      get y() {
+        return girl().y;
+      },
+      get z() {
+        return girl().z;
+      },
+    };
+    return { object, x: 0, y: 0, z: 0, look };
+  },
+  // Marching on, its middle and way as its place.
+  S8({ inner, object }) {
+    const [crowd] = inner.children;
+    const one = new THREE.Matrix4();
+    return {
+      object,
+      frame(out) {
+        const sum = [0, 0, 0, 0]; // x, z of its members and their ways
+        inner.updateWorldMatrix(true, false, true);
+        for (let i = 0; i < crowd.count; i++) {
+          crowd.getMatrixAt(i, one);
+          const { elements: e } = one.premultiply(inner.matrixWorld);
+          [e[12], e[14], e[8], e[10]].forEach((v, k) => (sum[k] += v));
+        }
+        const [x, z] = sum.map((v) => v / crowd.count);
+        return out.makeRotationY(Math.atan2(sum[2], sum[3])).setPosition(x, heightAt(x, z), z);
+      },
+    };
+  },
+  S7({ object }) {
+    const { x, y, z } = object.position;
+    const [a, b] = GOALS;
+    return { object, x, y, z, heading: Math.atan2(b.x - a.x, b.z - a.z) };
+  },
+  // Its jib always to the south, what it carries left out (craneLoads).
+  L3({ inner, object }) {
+    const [, turning] = inner.children[0].children;
+    return {
+      object,
+      frame(out) {
+        turning.updateWorldMatrix(true, false, true);
+        const e = turning.matrixWorld.elements;
+        const { x, y, z } = object.position;
+        return out.makeRotationY(Math.atan2(e[8], e[10])).setPosition(x, y, z);
+      },
+    };
+  },
+  V13: ({ inner }) => moving(inner.children[0], true),
+  V14: ({ inner }) => moving(inner.children[0], true),
+  T5: ({ inner }) => moving(inner.children[0]),
+};
+const placeOf = ({ position: { x, y, z }, rotation }) => ({ x, y, z, heading: rotation.y });
+function inRow({ object, place }, perRow, apart, far) {
+  const row = madeOnce(object, () => lineup(object, perRow, apart));
+  const look = {
+    x: place.x,
+    y: Math.max(heightAt(place.x, place.z), object.position.y),
+    z: place.z,
+  };
+  return { object: row, x: 0, y: 0, z: 0, look: { ...look, far } };
+}
+// The copies of a figure as it stands.
+function copyOf(id, figure) {
+  const { place, object, inner } = figure;
+  const at = { grounded: GROUNDED.test(id) };
+  if (COPIES[id]) return { ...at, ...COPIES[id](figure) };
+  const roamer = animals.roamers.get(place);
+  if (roamer)
+    return {
+      object,
+      frame: (out) => out.makeTranslation(inner.localToWorld(seen.copy(roamer))),
+    };
+  return {
+    ...{ ...at, object, ...placeOf(object) },
+    around: id === "A1" && animals.rings.get(place),
+    room: id === "A3" ? SERPENT_SWAY : 0,
+    ...(TURNED.test(id) && {
+      heading: object.rotation.y + inner.rotation.y + inner.children[0].rotation.y,
+    }),
+    ...(ON_SLOPE.test(id) && groundOf(object)),
+  };
+}
+// The copies of kinds made here, without figures: by id, from the variant's index.
+const TRAFFIC = { T1: "car", T2: "tram", T3: "train", T6: "bus" };
+const samples = (id, key = id) =>
+  madeOnce(key, () => movers[MOVER_KINDS.indexOf(TRAFFIC[id])].samples());
+// Meters from the one with graffiti to the one without, and more round both, so their sides are seen.
+const [BESIDE, SIDES] = [16, 5];
+const SHIPS = 12; // then the whales (src/ships.js)
+const SHIP_KINDS = CATALOG.T4.name.length;
+const MADE = {
+  ...Object.fromEntries(
+    Object.keys(TRAFFIC).map((id) => [
+      id,
+      (k) => {
+        const sample = samples(id)[k];
+        if (!sample) return [];
+        let { object } = sample;
+        let room = 0;
+        if (id === "T2" || id === "T3") {
+          wearGraffiti(id, sample);
+          room = SIDES;
+          object = madeOnce(sample, () => {
+            const clean = samples(id, `${id} clean`)[k].object;
+            clean.position.x = BESIDE;
+            return new THREE.Group().add(sample.object, clean);
+          });
+        }
+        return [{ object, x: 0, y: 0, z: 0, room, grounded: true }];
+      },
+    ]),
+  ),
+  T4: (k) =>
+    ships.meshes
+      .slice(0, SHIPS)
+      .filter((_, n) => n % SHIP_KINDS === k)
+      .map((mesh) => moving(mesh)),
+  A2: () => ships.meshes.slice(SHIPS).map((mesh) => moving(mesh)),
+  P1: () => [
+    {
+      object: madeOnce("P1", () => createParties(passerLooks, 3)),
+      x: 0,
+      y: 0,
+      z: 0,
+      grounded: true,
+    },
+  ],
+  // Those in the Rhine near the one with a bag nearest to a swan, as they are when first shown.
+  P2() {
+    const object = madeOnce("P2", () => {
+      const swans = swimmers.swans.flatMap((mesh) =>
+        Array.from({ length: mesh.count }, (_, i) => instance(mesh, i)),
+      );
+      const off = (m) => Math.min(...swans.map((w) => Math.hypot(w.x - m.x, w.z - m.z)));
+      const wet = swimmers.people.filter((m) => m.gone && m.bag);
+      const one = (wet.length ? wet : swimmers.people).reduce((a, b) => (off(b) < off(a) ? b : a));
+      const { x, z, heading } = one;
+      const r = THREE.MathUtils.clamp(off(one) + 4, 12, 25);
+      return Object.assign(cluster(swimmers.meshes, x, z, r), { userData: { x, z, heading } });
     });
-    return [{ number, name: group[0].toUpperCase() + group.slice(1), color, copies }];
+    const { x, z, heading } = object.userData;
+    return [{ object, x, y: Math.max(heightAt(x, z), WATER), z, heading }];
+  },
+  P3(k) {
+    const at = madeOnce(`P3 at ${k}`, () => instance(runners.frames[k], 0));
+    const object = madeOnce(`P3 ${k}`, () => cluster(runners.meshes, at.x, at.z, 1.5));
+    return [{ object, ...at, grounded: true }];
+  },
+};
+// The animals in no place in the city, made only for here.
+const strays = () =>
+  madeOnce("strays", () => {
+    const places = ANIMALS_AWAY.map(({ group }) => ({
+      group,
+      x: 0,
+      z: 0,
+      heading: 0,
+      museum: true,
+    }));
+    const own = CATALOG.A1.make(places, { heightAt, clear: tree.clear, danger, open, roofed });
+    return { ...own, groups: own.objects.map((meshes) => new THREE.Group().add(...meshes)) };
+  });
+const ANIMALS_AWAY = CATALOG.A1.places.filter(({ x }) => x === undefined);
+// All exhibits, by number; one whose copies cannot be had is shown as missing.
+function allExhibits() {
+  return Object.entries(CATALOG).flatMap(([id, { name, places }]) => {
+    const variants = places.length ? numbersOf(id) : null;
+    const names = [name].flat();
+    const all = variants
+      ? variants.map(([number, variant]) => {
+          const { group = name } = JSON.parse(variant);
+          return [number, group[0].toUpperCase() + group.slice(1)];
+        })
+      : names.map((n, k) => [names.length > 1 ? `${id}-${k + 1}` : id, n]);
+    return all.map(([number, title], k) => {
+      let copies = [];
+      try {
+        const away = ANIMALS_AWAY.findIndex(
+          (place) => id === "A1" && variantOf(place) === variants[k][1],
+        );
+        if (MADE[id]) copies = MADE[id](k);
+        else if (away >= 0) {
+          const object = strays().groups[away];
+          copies = [{ object, x: 0, y: 0, z: 0, heading: 0, ...groundOf(object) }];
+        } else copies = figuresOf(number).map((figure) => copyOf(id, figure));
+      } catch (error) {
+        console.error(`Not in the showroom: ${number}`, error);
+      }
+      return { number, name: title, copies, act: graffitiAct(id) };
+    });
   });
 }
+// "Graffiti test" at the trams and trains: while on, their whole cars take the next texts in turn.
+const worn = new Map(); // id → its samples → promises of their whole cars (graffiti.wear)
+const testing = new Map(); // id → a token of its own while on, so an earlier test stops
+function wearGraffiti(id, sample) {
+  if (!graffiti) return;
+  if (!worn.has(id)) worn.set(id, new Map());
+  if (!worn.get(id).has(sample)) worn.get(id).set(sample, graffiti.wear(TRAFFIC[id], sample));
+}
+function testWorn(id, on) {
+  const list = [...(worn.get(id)?.values() ?? [])];
+  if (!on) {
+    if (testing.delete(id)) graffiti.stop(list);
+    return;
+  }
+  const token = {};
+  testing.set(id, token);
+  graffiti?.start(list, () => testing.get(id) === token);
+}
+const graffitiAct = (id) =>
+  id === "T2" || id === "T3"
+    ? {
+        label: "Graffiti test",
+        on: () => testing.has(id),
+        toggle: () => testWorn(id, !testing.has(id)),
+      }
+    : undefined;
 // Shows the city from position towards target (the showroom's view of one of its figures).
 function showPlace({ position: eye, target }) {
   eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + CENTER + CLEARANCE);
@@ -2627,13 +2884,26 @@ function showPlace({ position: eye, target }) {
   camera.position.copy(eye);
   fling.set(0, 0, 0);
 }
-// What is shown there, standing, seconds after the start.
+// What is shown there, seconds after the start: what is parked or flies by itself goes on, in its place
+// there; the traffic, the ships and those on foot elsewhere wait.
 function still(seconds, dt) {
   for (const serpent of serpents) serpent.update(seconds);
-  for (const craft of [...jets, ...basilisks, ...regas]) craft.update(seconds, null);
+  for (const craft of [...jets, ...basilisks, ...regas, ...helicopters])
+    craft.update(seconds, null);
   for (const ufo of ufos) ufo.update(seconds, dt, null);
   for (const [vehicles] of drives) for (const v of vehicles) v.update(seconds, dt, null);
+  planes.update(seconds, null, null);
+  birds.update(seconds);
+  training.update(dt);
+  bike.update(dt);
+  once.get("S6")?.userData.follow();
+  for (const clique of cliques) {
+    clique.update(dt);
+    clique.carry();
+  }
+  feeding.update(seconds, dt);
   animals.update(seconds, dt);
+  once.get("strays")?.update(seconds, dt);
 }
 const showroomBox = document.getElementById("showroom-box");
 const showroom = createShowroom({
@@ -2642,9 +2912,17 @@ const showroom = createShowroom({
   leave: document.getElementById("leave"),
   bar: document.getElementById("exhibit"),
   steps: document.getElementById("step"),
-  sections() {
-    const shown = SHOWN.flatMap(exhibitsOfKind);
-    return SECTIONS.map(([title, own]) => [title, shown.filter(({ number }) => own.test(number))]);
+  zones() {
+    const exhibits = allExhibits();
+    const section = ([title, own, first = []]) => [
+      title,
+      [
+        ...first.map((n) => exhibits.find(({ number }) => number === n)),
+        ...exhibits.filter(({ number }) => own.test(number) && !first.includes(number)),
+      ],
+      first.length,
+    ];
+    return ZONES.map(([title, sections]) => [title, sections.map(section)]);
   },
   pins: {
     count: (number) => placesOf(number).length,
@@ -2660,13 +2938,19 @@ const showroom = createShowroom({
     inShowroom = open;
     showroomBox.checked = open;
     document.getElementById("menu").open = false;
+    craneLoads(!open);
     document.getElementById("panels").inert = open;
     document.body.toggleAttribute("data-showroom", open); // style.css
-    if (!open) return;
+    if (!open) {
+      for (const id of testing.keys()) testWorn(id, false);
+      return;
+    }
     for (const ride of rides) ride.highlight(-1);
     keys.clear(); // their keyups come no further
     scare.on = false;
     still(performance.now() / 1000, 0); // in their real sizes
+    ships.update(afloat, 0);
+    ferries.update(afloat, 0);
   },
 });
 showroomBox.addEventListener("change", () => showroom.show(showroomBox.checked));

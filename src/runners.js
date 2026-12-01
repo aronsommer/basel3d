@@ -267,7 +267,7 @@ function move(m, wanted, dt, ground, space, reach) {
 // The cyclists and e-scooter riders there and back along these paths (each [x, z] points); ground(x, z):
 // the height there; danger(x, y, z, reach): null if no traffic is there, else the shortest way out
 // of it ([x, z]) within reach meters (src/main.js); space: src/space.js's; counts: how many of a
-// kind ({ bike, scooter }, each even), if not as in RIDES. { meshes, loops: their loops' points,
+// kind ({ bike, scooter }, each even), if not as in RIDES. { meshes, frames, loops: their loops' points,
 // update(dt, people) }: people as for among.
 export function createRunners(paths, ground, danger, space, counts = {}) {
   const loops = paths.map(loopOf);
@@ -358,6 +358,7 @@ export function createRunners(paths, ground, danger, space, counts = {}) {
   const key = (x, z) => Math.floor(x / NEAR) * 65536 + Math.floor(z / NEAR);
   const around = [];
   return {
+    frames: kinds.map(({ frames }) => frames), // by kind (RIDES)
     meshes,
     loops,
     update(dt, people) {

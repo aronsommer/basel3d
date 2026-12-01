@@ -1,6 +1,6 @@
 // Checks INVENTORY.md against the museum's plates as src/museum.js and src/catalog.js make them:
 // each plate's number once, in "Every number" and its kind's id in the lists above it, and nothing
-// listed there without a plate. `npm run inventory`.
+// listed there without a plate; and that each is in one of the showroom's sections. `npm run inventory`.
 import { readFileSync } from "node:fs";
 
 globalThis.localStorage = { getItem: () => "1" }; // the museum open (src/museum.js)
@@ -13,6 +13,7 @@ const anything = new Proxy(() => {}, {
 globalThis.document = anything;
 const { LABELS, exhibitsOf, platesOf } = await import("../src/museum.js");
 const { CATALOG } = await import("../src/catalog.js");
+const { ZONES } = await import("../src/sections.js");
 for (const [id, { name, places, make }] of Object.entries(CATALOG))
   (make ? exhibitsOf : platesOf)(id, name, places);
 
@@ -24,7 +25,13 @@ const [lists, numbers] = readFileSync(new URL("../INVENTORY.md", import.meta.url
   "## Every number",
 );
 const [listed, numbered] = [ids(lists), ids(numbers)];
+// How many of the showroom's sections (src/sections.js) a number is in.
+const sections = ZONES.flatMap(([, list]) => list.map(([, own]) => own));
+const inSections = (n) => sections.filter((own) => own.test(n)).length;
 const problems = [
+  ...plates
+    .filter((n) => inSections(n) !== 1)
+    .map((n) => `${n}: in ${inSections(n)} of the showroom's sections (src/sections.js)`),
   ...plates.filter((n, k) => plates.indexOf(n) !== k).map((n) => `${n}: more than one plate`),
   ...[...new Set(plates)].filter((n) => !numbered.has(n)).map((n) => `${n}: not in Every number`),
   ...[...numbered].filter((n) => !plates.includes(n)).map((n) => `${n}: in Every number, no plate`),

@@ -809,7 +809,9 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     coat,
     painted,
     // The first vehicle of each model and length (of a model the longest first) by itself, straight
-    // along z from 0 back, in its real size, sharing geometry and material.
+    // along z from 0 back, in its real size, sharing geometry and material: { object, side (as below),
+    // wears(c): whether its car c may wear graffiti, coat(material, c, s): a whole car's side on it
+    // (s: 1 right of its way, -1 left) }.
     samples() {
       const firsts = new Map();
       for (const vehicle of vehicles) {
@@ -818,7 +820,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       }
       const order = (a, b) => a.model - b.model || b.total - a.total;
       return [...firsts.values()].sort(order).map((vehicle) => {
-        const { model, lengths, starts, height, colors, sign, line } = vehicle;
+        const { model, lengths, starts, height, colors, engine, sign, line } = vehicle;
         const { geometry, material } = meshes[model];
         const own = new THREE.BufferGeometry().setIndex(geometry.index);
         for (const [name, a] of Object.entries(geometry.attributes)) own.setAttribute(name, a);
@@ -832,7 +834,20 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
           sample.setMatrixAt(c, car.setPosition(0, 0, -starts[c] - length / 2));
           sample.setColorAt(c, colors[c]);
         });
-        return sample;
+        const object = new THREE.Group().add(sample);
+        return {
+          object,
+          side: [lengths.at(-1), height * (BODY[1] - BODY[0])],
+          wears: (c) => lengths[c] > 0 && !(engine && c === 0),
+          coat(material, c, s) {
+            const mesh = new THREE.Mesh(PLANE, material);
+            mesh.matrixAutoUpdate = false;
+            sample.getMatrixAt(c, mesh.matrix);
+            mesh.matrix.multiply(sides[s > 0 ? 0 : 1]);
+            object.add(mesh);
+            return mesh;
+          },
+        };
       });
     },
   };

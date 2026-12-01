@@ -128,7 +128,7 @@ function looks(lists, count, swimwear, caps = false) {
 // ground(x, z): the height there; ferries: src/ferries.js's (their line from a along r for length, mesh).
 // space: src/space.js's, where they are and keep room on land; danger: what the swans flee from
 // (src/people.js, createFlight); walkers (even), joggers: how many.
-// { meshes, update(dt), people: each with x, z, heading, speed and whether gone (in the water) }.
+// { meshes, update(dt), swans: their meshes, people: each with x, z, heading, speed and whether gone (in the water) }.
 export function createSwimmers(
   loop,
   ground,
@@ -566,5 +566,5 @@ export function createSwimmers(
   for (const mesh of meshes) mesh.frustumCulled = false; // they move
   for (const m of people) Object.assign(m, { radius: ROOM, group: m });
   space.add(people);
-  return { meshes, update, people };
+  return { meshes, update, people, swans: flocks };
 }
