@@ -12,7 +12,7 @@
 // Vehicles follow the network of the OSM ways and never turn back on it. Heights come from the terrain,
 // from the 3D bridges where a deck lies at the vehicle's height (OSM does not mark every way on a
 // bridge), run straight across OSM bridges that have no 3D model and go underground in tunnels of
-// at least SHORT_TUNNEL; then they are smoothed.
+// at least SHORT_TUNNEL, or too steep otherwise; then they are smoothed.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BBOX_WGS84, DATA, PUBLIC, E_MIN, E_MAX, N_MIN, N_MAX, toX, toZ } from "./area.mjs";
@@ -124,8 +124,10 @@ const FILES = KIND === "bus" ? "buses" : `${KIND}s`;
 const ON_DECK = 3; // meters: a bridge deck this close to the vehicle's height carries it
 const NEAR_BRIDGE = 5; // meters: a track this close to an OSM bridge track is on it (twin tracks)
 const TUNNEL_DEPTH = 20; // meters below the terrain in tunnels, so the terrain hides the vehicles
-const SHORT_TUNNEL = 100; // meters: tunnels shorter than this stay on the terrain
+const GRADE = 0.2; // rise of the ramps in tunnels, half that in short ones
+const SHORT_TUNNEL = 100; // meters: tunnels shorter than this stay on the terrain, unless too steep
 const SMOOTH = 3; // points averaged on each side, against jumps
+const ISLAND = 200; // meters of a line cut off by the area's border that are left out, at most
 const TERMINUS = 100; // meters: the widest gap between stretches of a line joined straight across
 const SHORTEST_TRIP = 1500; // meters
 const COVER = 0.9; // share of the roads (by length) the round trips should drive
@@ -177,6 +179,7 @@ const inside = (p, beyond = 0) =>
   p.z <= toZ(N_MIN) + beyond;
 const BEYOND = config.ends ? 700 : 0; // meters outside the area the network goes on
 const nodes = new Map(); // id -> { x, z }
+const outside = new Map(); // the same of those not inside
 const edges = new Map(); // id -> [{ from, to, tags, length }] leaving it
 // For trams, trains and buses also every way of their relations, whatever its tags (a track under
 // construction, one of another kind of railway).
@@ -200,6 +203,7 @@ for (const way of ways) {
     const [e, n] = toLV95(way.geometry[i]);
     const p = { x: toX(e), z: toZ(n) };
     if (inside(p, BEYOND)) nodes.set(id, p);
+    else outside.set(id, p);
   });
   const { oneway, junction } = way.tags; // trains go both ways
   const ahead = oneway !== "-1" || config.ends;
@@ -219,6 +223,41 @@ for (const way of ways) {
     if (ahead) add(a, b);
     if (back) add(b, a);
   }
+}
+const HALF = (toX(E_MAX) - toX(E_MIN)) / 2; // meters from the area's middle to its border
+// Where the line from a, inside the area, to b, outside, crosses its border: { at, ux, uz: the way
+// outwards }.
+function crossing(a, b) {
+  const t = Math.min(
+    ...["x", "z"].map((k) =>
+      Math.abs(b[k]) > HALF ? (Math.sign(b[k]) * HALF - a[k]) / (b[k] - a[k]) : 1,
+    ),
+  );
+  const length = Math.hypot(b.x - a.x, b.z - a.z);
+  return {
+    at: { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t },
+    ux: (b.x - a.x) / length,
+    uz: (b.z - a.z) / length,
+  };
+}
+let made = 0;
+// A new node; its id.
+function add(node) {
+  const id = `made ${made++}`;
+  nodes.set(id, node);
+  return id;
+}
+const TURN = 8; // points of a turn
+// New nodes of the turn at the border from a onto b, outwards (ux, uz): a half circle as wide as they
+// are apart that just reaches it.
+function halfTurn(a, b, ux, uz, tags) {
+  const [dx, dz] = [b.x - a.x, b.z - a.z];
+  const r = Math.hypot(dx, dz) / 2;
+  return Array.from({ length: TURN + 1 }, (_, i) => {
+    const angle = (i / TURN) * Math.PI;
+    const [across, on] = [(1 - Math.cos(angle)) / 2, (Math.sin(angle) - 1) * r];
+    return add({ x: a.x + dx * across + ux * on, z: a.z + dz * across + uz * on, tags });
+  });
 }
 // The angle (radians) a vehicle turns going on from edge e to edge f.
 function turn(e, f) {
@@ -297,11 +336,26 @@ function lines() {
       const ordered = arc(way, last, next) ?? (turned ? way.toReversed() : way);
       ids.push(...(ordered[0] === last ? ordered.slice(1) : ordered));
     });
+    // Each run also with where it comes into the area (in) and leaves it (out).
     const runs = [[]];
-    for (const id of ids)
-      if (nodes.has(id)) runs.at(-1).push(id);
-      else if (runs.at(-1).length) runs.push([]);
-    return runs.filter((run) => run.length > 1);
+    ids.forEach((id, i) => {
+      const [before, p] = [ids[i - 1], nodes.get(id)];
+      if (p) {
+        if (!runs.at(-1).length && outside.has(before))
+          runs.at(-1).in = crossing(p, outside.get(before));
+        runs.at(-1).push(id);
+      } else if (runs.at(-1).length) {
+        if (outside.has(id)) runs.at(-1).out = crossing(nodes.get(before), outside.get(id));
+        runs.push([]);
+      }
+    });
+    const lengthOf = (run) =>
+      run.slice(1).reduce((sum, id, i) => {
+        const [a, b] = [nodes.get(run[i]), nodes.get(id)];
+        return sum + Math.hypot(b.x - a.x, b.z - a.z);
+      }, 0);
+    const long = runs.filter((run) => run.length > 1 && lengthOf(run) > ISLAND);
+    return long.length ? long : runs.filter((run) => run.length > 1);
   };
   // The node ids of the loop through the stretches in turn and the index in it where each stretch
   // starts, or null if one does not join the next.
@@ -319,6 +373,8 @@ function lines() {
       const [p, q] = [nodes.get(b), nodes.get(next[0])];
       if (way) ring.push(...way.slice(0, -1));
       else if (Math.hypot(p.x - q.x, p.z - q.z) > TERMINUS) return null;
+      else if (run.out && next.in)
+        ring.push(...halfTurn(run.out.at, next.in.at, run.out.ux, run.out.uz));
     }
     return { ring, starts };
   };
@@ -390,7 +446,6 @@ const SHARED = 0.3; // one another guide follows
 const BESIDE = [3.2, 8]; // meters the track to the left is off, least and most
 const USUAL = 4; // meters where there is none
 const EVEN = 8; // points (STEP apart) the distance is evened out over, each way
-const TURN = 8; // points of a turn
 const FORK = 8; // meters apart two tracks are where a train goes from one onto the other
 const MERGE = 15; // points
 const ON = 0.8; // meters a track under a point is off at most
@@ -432,20 +487,13 @@ function network() {
     const [a, b] = [nodes.get(e.from), nodes.get(e.to)];
     return [(b.x - a.x) / e.length, (b.z - a.z) / e.length];
   };
-  const half = (toX(E_MAX) - toX(E_MIN)) / 2;
-  // The edge that crosses the area's border at p, out of it (or into it).
+  // The edge that crosses the area's border at p, out of it (or into it), and where (at).
   const border = (p, outwards) => {
     let best = { d: 1 };
     for (const e of [...edges.values()].flat()) {
       const [a, b] = [nodes.get(e.from), nodes.get(e.to)];
       if (inside(a) !== outwards || inside(b) === outwards) continue;
-      const [q, r] = outwards ? [a, b] : [b, a];
-      const t = Math.min(
-        ...["x", "z"].map((k) =>
-          Math.abs(r[k]) > half ? (Math.sign(r[k]) * half - q[k]) / (r[k] - q[k]) : 1,
-        ),
-      );
-      const at = { x: q.x + (r.x - q.x) * t, z: q.z + (r.z - q.z) * t };
+      const { at } = outwards ? crossing(a, b) : crossing(b, a);
       const d = Math.hypot(at.x - p[0], at.z - p[1]);
       if (d < best.d) best = { d, e, at };
     }
@@ -467,12 +515,6 @@ function network() {
     weight(e) *
     (followed.has(`${e.from}>${e.to}`) ? SHARED : 1) *
     (followed.has(`${e.to}>${e.from}`) ? 100 : 1);
-  let made = 0;
-  const add = (node) => {
-    const id = `made ${made++}`;
-    nodes.set(id, node);
-    return id;
-  };
   // Per guide its points, STEP apart at most on each edge (so the same where guides share it): the
   // nodes there and beside, in pairs.
   const apart = new Map(); // "from>to i" -> meters to the left
@@ -524,20 +566,11 @@ function network() {
       return [add({ x, z, tags }), add({ x: x + uz * d, z: z - ux * d, tags })];
     });
   }
-  // The turn at the border from the end of one way onto the start of the next: a half circle as
-  // wide as they are apart that just reaches it.
+  // The turn at the border from the end of one way onto the start of the next.
   const turnBack = (from, to) => {
     const [a, b, p] = [from.at(-1), to[0], from.at(-2)].map((id) => nodes.get(id));
-    const [dx, dz] = [b.x - a.x, b.z - a.z];
-    const r = Math.hypot(dx, dz) / 2;
     const length = Math.hypot(a.x - p.x, a.z - p.z);
-    const [ux, uz] = [(a.x - p.x) / length, (a.z - p.z) / length];
-    return Array.from({ length: TURN + 1 }, (_, i) => {
-      const angle = (i / TURN) * Math.PI;
-      const [across, on] = [(1 - Math.cos(angle)) / 2, (Math.sin(angle) - 1) * r];
-      const [x, z] = [a.x + dx * across + ux * on, a.z + dz * across + uz * on];
-      return add({ x, z, tags: a.tags });
-    });
+    return halfTurn(a, b, (a.x - p.x) / length, (a.z - p.z) / length, a.tags);
   };
   const at = (id) => nodes.get(id);
   const lane = (way) =>
@@ -754,10 +787,10 @@ function trips() {
 }
 
 // The points of a loop of node ids, about STEP apart: each direction on the right of the way's
-// middle, by the way of the segment (that of its end point) underground in a tunnel, on a bridge
-// deck at about the height so far (not one passed under), otherwise on the terrain, or left open
-// (NaN) on an OSM bridge without a deck, then run straight across; smoothed. Null if no height is
-// known anywhere (all on OSM bridges without a deck).
+// middle, by the way of the segment (that of its end point) on a bridge deck at about the height so
+// far (not one passed under), otherwise on the terrain, or left open (NaN) in a tunnel and on an
+// OSM bridge without a deck, then run straight across, in tunnels ramps down; smoothed. Null if no
+// height is known anywhere.
 function sample(ring) {
   const track = [...ring, ring[0]].map((id, i, all) => {
     const tags = (i && edge(all[i - 1], id)?.tags) || nodes.get(id).tags || {};
@@ -775,7 +808,6 @@ function sample(ring) {
     };
   });
   const points = [];
-  const tunnels = []; // indices of the points in tunnels, ascending
   let carry = 0; // distance into the current segment of the next point
   for (let i = 1; i < shifted.length; i++) {
     const [a, b] = [shifted[i - 1], shifted[i]];
@@ -786,15 +818,14 @@ function sample(ring) {
       const ground = heightAt(p.x, p.z);
       const deck = top(p);
       const last = points.findLast((q) => !Number.isNaN(q.y))?.y;
-      if (b.tunnel) tunnels.push(points.length);
       const y = b.tunnel
-        ? ground - TUNNEL_DEPTH
+        ? NaN
         : Math.abs(deck - (last ?? ground)) < ON_DECK
           ? Math.max(deck, ground)
           : b.bridge || near(bridgeCells, p)
             ? NaN
             : ground;
-      points.push({ ...p, y });
+      points.push({ ...p, y, tunnel: b.tunnel });
     }
     carry -= length;
   }
@@ -806,26 +837,41 @@ function sample(ring) {
     const deck = top(p);
     if (Math.abs(deck - end) < ON_DECK) end = p.y = Math.max(deck, heightAt(p.x, p.z));
   }
-  // Short tunnels (underpasses, the terrain having the ground under bridges) stay on the
-  // terrain, so nothing vanishes in them.
-  for (let k = 0; k < tunnels.length;) {
-    let j = k + 1;
-    while (j < tunnels.length && tunnels[j] === tunnels[j - 1] + 1) j++;
-    if ((j - k) * STEP < SHORT_TUNNEL)
-      for (const i of tunnels.slice(k, j)) points[i].y = heightAt(points[i].x, points[i].z);
-    k = j;
-  }
-  if (points.every((p) => Number.isNaN(p.y))) return null;
-  for (let i = 0; i < points.length; i++) {
-    if (!Number.isNaN(points[i].y)) continue;
+  const known = points.findIndex((p) => !Number.isNaN(p.y));
+  if (known < 0) return null;
+  const round = [...points.slice(known), ...points.slice(0, known)]; // from a known height
+  // How far into its tunnel each point is, from either end.
+  const into = (all) => {
+    let far = 0;
+    return all.map((p) => (far = p.tunnel ? far + STEP : 0));
+  };
+  const behind = into(round);
+  const ahead = into(round.toReversed()).reverse();
+  for (let i = 0; i < round.length; i++) {
+    if (!Number.isNaN(round[i].y)) continue;
     let j = i;
-    while (j < points.length && Number.isNaN(points[j].y)) j++;
-    const before = i > 0 ? points[i - 1].y : points[j].y;
-    const after = j < points.length ? points[j].y : before;
+    while (j < round.length && Number.isNaN(round[j].y)) j++;
+    const before = round[i - 1].y;
+    const after = round[j % round.length].y;
     for (let k = i; k < j; k++)
-      points[k].y = before + ((after - before) * (k - i + 1)) / (j - i + 1);
+      round[k].y = before + ((after - before) * (k - i + 1)) / (j - i + 1);
     i = j;
   }
+  // Outside tunnels the way is never under the ground. Tunnels go down from both ends. Short ones
+  // (underpasses, the terrain having the ground under bridges) stay on the terrain instead, so
+  // nothing vanishes in them unless it is too steep.
+  round.forEach((p, i) => {
+    const ground = heightAt(p.x, p.z);
+    if (!p.tunnel) {
+      p.y = Math.max(p.y, ground);
+      return;
+    }
+    const ramp = GRADE * Math.min(behind[i], ahead[i]);
+    p.y =
+      behind[i] + ahead[i] - STEP < SHORT_TUNNEL
+        ? Math.min(ground, p.y + ramp / 2)
+        : Math.max(Math.min(ground, p.y) - ramp, ground - TUNNEL_DEPTH);
+  });
   const ys = points.map((p) => p.y);
   points.forEach((p, i) => {
     let sum = 0;
@@ -887,6 +933,60 @@ for (const { tags, ring, share, parts, vehicles } of loops()) {
       from: round(length * shareBefore(ring, at)),
     })),
   });
+}
+// Trams: the stretches of a track both directions use, at least SINGLE meters long, for each loop:
+// single: [from, to, its number, its way on it (1 or -1)], meters along the loop; there one waits for
+// those coming against it (src/movers.js).
+const SINGLE = 30;
+if (KIND === "tram") {
+  const CELL = 8;
+  const all = routesOut.flatMap((route, l) =>
+    Array.from({ length: route.count }, (_, k) => {
+      const [i, j] = [k, (k + 1) % route.count].map((n) => 3 * (route.start + n));
+      const [x, y, z] = out.slice(i, i + 3);
+      const length = Math.hypot(out[j] - x, out[j + 2] - z) || 1;
+      return { l, k, x, y, z, ux: (out[j] - x) / length, uz: (out[j + 2] - z) / length };
+    }),
+  );
+  const cells = new Map();
+  const cellOf = (p, i = 0, j = 0) => `${Math.floor(p.x / CELL) + i} ${Math.floor(p.z / CELL) + j}`;
+  for (const p of all) cells.set(cellOf(p), [...(cells.get(cellOf(p)) ?? []), p]);
+  const against = (p) =>
+    [-1, 0, 1].some((i) =>
+      [-1, 0, 1].some((j) =>
+        cells.get(cellOf(p, i, j))?.some((q) => {
+          const [dx, dz] = [q.x - p.x, q.z - p.z];
+          return (
+            p.ux * q.ux + p.uz * q.uz < -0.95 &&
+            Math.abs(q.y - p.y) < 3 &&
+            Math.abs(dx * p.ux + dz * p.uz) < STEP &&
+            Math.abs(dx * p.uz - dz * p.ux) < 1
+          );
+        }),
+      ),
+    );
+  const found = []; // the stretches' middles, { x, z, ux, uz }, by number
+  for (const [l, route] of routesOut.entries()) {
+    const mine = all.filter((p) => p.l === l);
+    const step = route.length / route.count;
+    const on = mine.map(against);
+    route.single = [];
+    for (let k = 0; k < on.length; k++) {
+      if (!on[k]) continue;
+      let end = k;
+      while (on[end + 1] || on[end + 2]) end++;
+      if ((end - k) * step >= SINGLE) {
+        const m = mine[(k + end) >> 1];
+        let number = found.findIndex((f) => Math.hypot(f.x - m.x, f.z - m.z) < 2 * SINGLE);
+        if (number < 0) number = found.push(m) - 1;
+        const way = Math.sign(found[number].ux * m.ux + found[number].uz * m.uz);
+        route.single.push([Math.round(k * step), Math.round((end + 1) * step), number, way]);
+      }
+      k = end;
+    }
+    if (!route.single.length) delete route.single;
+  }
+  for (const { x, z } of found) console.log(`single track at ${Math.round(x)}, ${Math.round(z)}`);
 }
 console.log(
   `${routesOut.length} loops, ${(routesOut.reduce((sum, r) => sum + r.length, 0) / 1000).toFixed(0)} km`,

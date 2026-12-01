@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { lightWindows, windowShader } from "./lamps.js";
 import { glow, part } from "./parts.js";
-import { LIFT, checkLines } from "./lines.js";
+import { checkLines } from "./lines.js";
 import { riders } from "./riders.js";
 
 // Ships on their round course on the Rhine (tools/ships.mjs), which keeps clear of the bridge
@@ -430,11 +430,10 @@ export function createShips(course, ferries, boost, bridgeDecks, danger) {
       w.drops.needsUpdate = true;
     }
   };
-  // The course, LIFT meters up, one line segment per pair of points.
+  // The course, one line segment per pair of points.
   const vertices = [];
   for (let i = 1; i < n; i++)
-    for (const j of [i - 1, i])
-      vertices.push(course[3 * j], course[3 * j + 1] + LIFT, course[3 * j + 2]);
+    for (const j of [i - 1, i]) vertices.push(course[3 * j], course[3 * j + 1], course[3 * j + 2]);
   const route = checkLines(vertices, undefined, "ship");
   route.visible = false;
   const ride = riders(

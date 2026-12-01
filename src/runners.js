@@ -1,6 +1,6 @@
-// Cyclists and e-scooter riders to and fro along routes on the Rhine's banks: men and women on
-// bikes (src/bike.js) and e-scooters, some scooters in twos side by side (TWOS). Each keeps to the
-// right and passes one slower ahead (or someone walking, people) on the left when that is clear,
+// Cyclists and e-scooter riders round loops along the Rhine's banks, there and back on the right of
+// a path's middle: men and women on bikes (src/bike.js) and e-scooters, some scooters in twos side
+// by side (TWOS). Each passes one slower ahead (or someone walking, people) on the left when that is clear,
 // else keeps behind it; they brake for traffic and wait.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -10,6 +10,9 @@ import { part } from "./parts.js";
 import { createCrowd, mix } from "./people.js";
 import { PATIENCE } from "./space.js";
 
+const LANE = 2; // meters the loops are right of the path's middle
+const ROUND = 16; // pieces of their half circles
+const SLOW = 0.35; // times as fast, at least, where the loop bends ahead
 const TURN = 3; // radians a second they turn at most
 const SIDE = 1.5; // meters a second they move across, to keep right or to pass
 // Meters apart across the path they keep at least (SLACK more, and as far ahead as when moving
@@ -40,7 +43,6 @@ const HELD = 0.1;
 const SCALE = 1.6;
 
 const random = (a, b) => a + Math.random() * (b - a);
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const SKIN = [0xf1c7a5, 0xe8b996, 0xd9a27a, 0xc58c5c, 0x8a5634, 0x6b4128, 0x4a2c1a];
 const HAIR = [0x2a1d14, 0x111111, 0xe2c46e, 0x7a3a1a, 0x8a8a8a];
 // An e-scooter, facing +z, its rear on the ground at the origin: a deck, two small wheels, a stem
@@ -61,14 +63,14 @@ const scooter = mergeGeometries([
     part(new THREE.BoxGeometry(0.06, 0.04, 0.04), 0x111111, [s * 0.2, 1.06, 0.66]),
   ), // grips
 ]);
-// The vehicles: how many (unless given, even), meters a second, meters right of the path's middle, the frame, its
+// The vehicles: how many (unless given, even), meters a second, meters right of their loop, the frame, its
 // colors and size, meters to its front wheel, its lamps (src/lamps.js), where its rider stands ([y, z] in the frame, were
 // they standing), the rider's size and lean forward (radians) and pose.
 const RIDES = {
   bike: {
     count: 20,
     speed: [4.5, 7],
-    lane: [1.6, 2.6],
+    lane: [-0.1, 0.6],
     frame: bikeFrame(0xffffff, false),
     colors: [0x111111, 0x1e3a8a, 0xc0392b, 0xb8b8b8, 0x2e7d32, 0xf5f5f5],
     size: SCALE,
@@ -85,7 +87,7 @@ const RIDES = {
   scooter: {
     count: 12,
     speed: [3.5, 5.5],
-    lane: [1.2, 2.2],
+    lane: [-0.1, 0.6],
     frame: scooter,
     colors: [0xd0d0d0, 0x111111, 0x2e7d32, 0xff6f00, 0x1e88e5],
     size: 1,
@@ -101,16 +103,34 @@ const RIDES = {
   },
 };
 
-// A stretch of path through these points ([x, z] each): { points: [x, z, …], at: meters to each
-// point, length }.
-function stretchOf(route) {
+// The loop there and back LANE meters right of the middle of a path ([x, z] points), in a half
+// circle round its ends.
+function loopOf(path) {
+  const lane = (points) =>
+    points.flatMap(([x, z], i) => {
+      const [a, b] = [points[Math.max(i - 1, 0)], points[Math.min(i + 1, points.length - 1)]];
+      const way = Math.atan2(b[0] - a[0], b[1] - a[1]);
+      // At the end on round to the left.
+      const turns = Array.from({ length: i < points.length - 1 ? 1 : ROUND }, (_, k) => k / ROUND);
+      return turns.map((t) => {
+        const to = way + t * Math.PI;
+        return [x - Math.cos(to) * LANE, z + Math.sin(to) * LANE];
+      });
+    });
+  return [...lane(path), ...lane(path.toReversed())];
+}
+
+// A closed loop of these points: { points: [x, z, …], the first again at the end, at: meters to
+// each point, length }.
+function stretchOf(loop) {
+  const route = [...loop, loop[0]];
   const at = route.map(() => 0);
   for (let i = 1; i < route.length; i++)
     at[i] = at[i - 1] + Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]);
   return { points: route.flat(), at, length: at.at(-1) };
 }
 
-// Where on a stretch s meters along it is: x, z.
+// Where on a loop s meters along it is: x, z, its way there.
 function spot({ points, at }, s) {
   let [lo, hi] = [0, at.length - 1];
   while (hi - lo > 1) {
@@ -127,22 +147,22 @@ function spot({ points, at }, s) {
   ];
 }
 
-// Where a mover is: right meters right of its stretch's middle (along it), s meters along it;
-// x, z and the stretch's way there.
+// Where a mover is: right meters right of its loop, s meters along it; x, z and the loop's way
+// there.
 function locate({ stretch, s, right }) {
   const [x, z, dx, dz] = spot(stretch, s);
   const length = Math.hypot(dx, dz) || 1;
   return [x - (dz / length) * right, z + (dx / length) * right, dx, dz];
 }
-// A mover on a stretch: { stretch, s, way: ±1 along it, top: meters a second it would go, pace:
-// as it goes, keep: meters right of the middle as it goes, pass: meters further left while
-// passing, right: as now, along the stretch, dodge: where right it goes out of traffic's way (null
-// if not), calm: seconds since, rolled: meters it went, held: seconds blocked on end (move),
-// waited: seconds held behind someone on end, x, y, z, heading; for space its rear wheel's room
-// (radius, group: itself) and front: its front wheel's }, facing on.
-function mover(stretch, s, way, top, keep, ground) {
-  const m = { stretch, s: THREE.MathUtils.clamp(s, 0, stretch.length), way, top, pace: top, keep };
-  Object.assign(m, { pass: 0, right: way * keep, dodge: null, calm: 0, rolled: 0, held: 0 });
+// A mover on a loop: { stretch, s, top: meters a second it would go, pace: as it goes, keep: meters
+// right of the loop as it goes, pass: meters further left while passing, right: as now, dodge:
+// where right it goes out of traffic's way (null if not), calm: seconds since, rolled: meters it
+// went, held: seconds blocked on end (move), waited: seconds held behind someone on end, x, y, z,
+// heading; for space its rear wheel's room (radius, group: itself) and front: its front wheel's },
+// facing on.
+function mover(stretch, s, top, keep, ground) {
+  const m = { stretch, s, top, pace: top, keep };
+  Object.assign(m, { pass: 0, right: keep, dodge: null, calm: 0, rolled: 0, held: 0 });
   m.waited = 0;
   const [x, z, dx, dz] = locate(m);
   // Its front wheel's room: set as it first moves.
@@ -151,17 +171,20 @@ function mover(stretch, s, way, top, keep, ground) {
     group: m,
     front: { x: Infinity, z: 0, radius: ROOM, group: m },
   });
-  return Object.assign(m, { x, y: ground(x, z), z, heading: Math.atan2(way * dx, way * dz) });
+  return Object.assign(m, { x, y: ground(x, z), z, heading: Math.atan2(dx, dz) });
 }
-// Meters o is ahead of m along m's way.
-const ahead = (m, o) => (o.s - m.s) * m.way;
-// Meters one of people (p: x, z) is ahead of m along its way on the stretch (not its heading,
+// Meters o is ahead of m along the loop, round its end, or behind (negative).
+const ahead = (m, o) => {
+  const { length } = m.stretch;
+  return THREE.MathUtils.euclideanModulo(o.s - m.s + length / 2, length) - length / 2;
+};
+// Meters one of people (p: x, z) is ahead of m along the loop (not its heading,
 // which turns as it moves across), and right of it; null if far.
 function near(m, p) {
   const [dx, dz] = [p.x - m.x, p.z - m.z];
   if (p.gone || !(Math.abs(dx) + Math.abs(dz) < NEAR)) return null;
   const [, , sx, sz] = spot(m.stretch, m.s);
-  const length = m.way * (Math.hypot(sx, sz) || 1);
+  const length = Math.hypot(sx, sz) || 1;
   const [hx, hz] = [sx / length, sz / length];
   return [dx * hx + dz * hz, dz * hx - dx * hz];
 }
@@ -179,53 +202,45 @@ const clear = (m, others, people, right, from, to, wide = WIDTH) =>
   !people.some((list) =>
     list.some((p) => {
       const at = near(m, p);
-      return at && Math.abs(at[1] - (right - m.right) * m.way) < wide && at[0] > from && at[0] < to;
+      return at && Math.abs(at[1] - (right - m.right)) < wide && at[0] > from && at[0] < to;
     }),
   );
 // The meters a second m goes at most, wanting speed, among others and people (lists of { x, z,
 // heading, speed, gone }; the gone not counted): behind the nearest in its way ahead and slower it
 // moves out to pass when that is clear ahead, else keeps to its speed; it moves back in once clear
-// there, or at once if that one comes the other way (and waits; but out round one walking).
+// there.
 function among(m, others, people, speed) {
   const look = LOOK + m.pace;
-  // Meters to the nearest ahead, its speed along m's way, whether it is one of people.
-  let [front, theirs, person] = [Infinity, 0, false];
+  // Meters to the nearest ahead, its speed along m's way.
+  let [front, theirs] = [Infinity, 0];
   for (const o of others) {
     if (o === m || o.stretch !== m.stretch || Math.abs(o.right - m.right) >= WIDTH) continue;
     const d = ahead(m, o);
-    if (d > 0 && d < look && d < front) [front, theirs] = [d, o.pace * o.way * m.way];
+    if (d > 0 && d < look && d < front) [front, theirs] = [d, o.pace];
   }
   for (const list of people)
     for (const p of list) {
       const at = near(m, p);
       if (at && at[0] > 0 && at[0] < look && at[0] < front && Math.abs(at[1]) < WIDTH)
-        [front, theirs, person] = [at[0], p.speed * Math.cos(p.heading - m.heading), true];
+        [front, theirs] = [at[0], p.speed * Math.cos(p.heading - m.heading)];
     }
   if (front < Infinity) {
     if (theirs >= speed) return speed;
-    if (theirs <= 0 && !person)
-      m.pass = 0; // one coming the other way: back in, not to meet it head on
-    else if (!m.pass && clear(m, others, people, m.way * (m.keep - PASS), -2, 2 * look))
-      m.pass = PASS;
+    if (!m.pass && clear(m, others, people, m.keep - PASS, -2, 2 * look)) m.pass = PASS;
     return Math.max(0, theirs) * (front < KEEP ? 0.5 : 1); // dropping back
   }
-  if (m.pass && clear(m, others, people, m.way * m.keep, -3, 2 * look, WIDTH + SLACK)) m.pass = 0;
+  if (m.pass && clear(m, others, people, m.keep, -3, 2 * look, WIDTH + SLACK)) m.pass = 0;
   return speed;
 }
-// On dt seconds towards wanted meters a second, round at the ends, moving across to keep right
-// after turning round and to pass, or fast out of traffic's way; not where its rear or front wheel
-// (reach meters ahead) would come into another (space): stopping instead, but squeezing past after
-// PATIENCE seconds so.
+// On dt seconds towards wanted meters a second, moving across to pass and back, or fast out of
+// traffic's way; not where its rear or front wheel (reach meters ahead) would come into another
+// (space): stopping instead, but squeezing past after PATIENCE seconds so.
 function move(m, wanted, dt, ground, space, reach) {
   const { stretch } = m;
-  const before = [m.s, m.way, m.right];
+  const before = [m.s, m.right];
   m.pace += THREE.MathUtils.clamp(wanted - m.pace, -BRAKE * dt, START * dt);
-  m.s += m.way * m.pace * dt;
-  if (m.s < 0 || m.s > stretch.length) {
-    m.way = -m.way;
-    m.s = THREE.MathUtils.clamp(m.s, 0, stretch.length);
-  }
-  const right = m.dodge ?? m.way * (m.keep - m.pass);
+  m.s = (m.s + m.pace * dt) % stretch.length;
+  const right = m.dodge ?? m.keep - m.pass;
   const side = (m.dodge === null ? SIDE : DASH) * dt;
   m.right += THREE.MathUtils.clamp(right - m.right, -side, side);
   let [x, z] = locate(m);
@@ -236,7 +251,7 @@ function move(m, wanted, dt, ground, space, reach) {
     space.blocked(m, ROOM, front.x, front.z, x + ux, z + uz);
   m.held = blocked ? m.held + dt : 0;
   if (blocked && m.held < PATIENCE) {
-    [m.s, m.way, m.right] = before;
+    [m.s, m.right] = before;
     m.pace = 0;
     [x, z] = [m.x, m.z];
   } else m.rolled += m.pace * dt;
@@ -249,15 +264,16 @@ function move(m, wanted, dt, ground, space, reach) {
   [front.x, front.z] = [x + Math.sin(m.heading) * reach, z + Math.cos(m.heading) * reach];
 }
 
-// The cyclists and e-scooter riders on these routes (each [x, z] points); ground(x, z):
+// The cyclists and e-scooter riders there and back along these paths (each [x, z] points); ground(x, z):
 // the height there; danger(x, y, z, reach): null if no traffic is there, else the shortest way out
 // of it ([x, z]) within reach meters (src/main.js); space: src/space.js's; counts: how many of a
-// kind ({ bike, scooter }, each even), if not as in RIDES. { meshes, update(dt, people) }: people as
-// for among.
-export function createRunners(routes, ground, danger, space, counts = {}) {
-  const stretches = routes.map(stretchOf);
+// kind ({ bike, scooter }, each even), if not as in RIDES. { meshes, loops: their loops' points,
+// update(dt, people) }: people as for among.
+export function createRunners(paths, ground, danger, space, counts = {}) {
+  const loops = paths.map(loopOf);
+  const stretches = loops.map(stretchOf);
   const total = stretches.reduce((sum, { length }) => sum + length, 0);
-  // A stretch, the longer the likelier, and a spot on it not within APART meters of one placed
+  // A loop, the longer the likelier, and a spot on it not within APART meters of one placed
   // (if one is found).
   const placed = [];
   const somewhere = () => {
@@ -301,8 +317,8 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
       // The mover itself, not a copy: its front wheel's room names it (group).
       const rider = Object.assign(
         first
-          ? mover(stretch, s, first.way, first.top, first.keep - TOGETHER, ground)
-          : mover(stretch, s, pick([-1, 1]), random(...speed), random(...lane), ground),
+          ? mover(stretch, s, first.top, first.keep - TOGETHER, ground)
+          : mover(stretch, s, random(...speed), random(...lane), ground),
         { crowd: crowds[k % 2 ? "woman" : "man"], index: k >> 1 },
       );
       rider.crowd.dress(rider.index, looks[k], pose);
@@ -343,6 +359,7 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
   const around = [];
   return {
     meshes,
+    loops,
     update(dt, people) {
       for (const cell of cells.values()) cell.length = 0;
       for (const list of people)
@@ -365,7 +382,9 @@ export function createRunners(routes, ground, danger, space, counts = {}) {
           } else if (r.dodge !== null && (r.calm += dt) > CALM) r.dodge = null;
           const look = LOOK + r.pace;
           const [ax, az] = [r.x + Math.sin(r.heading) * look, r.z + Math.cos(r.heading) * look];
-          const wanted = out || danger(ax, r.y, az, 0) ? 0 : r.top;
+          const [, , dx, dz] = spot(r.stretch, (r.s + look) % r.stretch.length);
+          const bend = Math.cos(Math.atan2(dx, dz) - r.heading);
+          const wanted = out || danger(ax, r.y, az, 0) ? 0 : r.top * Math.max(SLOW, bend);
           // Held behind someone (among) PATIENCE seconds on end, it goes on anyway.
           around.length = 0;
           const c = key(r.x, r.z);

@@ -33,7 +33,7 @@
  },
  "buses.bin": {
   "size": 9870,
-  "hash": "ea3456e4"
+  "hash": "b8653070"
  },
  "buses.json": {
   "size": 132,
@@ -45,7 +45,7 @@
  },
  "cars.bin": {
   "size": 269337,
-  "hash": "09f9b995"
+  "hash": "16edf89e"
  },
  "cars.json": {
   "size": 13332,
@@ -413,7 +413,7 @@
  },
  "ships.bin": {
   "size": 30672,
-  "hash": "07242cf0"
+  "hash": "bfbbe582"
  },
  "streetmap.bin": {
   "size": 1246085,
@@ -429,19 +429,19 @@
  },
  "trains.bin": {
   "size": 35394,
-  "hash": "14db0e57"
+  "hash": "bf2730b0"
  },
  "trains.json": {
   "size": 84,
   "hash": "4396e0dd"
  },
  "trams.bin": {
-  "size": 141033,
-  "hash": "c5278c02"
+  "size": 144507,
+  "hash": "2228f350"
  },
  "trams.json": {
-  "size": 1456,
-  "hash": "31dbb21b"
+  "size": 1544,
+  "hash": "2a3d1f05"
  },
  "trees.bin": {
   "size": 346144,

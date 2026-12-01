@@ -161,11 +161,9 @@ export function createWalkers(
   // often on busy loops), so one picked at random there is as likely as its length.
   const key = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL);
   const grid = new Map();
-  const stretches = []; // [x, z] pairs, for the layer
   loops.forEach(({ points, busy }, l) => {
     for (let i = 0; i < points.length; i += 2) {
       const j = (i + 2) % points.length;
-      stretches.push([points[i], points[i + 1]], [points[j], points[j + 1]]);
       const [dx, dz] = [points[j] - points[i], points[j + 1] - points[i + 1]];
       const n = Math.ceil((Math.hypot(dx, dz) / SAMPLE) * (busy ? BUSY : 1));
       for (let s = 0; s < n; s++) {
@@ -509,7 +507,10 @@ export function createWalkers(
   space.add(members);
   return {
     meshes: [...crowds.values()].map((crowd) => crowd.mesh),
-    stretches,
+    // Their loops' [x, z] points, for the layer.
+    loops: loops.map(({ points }) =>
+      Array.from({ length: points.length / 2 }, (_, k) => [points[2 * k], points[2 * k + 1]]),
+    ),
     members,
     // dt seconds on, around the view's center { x, z }, seen from the camera's position.
     update(dt, center, camera) {

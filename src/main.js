@@ -69,7 +69,7 @@ import HOUSE_NUMBERS from "./houses-data.js";
 import { createAxes } from "./axes.js";
 import { TIP, createPoints, moveMark } from "./points.js";
 import { LV95, fromWGS84, toWGS84 } from "./geo.js";
-import { LIFT, MAGENTA, checkLines } from "./lines.js";
+import { MAGENTA, checkLines } from "./lines.js";
 import { highlightShader } from "./highlight.js";
 import { riders } from "./riders.js";
 import { createShips } from "./ships.js";
@@ -840,9 +840,9 @@ const { planes } = build("V13", { heightAt, boost, flight }); // src/catalog.js
 const birds = build("A4", { boost, heightAt }); // src/catalog.js
 
 // The menu shows the names (see updateNames) and the loops of the trams (each line on its
-// own), trains, buses and cars, the course of the ships and the pedestrians' loops (kindLines.walk, set
-// with them below) as lines above them; at first none. "Trams"
-// shows or hides all tram lines (ticked when all are shown).
+// own), trains, buses and cars, the course of the ships and (kindLines, set below)
+// the pedestrians', riders' and swimmers' loops as lines above them; at first none. "Trams" shows
+// or hides all tram lines (ticked when all are shown).
 const trams = movers[MOVER_KINDS.indexOf("tram")];
 const tramGroup = trams.routes;
 tramGroup.visible = true;
@@ -1177,30 +1177,43 @@ function fieldAt(x, y) {
 }
 // Those on foot the cyclists (src/runners.js) keep off.
 const pedestrians = [swimmers.people, walkers.members];
-// Their loops in the layer "Walks", on the bridge or ground.
-kindLines.walk = Object.assign(
-  checkLines(walkers.stretches.flatMap(([x, z]) => [x, walkGround(x, z, Infinity) + LIFT, z])),
-  { visible: false },
-);
-overlay.add(kindLines.walk);
-// The riders' way and the swimmers' round in the layers "Bikes" and "Swimmers", on the ground or
-// water.
-const wayLines = (points, closed) =>
-  Object.assign(
-    checkLines(
-      points
-        .slice(0, closed ? points.length : -1)
-        .flatMap((a, i) =>
-          [a, points[(i + 1) % points.length]].flatMap(([x, z]) => [x, heightAt(x, z) + LIFT, z]),
-        ),
-      undefined,
-      closed && "swim", // the swimmers' round, one way
-    ),
-    { visible: false },
+// The check lines of loops ([x, z] points), a point every WAY_STEP meters at most on the ground or,
+// given one, a ground(x, z, y) walked on round them.
+const WAY_STEP = 4;
+const groundLines = (loops, group, ground = (x, z) => heightAt(x, z)) =>
+  checkLines(
+    loops.flatMap((points) => {
+      let y = Infinity;
+      const way = points.flatMap(([x, z], i) => {
+        const [bx, bz] = points[(i + 1) % points.length];
+        const n = Math.ceil(Math.hypot(bx - x, bz - z) / WAY_STEP);
+        return Array.from({ length: n }, (_, k) => {
+          const at = [x + ((bx - x) * k) / n, z + ((bz - z) * k) / n];
+          y = ground(...at, y);
+          return [at[0], y, at[1]];
+        });
+      });
+      return way.flatMap((p, i) => [...p, ...way[(i + 1) % way.length]]);
+    }),
+    undefined,
+    group,
   );
-kindLines.bike = wayLines(rheinweg, false);
-kindLines.swim = wayLines(rheinrunde, true);
-overlay.add(kindLines.bike, kindLines.swim);
+// The pedestrians' loops in the layer "Walks", made when first shown; the riders' loops and the
+// swimmers' round in "Bikes" and "Swimmers".
+kindLines.walk = new THREE.Group();
+document
+  .querySelector('#menu input[data-kind="walk"]')
+  .addEventListener(
+    "change",
+    () => kindLines.walk.add(groundLines(walkers.loops, null, walkGround)),
+    { once: true },
+  );
+kindLines.bike = groundLines(runners.loops, "bike");
+kindLines.swim = groundLines([rheinrunde], "swim");
+for (const kind of ["walk", "bike", "swim"]) {
+  kindLines[kind].visible = false;
+  overlay.add(kindLines[kind]);
+}
 // The building named so in tools/houses.mjs, unless destroyed: { number }, with at ({ x, z }) also
 // the point on its roof there (x, y, z); undefined if destroyed.
 function house(name, at) {

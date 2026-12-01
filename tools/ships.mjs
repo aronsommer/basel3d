@@ -17,6 +17,8 @@ const LANE = 25; // meters from the center line
 const REACH = 60; // meters the lanes may move from the center line
 const CLEAR = 10; // meters free around a ship's middle (half its width of 5 m plus a margin)
 const SMOOTH = 16; // points averaged on each side, so the lanes swing gently around piers
+const ROUND = 14; // points the center line's bends are rounded over, each way
+const [EVEN, ROUNDS] = [3, 60]; // points each way, times, a lane is evened out
 const PIER = 4; // meters: bridge parts this low above the water are obstacles
 const CELL = 2; // meters of the obstacle grid
 const TURN_EAST = toX(2613850); // turn before the power station (E 2614070)
@@ -44,18 +46,31 @@ const center = line
   .map(([e, n]) => ({ x: toX(e), z: toZ(n) }))
   .filter((p) => p.x <= TURN_EAST && p.z >= toZ(N_MAX));
 
-// Points every STEP meters with the direction downstream and the side to its right.
-const path = [];
+// The mean of the points around the k-th, each way, ahead and back alike.
+const mean = (points, k, each) => {
+  const n = Math.min(each, k, points.length - 1 - k);
+  const around = points.slice(k - n, k + n + 1);
+  const of = (c) => around.reduce((sum, p) => sum + p[c], 0) / around.length;
+  return { x: of("x"), z: of("z") };
+};
+// Points every STEP meters, rounded at its bends, with the direction downstream and the side to its
+// right.
+const along = [];
 for (let i = 1, carry = 0; i < center.length; i++) {
   const [a, b] = [center[i - 1], center[i]];
   const length = Math.hypot(b.x - a.x, b.z - a.z);
   for (; carry <= length; carry += STEP) {
     const t = carry / length;
-    const [fx, fz] = [(b.x - a.x) / length, (b.z - a.z) / length];
-    path.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, rx: -fz, rz: fx });
+    along.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
   }
   carry -= length;
 }
+const rounded = along.map((_, k) => mean(along, k, ROUND));
+const path = rounded.map((p, k) => {
+  const [a, b] = [rounded[Math.max(k - 1, 0)], rounded[Math.min(k + 1, rounded.length - 1)]];
+  const length = Math.hypot(b.x - a.x, b.z - a.z);
+  return { ...p, rx: -(b.z - a.z) / length, rz: (b.x - a.x) / length };
+});
 
 // --- Obstacles on a CELL grid: bridge triangles reaching down near the water (piers, arches),
 // rasterized along their edges, and the monster.
@@ -82,7 +97,7 @@ for (let x = -MONSTER.radius; x <= MONSTER.radius; x += CELL)
 // Whether the circle of CLEAR around the point offset beside p is free. With such circles every
 // STEP along a lane, the whole strip a ship sweeps is free.
 const free = (p, offset) => {
-  const [x, z] = [p.x + p.rx * offset, p.z + p.rz * offset];
+  const [x, z] = offset ? [p.x + p.rx * offset, p.z + p.rz * offset] : [p.x, p.z];
   for (let dx = -CLEAR; dx <= CLEAR; dx += CELL / 2)
     for (let dz = -CLEAR; dz <= CLEAR; dz += CELL / 2)
       if (
@@ -111,11 +126,18 @@ function lane(wanted) {
     });
   }
   // The water height from the center line: near a bank the terrain may already rise.
-  return path.map((p, i) => ({
+  let points = path.map((p, i) => ({
     x: p.x + p.rx * offsets[i],
     y: heightAt(p.x, p.z),
     z: p.z + p.rz * offsets[i],
   }));
+  // Evened out, as far as that keeps clear of the obstacles.
+  for (let round = 0; round < ROUNDS; round++)
+    points = points.map((p, i) => {
+      const even = mean(points, i, EVEN);
+      return free(even) ? { ...p, ...even } : p;
+    });
+  return points;
 }
 const down = lane(LANE); // on the right going downstream
 const up = lane(-LANE).toReversed(); // on the right going upstream
