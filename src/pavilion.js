@@ -206,8 +206,8 @@ const [FIELD_WIDTH, LETTERS, PAD] = [1024, 0.6, 0.2];
 
 // The field as a black plate flat over the ground (ground(x, z): its height), as the museum's
 // labels (settle; anisotropy: the renderer's most); focus() lets one type into it, through a
-// hidden input (style.css), Enter or Escape ends it. It shows a hint, while typing the text; closed
-// by close(), a sad face, with no text typed into it any more.
+// hidden input (style.css), blur(), Enter or Escape ends it. It shows a hint, while typing the text;
+// closed by close(), a sad face, with no text typed into it any more.
 export function createTickerField(ground, anisotropy) {
   const [a1, a2, b1, b2] = FIELD.map(([lat, lon]) => new THREE.Vector2(...fromWGS84(lat, lon)));
   const [width, height] = [
@@ -247,9 +247,10 @@ export function createTickerField(ground, anisotropy) {
   document.body.append(input);
   const context = canvas.getContext("2d");
   const [letters, pad] = [LETTERS, PAD].map((part) => Math.round(part * tall));
+  const focused = () => document.activeElement === input;
   // The text in capitals, scrolled so the caret shows, while typing; else the hint or sad face.
   const paint = () => {
-    const typing = document.activeElement === input;
+    const typing = focused();
     const hint = input.disabled ? ":(" : "TYPE TEXT";
     const text = typing ? input.value.toUpperCase() : hint;
     context.clearRect(0, 0, FIELD_WIDTH, tall);
@@ -289,7 +290,9 @@ export function createTickerField(ground, anisotropy) {
   document.fonts.ready.then(paint); // in Inter
   return {
     plate,
+    focused,
     focus: () => input.focus(),
+    blur: () => input.blur(),
     closed: () => input.disabled,
     close() {
       input.blur();

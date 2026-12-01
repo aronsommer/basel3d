@@ -2959,6 +2959,11 @@ for (const type of ["pointerdown", "pointermove"])
 // It brings a mousedown after its pointerup too, which would take the focus from the Pavillon's
 // field just given it (tickerField).
 renderer.domElement.addEventListener("mousedown", (e) => byMouse || e.preventDefault());
+// A press anywhere but on that field ends typing there.
+addEventListener("pointerdown", (e) => {
+  if (!tickerField.focused()) return;
+  if (e.target !== renderer.domElement || !fieldAt(e.clientX, e.clientY)) tickerField.blur();
+});
 renderer.domElement.addEventListener("mousemove", (e) => {
   if (riding?.ride !== footRide || !byMouse || (e.buttons && !mouseLook())) return;
   onFoot.state.heading -= e.movementX * MOUSE_LOOK;
