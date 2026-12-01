@@ -839,10 +839,11 @@ export const CATALOG = {
   // Kinds src/main.js makes itself, as parts of what the city and the museum share (the traffic,
   // the ways on foot and the Rhine): without make, only their plates in the museum (platesOf), a
   // plate each for what takes its turn there, in that order (src/movers.js: ROAD of
-  // src/vehicles.js, tram colors, kinds of train; src/ships.js's types; src/runners.js's RIDES).
+  // src/vehicles.js, kinds of tram, train and articulated bus; src/ships.js's types;
+  // src/runners.js's RIDES).
   T1: { name: ["Car", "SUV", "Sports car", "Van", "Lorry", "Tipper", "Bus"], places: [] },
   T2: { name: ["Tram, BVB green", "Tram, BLT yellow"], places: [] },
-  T3: { name: ["Passenger train", "Goods train"], places: [] },
+  T3: { name: ["S-Bahn train", "Freight train"], places: [] },
   T4: { name: ["Tanker", "Container ship", "Passenger ship", "Speedboat"], places: [] },
   // Each ferry midway between its landings (src/ferries.js); the museum's its own (src/museum.js).
   T5: {
@@ -854,7 +855,7 @@ export const CATALOG = {
       return { objects: ferries.ferries.map(({ objects }) => objects), ...ferries };
     },
   },
-  T6: { name: "Double-articulated bus", places: [] },
+  T6: { name: ["Double-articulated bus", "Articulated bus"], places: [] },
   A2: { name: "Whales", places: [] }, // passing with the ships
   P1: { name: "Pedestrians", places: [] },
   P2: { name: "Rhine swimmers", places: [] },

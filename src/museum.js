@@ -422,6 +422,13 @@ export const TRACK = rounded(
   ]),
   TRAIN,
 );
+// Meters the trains look ahead on the track, so all find room.
+export const TRACK_LOOK = 15;
+// On the road: meters along it where each vehicle of a kind starts, a kind's variants in turn, and
+// how fast all go (meters per second), so the buses stay one behind the other: the one in one part,
+// the articulated, the double-articulated.
+export const ROAD_STARTS = { car: [0, 70, 140, 210, 280, 350, 520], bus: [448, 485] };
+export const ROAD_SPEED = 11;
 export const ROAD = [
   [47.58037, 7.579026],
   [47.580923, 7.579106],

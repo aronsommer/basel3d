@@ -26,8 +26,11 @@ import {
   OPEN,
   OVERVIEW,
   ROAD,
+  ROAD_SPEED,
+  ROAD_STARTS,
   SWIM,
   TRACK,
+  TRACK_LOOK,
   TRAM,
   atMuseum,
   createButton,
@@ -708,27 +711,37 @@ function withRoad(kind, data, points) {
     way.push(px, heightAt(px, pz), pz);
   }
   const route = { ref: "Museum", start: points.length / 3, count, length, every: true };
+  if (ring === TRACK) route.look = TRACK_LOOK;
+  if (ring === ROAD) Object.assign(route, { fronts: ROAD_STARTS[kind], speed: ROAD_SPEED });
   const all = new Float32Array(points.length + way.length);
   all.set(points);
   all.set(way, points.length);
   return [{ ...data, routes: [...data.routes, route] }, all];
 }
+const moverData = MOVER_KINDS.map((_, i) => [
+  JSON.parse(new TextDecoder().decode(moverFiles[2 * i])),
+  unpackPoints(moverFiles[2 * i + 1]),
+]);
+// On every LOOPS-th of the cars' loops an articulated bus too, of no line.
+{
+  const LOOPS = 4;
+  const bus = moverData[MOVER_KINDS.indexOf("bus")];
+  const [{ routes }, points] = moverData[MOVER_KINDS.indexOf("car")];
+  const all = [...bus[1]];
+  const loops = routes.filter((_, r) => r % LOOPS === 0);
+  for (const { start, count, length } of loops) {
+    bus[0].routes.push({ ref: "Loop", start: all.length / 3, count, length, share: 0 });
+    for (const p of points.subarray(3 * start, 3 * (start + count))) all.push(p);
+  }
+  bus[1] = new Float32Array(all);
+}
 const movers = MOVER_KINDS.map((kind, i) =>
-  createMovers(
-    ...withRoad(
-      kind,
-      JSON.parse(new TextDecoder().decode(moverFiles[2 * i])),
-      unpackPoints(moverFiles[2 * i + 1]),
-    ),
-    kind,
-    traffic,
-    { boost, camera, heightAt },
-  ),
+  createMovers(...withRoad(kind, ...moverData[i]), kind, traffic, { boost, camera, heightAt }),
 );
 // The museum's round course in no menu or layer (its line hidden, so no badge either), not to give
-// it away.
+// it away; nor the buses' loops.
 for (const { routes } of movers)
-  for (const line of routes.children.filter(({ name }) => name === "Museum")) {
+  for (const line of routes.children.filter(({ name }) => ["Museum", "Loop"].includes(name))) {
     line.visible = false;
     routes.remove(line);
   }
@@ -1321,9 +1334,9 @@ const { tripoints } = build("L2", { water: WATER }); // the Dreiländereck (src/
 const cranes = build("L3", { heightAt }); // src/catalog.js
 // Graffiti on walls, roofs and bridges (src/graffiti.js), in its fonts; and whole cars on trams
 // and trains, each design in WHOLE_CARS on SHARE of the vehicles of its kind in the city (by a
-// chance of their own, so always the same) and on all on the museum's round; of the trams, SONG
-// wear a whole tram (WHOLE_TRAMS) instead, of those in the museum the BLT's (every other, from the
-// second: src/movers.js). In the city each takes one of VARIANTS of its whole cars' texts (by a
+// chance of their own, so always the same) and on those on the museum's round that are not clean
+// (src/movers.js); of the trams, SONG wear a whole tram (WHOLE_TRAMS) instead, of those in the
+// museum the BLT's. In the city each takes one of VARIANTS of its whole cars' texts (by a
 // chance of its own): in the u-th each side the text of the side u on, right then left, design by
 // design, its style its own.
 const SHARE = { tram: 0.6, train: 0.8 };
@@ -1368,12 +1381,13 @@ load(
   MOVER_KINDS.forEach((kind, i) => {
     const designs = WHOLE_CARS[kind];
     if (!designs) return;
-    const { count, museum, cars, side, coat } = movers[i];
+    const { count, museum, cars, side, wears, coat } = movers[i];
     const pieces = designs.flatMap(({ right, left }) => [right, left]);
     const keyed = new Map(); // design, side, size, text, part → its part
     for (let v = 0, n = 0; v < count; v++) {
       const ours = museum.includes(v);
       if (!ours && chance(v, 1) >= SHARE[kind]) continue;
+      if (!wears(v, cars - 1)) continue;
       const [length, height] = side(v);
       const u = ours ? 0 : Math.floor(chance(v, 3) * VARIANTS[kind]);
       // Perhaps a whole tram (in turn), else all its designs, one per car from the last, from the
@@ -1412,6 +1426,9 @@ load(
           const group = `${index} ${s} ${length} ${height} ${text}`;
           const order = texts.map((_, k) => k).sort((a, b) => texts[b].length - texts[a].length);
           for (const k of order) {
+            // Whole from the front on the right, from the back on the left.
+            const car = !whole ? cars - 1 - j : s > 0 ? k : cars - 1 - k;
+            if (!wears(v, car)) continue;
             // On the museum's round each whole car's side on its own, for the test.
             const test = ours && !whole && { kind, v, j, s };
             const key = test ? JSON.stringify(test) : `${group} ${k}`;
@@ -1429,8 +1446,7 @@ load(
               keyed.set(key, part);
               parts.push(part);
             }
-            // Whole from the front on the right, from the back on the left.
-            keyed.get(key).on.push(v, !whole ? cars - 1 - j : s > 0 ? k : cars - 1 - k, s);
+            keyed.get(key).on.push(v, car, s);
             if (ours) keyed.get(key).ours = true; // on the museum's round
           }
         }
@@ -2392,11 +2408,14 @@ function footprints() {
     else keptOff[d].set([p.x - ux * h, p.z - uz * h, ux, uz, 2 * h, (width / 2) * scale.x]);
   });
 }
+// With blue lights, the traffic flashes at none of them.
+const emergency = [police, ambulances, fireTrucks];
 // Oneself on the way of the traffic, walking or driving: { x, y, z, half (its width) }, else null.
 function oneself() {
   if (riding?.ride === footRide) return { ...onFoot.state, half: 0 };
-  const vehicle = riding && drives.find(([, ride]) => ride === riding.ride)?.[0][riding.vehicle];
-  if (!vehicle) return null;
+  const vehicles = riding && drives.find(([, ride]) => ride === riding.ride)?.[0];
+  const vehicle = vehicles?.[riding.vehicle];
+  if (!vehicle || emergency.includes(vehicles)) return null;
   const { x, y, z } = vehicle.group.position;
   return { x, y, z, half: ((vehicle.width ?? 0) / 2) * vehicle.group.scale.x };
 }
@@ -3246,8 +3265,7 @@ const onStreetMap = () => shownLayer !== 0;
 // Whether the Dev tools wait: clicks mark points (src/points.js) or set one down, one rides or
 // walks, or the street map is shown.
 const paused = () => pointsPanel.editing() || placing || riding !== null || onStreetMap();
-const [tramMesh] = trams.meshes; // trams have one model
-for (const object of [tramMesh, hemisphere, sun]) object.layers.enable(TRAMS);
+for (const object of [...trams.meshes, hemisphere, sun]) object.layers.enable(TRAMS);
 const lighten = new FullScreenQuad(
   new THREE.MeshBasicMaterial({
     transparent: true,
@@ -3257,12 +3275,17 @@ const lighten = new FullScreenQuad(
   }),
 );
 function render(gray = tramLinesShown()) {
-  const shown = tramMesh.visible; // as it is, hidden only for the gray pass
-  if (gray) [renderer.toneMappingExposure, tramMesh.visible] = [-EXPOSURE, false];
+  const shown = trams.meshes[0].visible; // as it is, hidden only for the gray pass
+  const showTrams = (on) => trams.meshes.forEach((mesh) => (mesh.visible = on));
+  if (gray) {
+    renderer.toneMappingExposure = -EXPOSURE;
+    showTrams(false);
+  }
   renderer.render(scene, camera);
   renderer.autoClear = false; // over the scene
   if (gray) {
-    [renderer.toneMappingExposure, tramMesh.visible] = [EXPOSURE, shown];
+    renderer.toneMappingExposure = EXPOSURE;
+    showTrams(shown);
     lighten.render(renderer);
     camera.layers.set(TRAMS);
     scene.matrixWorldAutoUpdate = false; // updated by the pass before

@@ -122,8 +122,8 @@ export function styled(style, own) {
 }
 // Whole cars on trams and trains (which: src/main.js), per kind: on each side (right and left of
 // its way) a piece over a car's body, { style (its number in STYLES), text }, each vehicle wearing
-// all of its kind's, one per car from its last, its own (in turn) first; or a tram a whole tram
-// (WHOLE_TRAMS) instead. A side may be left bare.
+// its kind's, one per car from its last (src/movers.js: wears), its own (in turn) first; or a tram a
+// whole tram (WHOLE_TRAMS) instead. A side may be left bare.
 export const WHOLE_CARS = {
   // From the last car on, fonts so that no two next to each other (round again too) and no car's
   // two sides are in the same: right Honk, Cherry, Honk, Rocker, Cherry; left Cherry, Honk,

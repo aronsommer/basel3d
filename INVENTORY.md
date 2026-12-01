@@ -111,11 +111,11 @@ place in the museum too.
 | Id  | What                                                                  | Where      | File                          |
 | --- | --------------------------------------------------------------------- | ---------- | ----------------------------- |
 | T1  | Road vehicles: cars, SUVs, sports cars, vans, lorries, tippers, buses | roads      | `movers.js`, `vehicles.js`    |
-| T2  | Trams (Flexity)                                                       | tram lines | `movers.js`, `vehicles.js`    |
-| T3  | Trains: SBB coaches, goods wagons                                     | rail lines | `movers.js`, `vehicles.js`    |
+| T2  | Trams                                                                 | tram lines | `movers.js`, `vehicles.js`    |
+| T3  | Trains: S-Bahn, freight                                               | rail lines | `movers.js`, `vehicles.js`    |
 | T4  | Ships: tankers, container ships, passenger ships, speedboats          | Rhine      | `ships.js`                    |
 | T5  | The four ferries                                                      | Rhine      | `ferries.js`, `sites-data.js` |
-| T6  | Line 50's double-articulated buses                                    | line 50    | `movers.js`, `vehicles.js`    |
+| T6  | Line 50's double-articulated buses, articulated ones                  | roads      | `movers.js`, `vehicles.js`    |
 
 ## Effects
 
@@ -211,17 +211,18 @@ the bigger plate "Pins" pins or unpins all at once, below the biggest, "Museum".
 | T1-4  | Van                                                      |
 | T1-5  | Lorry                                                    |
 | T1-6  | Tipper                                                   |
-| T1-7  | Bus                                                      |
-| T2-1  | Tram, BVB green                                          |
-| T2-2  | Tram, BLT yellow                                         |
-| T3-1  | Passenger train                                          |
-| T3-2  | Goods train                                              |
+| T1-7  | Bus (after the Mercedes-Benz eCitaro)                    |
+| T2-1  | Tram, BVB green (after the Siemens Combino)              |
+| T2-2  | Tram, BLT yellow (after the Stadler Tango)               |
+| T3-1  | S-Bahn train (after the SBB RABe 521)                    |
+| T3-2  | Freight train (engine after the SBB Re 421)              |
 | T4-1  | Tanker                                                   |
 | T4-2  | Container ship                                           |
 | T4-3  | Passenger ship                                           |
 | T4-4  | Speedboat                                                |
 | T5    | Ferry                                                    |
-| T6    | Double-articulated bus                                   |
+| T6-1  | Double-articulated bus (after the Hess lighTram 25)      |
+| T6-2  | Articulated bus (after the Mercedes-Benz Citaro Euro VI) |
 | P1    | Pedestrians                                              |
 | P2    | Rhine swimmers (with swans)                              |
 | P3-1  | Cyclists                                                 |
