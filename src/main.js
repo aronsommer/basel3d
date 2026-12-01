@@ -2547,6 +2547,8 @@ const SECTIONS = [
 ];
 const TRAFFIC = { T1: "car", T2: "tram", T3: "train", T6: "bus" };
 const AFLOAT = /^(L2|A3|V15|V16|V17)$/; // on water
+// On the ground, in the city higher or lower by how big they were made from afar (boost).
+const GROUNDED = /^V(1|2|3|4|5|6|7|9|10|11|18|19|20)$/;
 const samples = {}; // by id, made once
 // Meters the sea serpent's sway takes it to either side.
 const SERPENT_SWAY = 25;
@@ -2599,6 +2601,7 @@ function exhibitsOfKind(id) {
         ...{ object, x, y, z, heading: object.rotation.y },
         around: id === "A1" && animals.rings.get(place),
         room: id === "A3" ? SERPENT_SWAY : 0,
+        grounded: GROUNDED.test(id),
         ...(["A1", "S2"].includes(id) && groundOf(object)),
       };
     });

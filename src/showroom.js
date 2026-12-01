@@ -8,13 +8,16 @@ import { MAGENTA } from "./lines.js";
 const [GAP, LEAST] = [3, 5]; // meters between exhibits, and one's place is wide at least
 const LABEL = 2.5; // meters before an exhibit kept for its label
 const ROOM = 0.1; // of its size, between a big exhibit and the next, if more than GAP
-const [TITLE, WORDS] = [24, 7]; // meters: a section's title's length, the room kept for it
+const WORDS = 5; // meters kept for a section's title
 const EDGE = 0.5; // meters round an exhibit its place is wider
 const FLOOR = 0xa9b0b6;
-const [WIDE, HIGH, COLUMNS] = [256, 40, 4]; // px of a label, how many beside each other
+// A label's number's and name's letters and its margin (px), px per meter: as the museum's
+// (src/museum.js), half as big; a title's is TITLE times as big. All in an image ACROSS px wide, APART
+// px from each other.
+const [BIG, FINE, PAD, PER] = [32, 16, 10, 40];
+const [TITLE, ACROSS, APART] = [2, 2048, 4];
 const FLIGHT = 0.6; // seconds the view takes to another
 const [FILL, NEAREST] = [0.42, 8]; // of the free screen a chosen exhibit fills; meters off, at least
-const SOLID = 0.6; // of an exhibit's box, what hides others
 const SMALL = 12; // meters across, up to which an exhibit is met by its box
 const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0));
 const VIEW = [0.5, 0.4, 1]; // from where a chosen one is seen: east, up and south of it
@@ -24,13 +27,13 @@ const [FOV, TILT] = [55, 0.9]; // degrees; radians from straight down at first
 
 // The view moves, turns and zooms freely as over the city. One chosen is seen from the same side at
 // first; from there one steps to the next or the one before (in all sections' order) or to the next
-// row. What hides it is not drawn, until the view is moved off it.
+// row.
 // element: lies over the scene and takes the pointer; leave: the button to close it; bar: the chosen
 // one's name and its buttons, steps: those to step (index.html); sky, sun, hemisphere: the city's. sections(): [title,
 // [{ number, name, color (its place's), copies: those in the city, [{ object, x, y, z, heading, slope,
-// around, room }], one shown at a time }]] when it opens (slope: meters the ground rises there per meter
-// east and south, taken out here; around: x, z and the meters round there it moves in; room: meters
-// more its moving takes); changed(open) as it does or
+// around, room, grounded }], one shown at a time }]] when it opens (slope: meters the ground rises
+// there per meter east and south, taken out here; around: x, z and the meters round there it moves in;
+// room: meters more its moving takes; grounded: whether it stands on its lowest point); changed(open) as it does or
 // closes; pins: { count, has, toggle (of a number), any, all }; go({ position, target }):
 // shows the city from there.
 export function createShowroom(options) {
@@ -70,7 +73,8 @@ export function createShowroom(options) {
 
   // How an exhibit stands here: turned to the south, on level ground, its origin at 0; and its box.
   const [matrix, point] = [new THREE.Matrix4(), new THREE.Vector3()];
-  function stood({ object, x, y, z, heading, slope: [a, b] = [0, 0], around, room = 0 }) {
+  const [middle, extent] = [new THREE.Vector3(), new THREE.Vector3()];
+  function stood({ object, x, y, z, heading, slope: [a, b] = [0, 0], around, room = 0, grounded }) {
     const stand = new THREE.Matrix4()
       .makeRotationY(-heading)
       .multiply(matrix.set(1, 0, 0, 0, -a, 1, -b, 0, 0, 0, 1, 0, 0, 0, 0, 1))
@@ -91,6 +95,10 @@ export function createShowroom(options) {
       }
     });
     if (own.isEmpty()) return null; // gone with its building
+    if (grounded) {
+      stand.premultiply(matrix.makeTranslation(0, -own.min.y, 0));
+      own.translate(point.set(0, -own.min.y, 0));
+    }
     if (around) {
       const [mx, mz, r] = around;
       const { x: px, z: pz } = point.set(mx, y, mz).applyMatrix4(stand);
@@ -121,11 +129,11 @@ export function createShowroom(options) {
     let z = from;
     for (let i = 0; i < list.length;) {
       let [end, x, deepest] = [i, -width / 2, 0];
-      while (end < list.length && (end === i || x + list[end].width <= width / 2)) {
+      while (end < list.length && (end === i || x + list[end].slot <= width / 2)) {
         const e = list[end++];
-        e.at = [x + e.width / 2, 0];
+        e.at = [x + e.slot / 2, 0];
         e.row = rows;
-        x += e.width + e.gap;
+        x += e.slot + e.gap;
         deepest = Math.max(deepest, e.depth);
       }
       rows++;
@@ -175,29 +183,54 @@ export function createShowroom(options) {
     new THREE.MeshBasicMaterial({ ...flat, toneMapped: false }),
   );
   [frame.renderOrder, labels.renderOrder, deep.renderOrder] = [1, 2, 3];
-  // signs: [text, x, z, meters long] each, its middle's north edge there.
+  // A label's lines (number and name, or a title), size times as big: its px.
+  const brush = document.createElement("canvas").getContext("2d");
+  const fonts = (size) => [
+    `700 ${BIG * size}px Inter, sans-serif`,
+    `500 ${FINE * size}px Inter, sans-serif`,
+  ];
+  function measure(lines, size = 1) {
+    const widths = lines.map((line, k) => {
+      brush.font = fonts(size)[k];
+      return brush.measureText(line).width;
+    });
+    const tall = BIG + (lines.length > 1 ? FINE : 0) + 2 * PAD;
+    return [Math.ceil(Math.max(...widths) + 2 * PAD * size), tall * size];
+  }
+  // signs: { lines, size, x, z } each, its north edge's middle (a title's west end) there.
   function write(signs) {
+    let [px, py, row] = [0, 0, 0];
+    const spots = signs.map(({ lines, size }) => {
+      const [w, h] = measure(lines, size);
+      if (px + w > ACROSS) [px, py, row] = [0, py + row + APART, 0];
+      const spot = [px, py, w, h];
+      px += w + APART;
+      row = Math.max(row, h);
+      return spot;
+    });
     const canvas = document.createElement("canvas");
-    const rows = Math.ceil(signs.length / COLUMNS);
-    [canvas.width, canvas.height] = [WIDE * COLUMNS, HIGH * rows];
+    [canvas.width, canvas.height] = [ACROSS, py + row];
     const brush = canvas.getContext("2d");
-    Object.assign(brush, { font: "600 20px Inter, sans-serif", textAlign: "center" });
-    brush.textBaseline = "middle";
+    Object.assign(brush, { textAlign: "center", textBaseline: "top" });
     const uv = [];
-    const places = signs.map(([text, x, z, w], k) => {
-      const [column, row] = [k % COLUMNS, Math.floor(k / COLUMNS)];
-      const [px, py] = [column * WIDE, row * HIGH];
+    const places = signs.map(({ lines, size = 1, x, z }, k) => {
+      const [left, top, w, h] = spots[k];
+      const pad = PAD * size;
       brush.fillStyle = "#1d242b";
       brush.beginPath();
-      brush.roundRect(px + 1, py + 1, WIDE - 2, HIGH - 2, 8);
+      brush.roundRect(left, top, w, h, pad);
       brush.fill();
       brush.fillStyle = "#fff";
-      brush.fillText(text, px + WIDE / 2, py + HIGH / 2 + 1, WIDE - 16);
-      const [u, v] = [column / COLUMNS, 1 - row / rows];
-      const [u2, v2] = [u + 1 / COLUMNS, v - 1 / rows];
+      lines.forEach((line, n) => {
+        brush.font = fonts(size)[n];
+        const down = (lines.length > 1 ? 0.75 * pad : pad) + n * BIG * size;
+        brush.fillText(line, left + w / 2, top + down);
+      });
+      const [u, u2] = [left / ACROSS, (left + w) / ACROSS];
+      const [v, v2] = [1 - top / canvas.height, 1 - (top + h) / canvas.height];
       uv.push(u, v, u2, v, u, v2, u2, v2);
-      const d = (w * HIGH) / WIDE;
-      return [x, z + d / 2, w, d];
+      const middle = lines.length > 1 ? x : x + w / PER / 2;
+      return [middle, z + h / PER / 2, w / PER, h / PER];
     });
     labels.geometry = quads(places);
     labels.geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
@@ -207,22 +240,23 @@ export function createShowroom(options) {
     labels.material.map = texture;
   }
   // Where all stands, kept, so it is the same each time, however they have moved meanwhile: { titles
-  // (signs), places: number → its { at, width, depth, row }, radius }.
+  // (signs), places: number → its { at, width, slot (its
+  // label's too), depth, row }, radius }.
   let layout = null;
   function arrange(measured) {
-    const area = exhibits.reduce((sum, e) => sum + (e.width + e.gap) * (e.depth + LABEL + GAP), 0);
-    const width = Math.max(1.3 * Math.sqrt(area), ...exhibits.map((e) => e.width));
+    const area = exhibits.reduce((sum, e) => sum + (e.slot + e.gap) * (e.depth + LABEL + GAP), 0);
+    const width = Math.max(1.3 * Math.sqrt(area), ...exhibits.map((e) => e.slot));
     const titles = [];
     let depth = 0;
     rows = 0;
     for (const [title, list] of measured) {
-      titles.push([title, (TITLE - width) / 2, depth, TITLE]);
+      titles.push({ lines: [title], size: TITLE, x: -width / 2, z: depth });
       depth = lay(list, width, depth + WORDS) + 2 * GAP;
     }
-    for (const sign of titles) sign[2] -= depth / 2;
+    for (const sign of titles) sign.z -= depth / 2;
     for (const e of exhibits) e.at[1] -= depth / 2;
-    const places = exhibits.map(({ number, at, width, depth, row }) => [
-      ...[number, { at, width, depth, row }],
+    const places = exhibits.map(({ number, at, width, slot, depth, row }) => [
+      ...[number, { at, width, slot, depth, row }],
     ]);
     layout = { titles, places: new Map(places), radius: Math.hypot(width, depth) / 2 };
   }
@@ -244,7 +278,9 @@ export function createShowroom(options) {
         if (!take(exhibit)) return [];
         const big = exhibit.own.getSize(new THREE.Vector3());
         const gap = Math.max(GAP, ROOM * Math.max(big.x, big.y, big.z));
-        return [{ ...exhibit, gap, width: Math.max(big.x, LEAST), depth: big.z }];
+        const width = Math.max(big.x, LEAST);
+        const slot = Math.max(width, measure([exhibit.number, exhibit.name])[0] / PER);
+        return [{ ...exhibit, gap, width, slot, depth: big.z }];
       }),
     ]);
     exhibits = measured.flatMap(([, list]) => list);
@@ -255,8 +291,7 @@ export function createShowroom(options) {
     for (const e of exhibits) {
       seat(e);
       const [x, z] = e.at;
-      const text = `${e.number} ${e.name}`;
-      signs.push([text, x, z + e.depth / 2 + EDGE + 0.2, Math.min(e.width, 14)]);
+      signs.push({ lines: [e.number, e.name], x, z: z + e.depth / 2 + EDGE + 0.2 });
     }
     floor.geometry = quads([
       [0, 0, SIZE, SIZE, FLOOR],
@@ -374,7 +409,7 @@ export function createShowroom(options) {
   // Whether a view's target is at the chosen one.
   function onChosen(target) {
     const { own } = chosen;
-    return target.distanceTo(own.getCenter(middle)) < 0.25 * own.getSize(shrunk).length();
+    return target.distanceTo(own.getCenter(middle)) < 0.25 * own.getSize(extent).length();
   }
   shower.addEventListener("click", () => {
     let view = goal ?? copyView();
@@ -407,9 +442,9 @@ export function createShowroom(options) {
   // A click or tap on an exhibit, its place or its label chooses it, the nearest there. A small one is
   // met by its box, a big one, its box mostly air, only by itself.
   const ray = new THREE.Raycaster();
-  function meters({ object, own, stand, hiding }) {
-    if (hiding || !ray.ray.intersectBox(own, point)) return Infinity;
-    const small = own.getSize(shrunk).length() < SMALL;
+  function meters({ object, own, stand }) {
+    if (!ray.ray.intersectBox(own, point)) return Infinity;
+    const small = own.getSize(extent).length() < SMALL;
     if (small && !own.containsPoint(camera.position)) return point.distanceTo(camera.position);
     const solids = [];
     object.traverseVisible((o) => {
@@ -425,9 +460,9 @@ export function createShowroom(options) {
     const at = new THREE.Vector2((clientX / innerWidth) * 2 - 1, 1 - (clientY / innerHeight) * 2);
     ray.setFromCamera(at, camera);
     const ground = ray.ray.intersectPlane(GROUND, new THREE.Vector3());
-    const onPlace = ({ at: [x, z], width, depth }) =>
+    const onPlace = ({ at: [x, z], slot, depth }) =>
       ground &&
-      Math.abs(ground.x - x) < width / 2 + EDGE &&
+      Math.abs(ground.x - x) < slot / 2 + EDGE &&
       Math.abs(ground.z - z - LABEL / 2) < (depth + LABEL) / 2 + EDGE;
     let [found, nearest] = [null, Infinity];
     for (const exhibit of exhibits) {
@@ -506,25 +541,6 @@ export function createShowroom(options) {
     camera.setViewOffset(size.x, size.y, 0, low / 2, size.x, size.y);
     if (turned && chosen) fly(facing(chosen));
   }
-  // Marks what is right between the camera and the chosen one's middle (hiding), by the middle SOLID
-  // of its box, as the rest is mostly air.
-  const [sight, middle] = [new THREE.Ray(), new THREE.Vector3()];
-  const [solid, shrunk] = [new THREE.Box3(), new THREE.Vector3()];
-  function clear() {
-    for (const e of exhibits) e.hiding = false;
-    if (!chosen) return;
-    const { position: at, target } = goal ?? { position: camera.position, target: controls.target };
-    if (!onChosen(target)) return;
-    chosen.own.getCenter(middle);
-    sight.set(at, middle.sub(at));
-    const far = sight.direction.length();
-    sight.direction.divideScalar(far);
-    for (const e of exhibits) {
-      if (e === chosen) continue;
-      solid.copy(e.own).expandByVector(e.own.getSize(shrunk).multiplyScalar((SOLID - 1) / 2));
-      e.hiding = !!sight.intersectBox(solid, point) && point.distanceTo(at) < far;
-    }
-  }
   const [frustum, seen] = [new THREE.Frustum(), new THREE.Matrix4()];
   const way = new THREE.Vector3(); // to the sun
   return {
@@ -568,9 +584,8 @@ export function createShowroom(options) {
       );
       eye.projectionMatrix.copy(camera.projectionMatrix);
       eye.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
-      clear();
-      for (const { object, sphere, stand, turn, hiding } of exhibits) {
-        if (hiding || !frustum.intersectsSphere(sphere)) continue;
+      for (const { object, sphere, stand, turn } of exhibits) {
+        if (!frustum.intersectsSphere(sphere)) continue;
         eye.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, stand);
         eye.matrixWorld.copy(eye.matrixWorldInverse).invert();
         // The sun turned along, so it shines on all from the same side.
