@@ -1047,7 +1047,8 @@ const within = (edge, x, z) =>
 // y, z, tx, tz): whether one may walk straight there; roofed(x, z): whether a house is there. Each
 // animal stands at the nearest spot clear of trees (a ring's middle so the whole ring is), one moved
 // for them also clear of its herd; returns
-// { meshes, roamers (a roaming place → where its first is), update(seconds, dt) }: per place, per body and per neck geometry one mesh, its
+// { meshes, roamers (a roaming place → where its first is), rings (a place with a ring → its middle
+// x, z and the meters round it), update(seconds, dt) }: per place, per body and per neck geometry one mesh, its
 // instances the animals with it, in one draw call. Fleeing, one stands on its legs (those in the
 // water put them down), its head up, its legs swinging as it goes; its tail wags all the while.
 export function createZoo(places, ground, clear, danger, open, roofed) {
@@ -1267,6 +1268,14 @@ export function createZoo(places, ground, clear, danger, open, roofed) {
     meshes: meshes.map((list) => list.map(([mesh]) => mesh)),
     roamers: new Map(
       herds.filter(([{ roam }]) => roam).map(([{ herd, mesh }]) => [places[herd], mesh.position]),
+    ),
+    rings: new Map(
+      animals
+        .filter(({ kind }) => kind.ring)
+        .map(({ herd, kind, big, center, reach }) => [
+          places[herd],
+          [center.x, center.z, big * kind.ring + reach],
+        ]),
     ),
     // Off its place while it flees, on the ground there, facing its way.
     update(seconds, dt) {

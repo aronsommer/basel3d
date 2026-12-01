@@ -808,5 +808,32 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     },
     coat,
     painted,
+    // The first vehicle of each model and length (of a model the longest first) by itself, straight
+    // along z from 0 back, in its real size, sharing geometry and material.
+    samples() {
+      const firsts = new Map();
+      for (const vehicle of vehicles) {
+        const key = `${vehicle.model} ${vehicle.lengths}`;
+        if (vehicle.line.ref !== "Museum" && !firsts.has(key)) firsts.set(key, vehicle);
+      }
+      const order = (a, b) => a.model - b.model || b.total - a.total;
+      return [...firsts.values()].sort(order).map((vehicle) => {
+        const { model, lengths, starts, height, colors, sign, line } = vehicle;
+        const { geometry, material } = meshes[model];
+        const own = new THREE.BufferGeometry().setIndex(geometry.index);
+        for (const [name, a] of Object.entries(geometry.attributes)) own.setAttribute(name, a);
+        const each = (value) =>
+          new THREE.InstancedBufferAttribute(new Float32Array(CARS).fill(value), 1);
+        own.setAttribute("signal", each(0));
+        if (NUMBERED) own.setAttribute("lineSign", each(signOf(sign ?? line.parts[0].ref)));
+        const sample = new THREE.InstancedMesh(own, material, CARS);
+        lengths.forEach((length, c) => {
+          car.makeScale(length && 1, length && height, length);
+          sample.setMatrixAt(c, car.setPosition(0, 0, -starts[c] - length / 2));
+          sample.setColorAt(c, colors[c]);
+        });
+        return sample;
+      });
+    },
   };
 }

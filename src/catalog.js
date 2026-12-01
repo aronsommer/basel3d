@@ -710,8 +710,8 @@ export const CATALOG = {
     name: "Animals",
     places: ANIMALS,
     make(places, { heightAt, clear, danger, open, roofed }) {
-      const { meshes, roamers, update } = createZoo(places, heightAt, clear, danger, open, roofed);
-      return { objects: meshes, roamers, update };
+      const { meshes, ...zoo } = createZoo(places, heightAt, clear, danger, open, roofed);
+      return { objects: meshes, ...zoo };
     },
   },
   A3: {

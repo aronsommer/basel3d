@@ -402,7 +402,7 @@ function label(text, x, z, more) {
 }
 // Places in the city, but none within APART meters of one kept before, so a group gets one pin.
 const APART = 30;
-const apart = (places) =>
+export const apart = (places) =>
   places.reduce(
     (kept, p) =>
       p.x === undefined || kept.some((k) => Math.hypot(k.x - p.x, k.z - p.z) < APART)

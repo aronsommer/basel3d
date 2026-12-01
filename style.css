@@ -46,6 +46,7 @@ p {
 /* Glass: dark, translucent, blurring the scene behind it, rounded by RADIUS; how all of it looks
    is here, nowhere else. */
 #off,
+#leave,
 #walk,
 #streetmap,
 #north,
@@ -56,7 +57,9 @@ p {
 #badges .mark span,
 #where,
 #esc,
-#steer button {
+#exhibit,
+#steer button,
+#step button {
   background: rgba(var(--glass), 0.5);
   -webkit-backdrop-filter: blur(12px) saturate(200%); /* Safari before 18 */
   backdrop-filter: blur(12px) saturate(200%);
@@ -91,6 +94,7 @@ p {
 /* The buttons and the menu look alike: 36px tall (8px + 20px + 8px) like the
    steering buttons on desktop. */
 #off,
+#leave,
 #walk,
 #streetmap,
 #north,
@@ -113,6 +117,7 @@ p {
    the open menu covers them. Left: the counter. All out of the notch and the rounded corners
    (viewport-fit=cover in index.html). */
 #off,
+#leave,
 #walk,
 #streetmap,
 #north,
@@ -123,6 +128,7 @@ p {
   width: 100px;
 }
 #off,
+#leave,
 #walk,
 #streetmap,
 #north,
@@ -130,6 +136,7 @@ p {
   width: var(--button);
 }
 #off,
+#leave,
 #walk,
 #streetmap,
 #north {
@@ -142,6 +149,7 @@ p {
   display: none;
 }
 #off svg,
+#leave svg,
 #walk svg,
 #streetmap svg,
 #north svg,
@@ -160,6 +168,7 @@ p {
   fill: currentColor;
 }
 #off,
+#leave,
 #walk,
 #streetmap,
 #north,
@@ -170,6 +179,7 @@ p {
 #panels {
   left: calc(env(safe-area-inset-left) + var(--edge));
 }
+#leave,
 #menu {
   top: calc(env(safe-area-inset-top) + var(--edge));
 }
@@ -525,9 +535,9 @@ body[data-paused] #tag {
 }
 /* One grid for all entries: three in a row (triples), two in a row (pairs) the first and the rest;
    the tram lines and the lines across all columns. Below the first, third and fifth of the tram
-   lines' five columns, each --column wide but the last; two hold "Swimmers". */
+   lines' five columns, each --column wide but the last; two hold "Showroom". */
 #entries {
-  --column: 36px;
+  --column: 40px;
   display: grid;
   grid-template-columns: repeat(2, calc(2 * var(--column) + 8px)) auto;
   justify-content: start;
@@ -797,7 +807,8 @@ body[data-streetmap] #names .landmark::after {
    the middle stays free and passes taps to the scene. With a mouse in the middle, laid out like the keys they show
    (W, A, S, D, Q, Space / Mouse), but only showing them: clicks go through to the scene, so
    a click anywhere fires. */
-#steer {
+#steer,
+#step {
   position: absolute;
   bottom: calc(env(safe-area-inset-bottom) + 24px);
   left: calc(env(safe-area-inset-left) + 16px);
@@ -811,16 +822,16 @@ body[data-streetmap] #names .landmark::after {
   gap: var(--gap);
   pointer-events: none;
 }
-#steer [data-key="ArrowUp"] {
+:is(#steer, #step) [data-key="ArrowUp"] {
   grid-area: ArrowUp;
 }
-#steer [data-key="ArrowLeft"] {
+:is(#steer, #step) [data-key="ArrowLeft"] {
   grid-area: ArrowLeft;
 }
-#steer [data-key="ArrowDown"] {
+:is(#steer, #step) [data-key="ArrowDown"] {
   grid-area: ArrowDown;
 }
-#steer [data-key="ArrowRight"] {
+:is(#steer, #step) [data-key="ArrowRight"] {
   grid-area: ArrowRight;
 }
 #steer [data-key="Space"] {
@@ -829,10 +840,12 @@ body[data-streetmap] #names .landmark::after {
 #steer #stop {
   grid-area: Stop;
 }
-#steer[hidden] {
+#steer[hidden],
+#step[hidden] {
   display: none;
 }
-#steer button {
+#steer button,
+#step button {
   width: 56px;
   height: 56px;
   padding: 0;
@@ -849,13 +862,15 @@ body[data-streetmap] #names .landmark::after {
   font-size: 12px;
   border-radius: 50%;
 }
-#steer kbd {
+#steer kbd,
+#step kbd {
   display: none;
   font: inherit;
   line-height: 1;
 }
 @media (pointer: fine) {
-  #steer {
+  #steer,
+  #step {
     left: 50%;
     right: auto;
     transform: translateX(-50%);
@@ -872,10 +887,13 @@ body[data-streetmap] #names .landmark::after {
       "ArrowLeft ArrowDown ArrowRight";
   }
   /* The buttons smaller, as they only show the keys. */
-  #steer button {
+  #steer button,
+  #step button {
     width: var(--button);
     height: var(--button);
     font-size: 12px;
+  }
+  #steer button {
     pointer-events: none;
   }
   #steer [data-key="Space"],
@@ -886,7 +904,8 @@ body[data-streetmap] #names .landmark::after {
     width: auto; /* as wide as the three above */
     padding: 0 12px;
   }
-  #steer kbd {
+  #steer kbd,
+  #step kbd {
     display: block;
   }
 }
@@ -928,6 +947,90 @@ body[data-streetmap] #walk,
 body:not([data-mode="orbit"]) #streetmap,
 body:not([data-mode="orbit"]) #north,
 body[data-mode="loading"] #counter {
+  display: none;
+}
+/* The showroom (src/showroom.js): it takes the pointer; but for its button, only the Dev panel still
+   shows. */
+#showroom {
+  position: fixed;
+  inset: 0;
+}
+#leave {
+  cursor: pointer;
+}
+/* The buttons to step, as the steering ones without the round ones, with a mouse clicked too. */
+#step {
+  grid-template-areas: "ArrowLeft ArrowRight . ArrowDown ArrowUp";
+}
+@media (pointer: fine) {
+  #step {
+    grid-template-areas:
+      ". ArrowUp ."
+      "ArrowLeft ArrowDown ArrowRight";
+  }
+}
+/* The chosen exhibit's name and buttons over the buttons to step, between them where there is room;
+   as wide whatever it shows, so the buttons stay in place. */
+#exhibit {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 24px + 56px + var(--gap));
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: 380px;
+  max-width: calc(100% - 2 * var(--edge));
+  padding: 6px;
+  display: grid;
+  gap: 6px;
+}
+@media (pointer: fine) {
+  #exhibit {
+    bottom: calc(env(safe-area-inset-bottom) + 24px + 2 * (var(--button) + var(--gap)));
+  }
+}
+@media not (pointer: fine) {
+  @media (min-width: 680px) {
+    #exhibit {
+      bottom: calc(env(safe-area-inset-bottom) + 24px);
+    }
+  }
+}
+#exhibit div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#exhibit span {
+  overflow: hidden;
+  line-height: 36px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#exhibit button {
+  flex: 1;
+  min-height: 36px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.3);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: manipulation; /* quick taps step, not zoom */
+}
+#exhibit button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#exhibit [aria-pressed="true"] {
+  background: var(--magenta);
+}
+#exhibit[hidden],
+#exhibit [hidden],
+#leave[hidden],
+body[data-showroom] > :not(canvas, #showroom, #step, #exhibit, #leave, #panels),
+body[data-showroom] #panels > :not(#dev) {
   display: none;
 }
 /* The Pavillon's text field takes the keys unseen; its plate in the scene shows it

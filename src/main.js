@@ -32,6 +32,7 @@ import {
   TRACK,
   TRACK_LOOK,
   TRAM,
+  apart,
   atMuseum,
   createButton,
   createLabels,
@@ -41,6 +42,7 @@ import {
   toggle as toggleMuseum,
   variantOf,
 } from "./museum.js";
+import { createShowroom } from "./showroom.js";
 import { createStation } from "./station.js";
 import { createFireStation } from "./firestation.js";
 import { createPride, dress, prideShader } from "./pride.js";
@@ -113,8 +115,9 @@ const moverFile = (kind) => (kind === "bus" ? "buses" : `${kind}s`); // public/�
 // tracks at most 1.4 times in width (see src/movers.js).
 const BOOST_FROM = 600; // meters
 const BOOST_MAX = 3;
+let inShowroom = false; // the showroom is open (src/showroom.js): all in its real size
 const boost = (p) =>
-  THREE.MathUtils.clamp(camera.position.distanceTo(p) / BOOST_FROM, 1, BOOST_MAX);
+  inShowroom ? 1 : THREE.MathUtils.clamp(camera.position.distanceTo(p) / BOOST_FROM, 1, BOOST_MAX);
 
 // On the stronger graphics card where there are two.
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -2528,6 +2531,153 @@ function checkMuseum() {
     if (!objects.some(({ position: { x, z } }) => atMuseum(x, z)))
       console.warn("Not in the museum (src/museum.js):", objects[0]);
 }
+// The showroom (src/showroom.js), "Showroom" in the menu: some of the city's exhibits, the first of each
+// variant, of the traffic one of each kind, by number in sections. Meanwhile the city waits.
+const SHOWN = `L1 L2 S2 A1 A3 A5 V1 V2 V3 V4 V5 V6 V7 V8 V9 V10 V11 V12 V15 V16 V17 V18 V19 V20
+  T1 T2 T3 T6`.split(/\s+/);
+const SECTIONS = [
+  ["Landmarks", /^L/],
+  ["Scenes", /^S/],
+  ["Animals", /^A/],
+  ["Vehicles", /^V/],
+  ["Cars and lorries", /^T1-[1-6]$/],
+  ["Buses", /^(T1-7|T6-.*)$/],
+  ["Trams", /^T2/],
+  ["Trains", /^T3/],
+];
+const TRAFFIC = { T1: "car", T2: "tram", T3: "train", T6: "bus" };
+const AFLOAT = /^(L2|A3|V15|V16|V17)$/; // on water
+const samples = {}; // by id, made once
+// Meters the sea serpent's sway takes it to either side.
+const SERPENT_SWAY = 25;
+// The ground under a figure's people or animals: its slope and y at the figure's place, so that none
+// is below it.
+function groundOf(object) {
+  const at = [];
+  const matrix = new THREE.Matrix4();
+  object.updateMatrixWorld(true);
+  object.traverse((o) => {
+    if (!o.isInstancedMesh) return;
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, matrix);
+      const { x, z } = new THREE.Vector3().setFromMatrixPosition(matrix.premultiply(o.matrixWorld));
+      at.push([x, z, heightAt(x, z)]);
+    }
+  });
+  if (!at.length) return {};
+  const { x, z } = object.position;
+  const r = Math.max(2, ...at.map(([ax, az]) => Math.hypot(ax - x, az - z)));
+  const slope = [
+    (heightAt(x + r, z) - heightAt(x - r, z)) / (2 * r),
+    (heightAt(x, z + r) - heightAt(x, z - r)) / (2 * r),
+  ];
+  const over = at.map(([ax, az, h]) => h - slope[0] * (ax - x) - slope[1] * (az - z));
+  return { slope, y: Math.min(...over) };
+}
+// A number's figure in the showroom, the first in the city, but none roaming all over its wood.
+const firstFigure = (number) =>
+  figures.find(
+    ({ number: own, tag, place }) => own === number && tag.endsWith(" city") && !place?.roam,
+  );
+function exhibitsOfKind(id) {
+  const { name } = CATALOG[id];
+  const color = AFLOAT.test(id) ? 0x6fa3bf : id === "A1" ? 0x8fae7a : 0x7d858c;
+  if (id in TRAFFIC) {
+    samples[id] ??= movers[MOVER_KINDS.indexOf(TRAFFIC[id])].samples();
+    return samples[id].map((object, k) => ({
+      ...{ number: `${id}-${k + 1}`, name: name[k], color, object },
+      ...{ x: 0, y: 0, z: 0, heading: 0 },
+    }));
+  }
+  const firsts = numbersOf(id).flatMap(([number]) => firstFigure(number) ?? []);
+  return firsts.map(({ number, place, object }) => {
+    const { group = name } = place;
+    const { x, y, z } = object.position;
+    return {
+      ...{ number, name: group[0].toUpperCase() + group.slice(1), color, object },
+      ...{ x, y, z, heading: object.rotation.y },
+      around: id === "A1" && animals.rings.get(place),
+      room: id === "A3" ? SERPENT_SWAY : 0,
+      ...(["A1", "S2"].includes(id) && groundOf(object)),
+    };
+  });
+}
+// Shows the number's next place in the city, as view ({ position, target }) sees its first figure.
+const shownLast = new Map(); // number → how often
+function showPlace(number, view) {
+  const list = placesOf(number);
+  const n = shownLast.get(number) ?? 0;
+  shownLast.set(number, n + 1);
+  const first = firstFigure(number);
+  const { figure } = pinAt(list[n % list.length]);
+  const eye = view.position.clone();
+  const ahead = view.target.clone();
+  if (figure && figure !== first) {
+    const frame = ({ object: { position, rotation } }) =>
+      new THREE.Matrix4().makeRotationY(rotation.y).setPosition(position);
+    const moved = frame(figure).multiply(frame(first).invert());
+    for (const v of [eye, ahead]) v.applyMatrix4(moved);
+  }
+  eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + CENTER + CLEARANCE);
+  const way = ahead.sub(eye);
+  const far = way.length();
+  way.divideScalar(far);
+  // Turned round where the line of sight meets the ground, so the view stays as it is (updateOrbit);
+  // looking up, below what is seen.
+  const at = new THREE.Vector3();
+  const low = () => at.y <= heightAt(at.x, at.z) + CENTER;
+  let d = 1;
+  while (!low(at.copy(eye).addScaledVector(way, d)) && d < AREA) d *= 1.02;
+  if (d >= AREA) at.copy(eye).addScaledVector(way, far);
+  const [x, z] = intoArea(at.x, at.z);
+  if (onStreetMap()) showStreetMap(false);
+  orbit.target.set(x, heightAt(x, z) + CENTER, z);
+  camera.position.copy(eye);
+  fling.set(0, 0, 0);
+}
+// What is shown there, standing, seconds after the start.
+function still(seconds, dt) {
+  for (const serpent of serpents) serpent.update(seconds);
+  for (const craft of [...jets, ...basilisks, ...regas]) craft.update(seconds, null);
+  for (const ufo of ufos) ufo.update(seconds, dt, null);
+  for (const [vehicles] of drives) for (const v of vehicles) v.update(seconds, dt, null);
+  animals.update(seconds, dt);
+}
+const showroomBox = document.getElementById("showroom-box");
+const showroom = createShowroom({
+  ...{ renderer, sky, sun, hemisphere },
+  element: document.getElementById("showroom"),
+  leave: document.getElementById("leave"),
+  bar: document.getElementById("exhibit"),
+  steps: document.getElementById("step"),
+  sections() {
+    const shown = SHOWN.flatMap(exhibitsOfKind);
+    return SECTIONS.map(([title, own]) => [title, shown.filter(({ number }) => own.test(number))]);
+  },
+  pins: {
+    count: (number) => placesOf(number).length,
+    has: (number) => pins.has(number),
+    toggle: (number) => pin(number, !pins.has(number)),
+    any: () => pins.size > 0,
+    all: pinAll,
+  },
+  go: showPlace,
+  changed(open) {
+    if (open && riding) getOff();
+    if (open) setPlacing(false);
+    inShowroom = open;
+    showroomBox.checked = open;
+    document.getElementById("menu").open = false;
+    document.getElementById("panels").inert = open;
+    document.body.toggleAttribute("data-showroom", open); // style.css
+    if (!open) return;
+    for (const ride of rides) ride.highlight(-1);
+    keys.clear(); // their keyups come no further
+    scare.on = false;
+    still(performance.now() / 1000, 0); // in their real sizes
+  },
+});
+showroomBox.addEventListener("change", () => showroom.show(showroomBox.checked));
 const flying = () => pilot() !== undefined;
 // The tank ridden, if any (src/tank.js).
 const tankRide = drives.find(([vehicles]) => vehicles === tanks)[1];
@@ -3300,6 +3450,7 @@ const lighten = new FullScreenQuad(
   }),
 );
 function render(gray = tramLinesShown()) {
+  if (inShowroom) return showroom.render();
   const shown = trams.meshes[0].visible; // as it is, hidden only for the gray pass
   const showTrams = (on) => trams.meshes.forEach((mesh) => (mesh.visible = on));
   if (gray) {
@@ -3613,7 +3764,8 @@ function pointerRay({ clientX, clientY }) {
 // The label for all pins unpins all if any are pinned, else pins all, in MAGENTA while any
 // are; the label "Museum" (home) shows its overview. The mouse over such a label gets the hand
 // cursor (updateHover).
-const pins = new Map(); // label → its pins, { point, mark, place, figure, roamer, edge: its line, if any }
+const pins = new Map(); // number → its pins, { point, mark, place, figure, roamer, edge: its line, if any }
+const numberOf = (label) => label.userData.text.split(" ")[0];
 function labelAt(clientX, clientY) {
   if (!museumLabels) return null;
   pointerRay({ clientX, clientY });
@@ -3628,56 +3780,71 @@ function press(label) {
     readView();
     return;
   }
-  const labels = museumLabels.children;
-  if (!label.userData.all) toggle(label);
-  else {
-    const on = !pins.size;
-    for (const l of labels) if (l.userData.city && pins.has(l) !== on) toggle(l);
-  }
-  labels.find((l) => l.userData.all).material.color.set(pins.size ? MAGENTA : 0xffffff);
+  if (label.userData.all) pinAll();
+  else pin(numberOf(label), !pins.has(numberOf(label)));
 }
-function toggle(label) {
-  const list = pins.get(label);
-  label.material.color.set(list ? 0xffffff : MAGENTA);
-  if (list) {
-    for (const { mark, edge } of list) {
-      mark.remove();
-      if (!edge) continue;
-      overlay.remove(edge);
-      edge.geometry.dispose();
-      edge.material.dispose();
-    }
-    pins.delete(label);
-    return;
+// The plates' numbers of a kind (src/catalog.js) by its variants, in order.
+function numbersOf(id) {
+  const variants = [...new Set(CATALOG[id].places.map(variantOf))];
+  return variants.map((variant, k) => [variants.length > 1 ? `${id}-${k + 1}` : id, variant]);
+}
+// A number's places in the city.
+function placesOf(number) {
+  const id = number.split("-")[0];
+  const variant = numbersOf(id).find(([n]) => n === number)?.[1];
+  return apart(CATALOG[id].places.filter((place) => variantOf(place) === variant));
+}
+const pinAt = (place) => ({
+  place,
+  figure: figures.find((figure) => figure.place === place),
+  roamer: animals.roamers.get(place),
+});
+// Where that is now, into out.
+function placeNow({ place, figure, roamer }, out) {
+  if (roamer) return figure.inner.localToWorld(out.copy(roamer));
+  if (figure) return figure.object.localToWorld(out.copy(figure.anchor));
+  return out.set(place.x, 0, place.z); // its building destroyed
+}
+// Pins a number's places in the city, or unpins them.
+function pin(number, on) {
+  for (const { mark, edge } of (!on && pins.get(number)) || []) {
+    mark.remove();
+    if (!edge) continue;
+    overlay.remove(edge);
+    edge.geometry.dispose();
+    edge.material.dispose();
   }
-  const mark = () =>
-    badgeLayer.appendChild(Object.assign(document.createElement("div"), { className: "mark pin" }));
-  pins.set(
-    label,
-    label.userData.city.map((place) => {
+  if (!on) pins.delete(number);
+  else if (!pins.has(number)) {
+    const list = placesOf(number).map((place) => {
       const edge = place.roam && groundLines([place.roam], null);
       if (edge) overlay.add(edge);
-      return {
-        point: new THREE.Vector3(NaN, 0, 0),
-        mark: mark(),
-        place,
-        figure: figures.find((figure) => figure.place === place),
-        roamer: animals.roamers.get(place),
-        edge,
-      };
-    }),
-  );
+      const mark = Object.assign(document.createElement("div"), { className: "mark pin" });
+      badgeLayer.appendChild(mark);
+      return { ...pinAt(place), point: new THREE.Vector3(NaN, 0, 0), mark, edge };
+    });
+    if (list.length) pins.set(number, list);
+  }
+  if (!museumLabels) return;
+  for (const label of museumLabels.children) {
+    const { city, all } = label.userData;
+    if (!city && !all) continue;
+    label.material.color.set((all ? pins.size : pins.has(numberOf(label))) ? MAGENTA : 0xffffff);
+  }
+}
+// Unpins all if any are pinned, else pins all.
+function pinAll() {
+  const on = !pins.size;
+  for (const id of Object.keys(CATALOG)) for (const [number] of numbersOf(id)) pin(number, on);
 }
 // Moves the pins to their points, after the camera's updateMatrixWorld.
 const pinned = new THREE.Vector3();
 function updatePins() {
   for (const list of pins.values())
-    for (const { point, mark, place, figure, roamer } of list) {
-      if (roamer) figure.inner.localToWorld(pinned.copy(roamer));
-      else if (figure) figure.object.localToWorld(pinned.copy(figure.anchor));
-      else pinned.set(place.x, 0, place.z); // its building destroyed
-      const { x, y, z } = pinned;
-      if (roamer) point.set(x, y, z);
+    for (const at of list) {
+      const { point, mark } = at;
+      const { x, y, z } = placeNow(at, pinned);
+      if (at.roamer) point.set(x, y, z);
       else if (x !== point.x || z !== point.z)
         point.set(x, Math.max(labelGround(x, z), structures.top(x, z, Infinity)), z);
       moveMark(mark, onScreen(point));
@@ -3687,6 +3854,14 @@ renderer.setAnimationLoop((time) => {
   // The first frame's time can be before last.
   const dt = THREE.MathUtils.clamp((time - last) / 1000, 0, 0.1);
   last = time;
+  if (inShowroom) {
+    daylight.update(dt);
+    peopleTime.value = pavilionTime.value = lampTime.value = time / 1000;
+    still(time / 1000, dt);
+    showroom.update(dt);
+    drawFrame();
+    return;
+  }
   if (!riding) {
     updateOrbit(dt);
     turnNeedle();

@@ -114,8 +114,9 @@
           <label><input type="checkbox" data-kind="swim" /> Swimmers</label>
         </div>
         <hr />
-        <div class="pairs">
+        <div class="triples">
           <label><input type="checkbox" id="points-box" /> Points</label>
+          <label><input type="checkbox" id="showroom-box" /> Showroom</label>
           <label><input type="checkbox" id="dev-box" /> Dev</label>
         </div>
         <button id="reset" title="Rebuild all that was blown up" disabled>Rebuild Basel</button>
@@ -149,6 +150,26 @@
         </div>
       </div>
     </details>
+    <!-- The showroom (src/showroom.js). -->
+    <div id="showroom" hidden></div>
+    <div id="step" hidden>
+      <button data-key="ArrowLeft" aria-label="Previous">←<kbd>A</kbd></button>
+      <button data-key="ArrowUp" aria-label="Row before">↑<kbd>W</kbd></button>
+      <button data-key="ArrowDown" aria-label="Next row">↓<kbd>S</kbd></button>
+      <button data-key="ArrowRight" aria-label="Next">→<kbd>D</kbd></button>
+    </div>
+    <div id="exhibit" hidden>
+      <span></span>
+      <div>
+        <button title="Show it in the city">Show</button>
+        <button title="Pin its places in the city">Pin</button>
+        <button title="Pin all places in the city, or none">All pins</button>
+        <button title="Back to all (Esc)">All</button>
+      </div>
+    </div>
+    <button id="leave" aria-label="Close showroom" title="Close showroom (Esc)" hidden>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg>
+    </button>
     <script type="importmap">
       {
         "imports": {
