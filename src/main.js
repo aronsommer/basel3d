@@ -2531,8 +2531,8 @@ function checkMuseum() {
     if (!objects.some(({ position: { x, z } }) => atMuseum(x, z)))
       console.warn("Not in the museum (src/museum.js):", objects[0]);
 }
-// The showroom (src/showroom.js), "Showroom" in the menu: some of the city's exhibits, the first of each
-// variant, of the traffic one of each kind, by number in sections. Meanwhile the city waits.
+// The showroom (src/showroom.js), "Showroom" in the menu: some of the city's exhibits, by variant,
+// one of its figures at a time, of the traffic one of each kind, by number in sections. Meanwhile the city waits.
 const SHOWN = `L1 L2 S2 A1 A3 A5 V1 V2 V3 V4 V5 V6 V7 V8 V9 V10 V11 V12 V15 V16 V17 V18 V19 V20
   T1 T2 T3 T6`.split(/\s+/);
 const SECTIONS = [
@@ -2574,9 +2574,9 @@ function groundOf(object) {
   const over = at.map(([ax, az, h]) => h - slope[0] * (ax - x) - slope[1] * (az - z));
   return { slope, y: Math.min(...over) };
 }
-// A number's figure in the showroom, the first in the city, but none roaming all over its wood.
-const firstFigure = (number) =>
-  figures.find(
+// A number's figures in the city, but none roaming all over its wood.
+const figuresOf = (number) =>
+  figures.filter(
     ({ number: own, tag, place }) => own === number && tag.endsWith(" city") && !place?.roam,
   );
 function exhibitsOfKind(id) {
@@ -2585,41 +2585,30 @@ function exhibitsOfKind(id) {
   if (id in TRAFFIC) {
     samples[id] ??= movers[MOVER_KINDS.indexOf(TRAFFIC[id])].samples();
     return samples[id].map((object, k) => ({
-      ...{ number: `${id}-${k + 1}`, name: name[k], color, object },
-      ...{ x: 0, y: 0, z: 0, heading: 0 },
+      ...{ number: `${id}-${k + 1}`, name: name[k], color },
+      copies: [{ object, x: 0, y: 0, z: 0, heading: 0 }],
     }));
   }
-  const firsts = numbersOf(id).flatMap(([number]) => firstFigure(number) ?? []);
-  return firsts.map(({ number, place, object }) => {
-    const { group = name } = place;
-    const { x, y, z } = object.position;
-    return {
-      ...{ number, name: group[0].toUpperCase() + group.slice(1), color, object },
-      ...{ x, y, z, heading: object.rotation.y },
-      around: id === "A1" && animals.rings.get(place),
-      room: id === "A3" ? SERPENT_SWAY : 0,
-      ...(["A1", "S2"].includes(id) && groundOf(object)),
-    };
+  return numbersOf(id).flatMap(([number]) => {
+    const list = figuresOf(number);
+    if (!list.length) return [];
+    const { group = name } = list[0].place;
+    const copies = list.map(({ place, object }) => {
+      const { x, y, z } = object.position;
+      return {
+        ...{ object, x, y, z, heading: object.rotation.y },
+        around: id === "A1" && animals.rings.get(place),
+        room: id === "A3" ? SERPENT_SWAY : 0,
+        ...(["A1", "S2"].includes(id) && groundOf(object)),
+      };
+    });
+    return [{ number, name: group[0].toUpperCase() + group.slice(1), color, copies }];
   });
 }
-// Shows the number's next place in the city, as view ({ position, target }) sees its first figure.
-const shownLast = new Map(); // number → how often
-function showPlace(number, view) {
-  const list = placesOf(number);
-  const n = shownLast.get(number) ?? 0;
-  shownLast.set(number, n + 1);
-  const first = firstFigure(number);
-  const { figure } = pinAt(list[n % list.length]);
-  const eye = view.position.clone();
-  const ahead = view.target.clone();
-  if (figure && figure !== first) {
-    const frame = ({ object: { position, rotation } }) =>
-      new THREE.Matrix4().makeRotationY(rotation.y).setPosition(position);
-    const moved = frame(figure).multiply(frame(first).invert());
-    for (const v of [eye, ahead]) v.applyMatrix4(moved);
-  }
+// Shows the city from position towards target (the showroom's view of one of its figures).
+function showPlace({ position: eye, target }) {
   eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + CENTER + CLEARANCE);
-  const way = ahead.sub(eye);
+  const way = target.clone().sub(eye);
   const far = way.length();
   way.divideScalar(far);
   // Turned round where the line of sight meets the ground, so the view stays as it is (updateOrbit);

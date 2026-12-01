@@ -1007,6 +1007,9 @@ body[data-mode="loading"] #counter {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+#exhibit div span {
+  flex: 1;
+}
 #exhibit button {
   flex: 1;
   min-height: 36px;

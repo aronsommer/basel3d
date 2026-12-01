@@ -27,11 +27,12 @@ const [FOV, TILT] = [55, 0.9]; // degrees; radians from straight down at first
 // row. What hides it is not drawn, until the view is moved off it.
 // element: lies over the scene and takes the pointer; leave: the button to close it; bar: the chosen
 // one's name and its buttons, steps: those to step (index.html); sky, sun, hemisphere: the city's. sections(): [title,
-// [{ number, name, color (its place's), object, x, y, z, heading, slope, around, room }]] when it opens
-// (slope: meters the ground rises there per meter east and south, taken out here; around: x, z and the
-// meters round there it moves in; room: meters more its moving takes); changed(open) as it does or
-// closes; pins: { count, has, toggle (of a number), any, all }; go(number, { position, target }):
-// shows it in the city, from that view of the exhibit there.
+// [{ number, name, color (its place's), copies: those in the city, [{ object, x, y, z, heading, slope,
+// around, room }], one shown at a time }]] when it opens (slope: meters the ground rises there per meter
+// east and south, taken out here; around: x, z and the meters round there it moves in; room: meters
+// more its moving takes); changed(open) as it does or
+// closes; pins: { count, has, toggle (of a number), any, all }; go({ position, target }):
+// shows the city from there.
 export function createShowroom(options) {
   const {
     renderer,
@@ -97,6 +98,21 @@ export function createShowroom(options) {
     }
     own.expandByVector(point.set(room, 0, room));
     return { stand, own };
+  }
+  // Takes the copy of an exhibit by after the one shown (number → which, kept), or the next one there,
+  // some may be gone with their building; null if all are.
+  const picked = new Map();
+  function take(exhibit, by = 0) {
+    const { number, copies } = exhibit;
+    const n = copies.length;
+    for (let i = 0; i < n; i++) {
+      const k = ((picked.get(number) ?? 0) + by + (by || 1) * i + n * n) % n;
+      const as = stood(copies[k]);
+      if (!as) continue;
+      picked.set(number, k);
+      return Object.assign(exhibit, copies[k], as);
+    }
+    return null;
   }
   // Those of a section in rows from z on south, in their order from west to east, their fronts in
   // line; the z after them.
@@ -210,15 +226,25 @@ export function createShowroom(options) {
     ]);
     layout = { titles, places: new Map(places), radius: Math.hypot(width, depth) / 2 };
   }
+  // Puts one, as taken, on its place.
+  function seat(e) {
+    const middle = e.own.getCenter(new THREE.Vector3());
+    const place = new THREE.Vector3(e.at[0] - middle.x, 0, e.at[1] - middle.z); // its origin's
+    e.own.translate(place);
+    e.own.min.y = Math.max(e.own.min.y, 0); // what is seen
+    e.stand.premultiply(matrix.makeTranslation(place));
+    e.sphere = e.own.getBoundingSphere(new THREE.Sphere());
+    e.sphere.radius = 1.3 * e.sphere.radius + 1; // it moves a little
+    e.turn = new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, e.heading);
+  }
   function build() {
     const measured = sections().map(([title, list]) => [
       title,
       list.flatMap((exhibit) => {
-        const as = stood(exhibit);
-        if (!as) return [];
-        const big = as.own.getSize(new THREE.Vector3());
+        if (!take(exhibit)) return [];
+        const big = exhibit.own.getSize(new THREE.Vector3());
         const gap = Math.max(GAP, ROOM * Math.max(big.x, big.y, big.z));
-        return [{ ...exhibit, ...as, gap, width: Math.max(big.x, LEAST), depth: big.z }];
+        return [{ ...exhibit, gap, width: Math.max(big.x, LEAST), depth: big.z }];
       }),
     ]);
     exhibits = measured.flatMap(([, list]) => list);
@@ -227,14 +253,7 @@ export function createShowroom(options) {
     for (const e of exhibits) Object.assign(e, layout.places.get(e.number));
     const signs = [...layout.titles];
     for (const e of exhibits) {
-      const middle = e.own.getCenter(new THREE.Vector3());
-      const place = new THREE.Vector3(e.at[0] - middle.x, 0, e.at[1] - middle.z); // its origin's
-      e.own.translate(place);
-      e.own.min.y = Math.max(e.own.min.y, 0); // what is seen
-      e.stand.premultiply(matrix.makeTranslation(place));
-      e.sphere = e.own.getBoundingSphere(new THREE.Sphere());
-      e.sphere.radius = 1.3 * e.sphere.radius + 1; // it moves a little
-      e.turn = new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, e.heading);
+      seat(e);
       const [x, z] = e.at;
       const text = `${e.number} ${e.name}`;
       signs.push([text, x, z + e.depth / 2 + EDGE + 0.2, Math.min(e.width, 14)]);
@@ -256,12 +275,15 @@ export function createShowroom(options) {
   }
 
   // The bar as what is chosen and pinned, the places of those pinned in MAGENTA.
-  const [title, shower, pinner, all, over] = bar.querySelectorAll("button, span");
+  const [title, before, which, after, shower, pinner, all, over] =
+    bar.querySelectorAll("button, span");
   const tint = new THREE.Color();
   function refresh() {
     const count = chosen ? pins.count(chosen.number) : 0;
-    const many = count > 1 ? ` · ${count} in the city` : "";
-    title.textContent = chosen ? `${chosen.number} ${chosen.name}${many}` : "Tap an exhibit";
+    title.textContent = chosen ? `${chosen.number} ${chosen.name}` : "Tap an exhibit";
+    const n = chosen?.copies.length ?? 0;
+    which.parentElement.hidden = n < 2;
+    if (n > 1) which.textContent = `${(picked.get(chosen.number) ?? 0) + 1} / ${n}`;
     for (const button of [shower, pinner, over]) button.hidden = !chosen;
     shower.disabled = pinner.disabled = !count;
     pinner.ariaPressed = !!chosen && pins.has(chosen.number);
@@ -277,14 +299,14 @@ export function createShowroom(options) {
   // Chooses one, or none (null), and goes there, or back to all.
   function choose(exhibit) {
     if (exhibit && !chosen) wide = copyView();
-    const before = chosen;
+    const left = chosen;
     chosen = exhibit;
     glide.set(0, 0, 0);
     mark();
     refresh();
     resize();
     if (chosen) fly(facing(chosen));
-    else if (before) fly(wide ?? home);
+    else if (left) fly(wide ?? home);
   }
   // The frame round the chosen one.
   function mark() {
@@ -362,8 +384,17 @@ export function createShowroom(options) {
       v.clone().applyMatrix4(matrix),
     );
     show(false);
-    go(chosen.number, { position, target });
+    go({ position, target });
   });
+  for (const [button, by] of [
+    [before, -1],
+    [after, 1],
+  ])
+    button.addEventListener("click", () => {
+      if (!take(chosen, by)) return;
+      seat(chosen);
+      refresh();
+    });
   pinner.addEventListener("click", () => {
     pins.toggle(chosen.number);
     refresh();
