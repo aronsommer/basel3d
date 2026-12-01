@@ -969,19 +969,18 @@ body[data-mode="loading"] #counter {
       "ArrowLeft ArrowDown ArrowRight";
   }
 }
-/* The chosen exhibit's name and buttons over the buttons to step, between them where there is room;
-   as wide whatever it shows, so the buttons stay in place. */
+/* The chosen exhibit's number, name and buttons, or those of all, over the buttons to step, between
+   them where there is room; always as big. */
 #exhibit {
   position: absolute;
   bottom: calc(env(safe-area-inset-bottom) + 24px + 56px + var(--gap));
   left: 50%;
   transform: translateX(-50%);
   box-sizing: border-box;
-  width: 380px;
-  max-width: calc(100% - 2 * var(--edge));
-  padding: 6px;
-  display: grid;
-  gap: 6px;
+  width: 232px;
+  padding: 8px;
+  text-align: center;
+  line-height: 16px;
 }
 @media (pointer: fine) {
   #exhibit {
@@ -989,38 +988,53 @@ body[data-mode="loading"] #counter {
   }
 }
 @media not (pointer: fine) {
-  @media (min-width: 680px) {
+  @media (min-width: 520px) {
     #exhibit {
       bottom: calc(env(safe-area-inset-bottom) + 24px);
     }
   }
 }
-#exhibit div {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-#exhibit span {
+#exhibit b,
+#exhibit > span {
+  display: block;
   overflow: hidden;
-  line-height: 36px;
-  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+#exhibit b {
+  font-weight: 600;
+}
+#exhibit > span {
+  margin-bottom: 8px;
+  opacity: 0.8;
+}
+#exhibit div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 #exhibit div span {
-  flex: 1;
+  width: 44px;
+  font-variant-numeric: tabular-nums;
 }
 #exhibit button {
   flex: 1;
-  min-height: 36px;
+  height: 32px;
   padding: 0;
   font: inherit;
   color: inherit;
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.2);
   border: 0;
   border-radius: 6px;
   cursor: pointer;
   touch-action: manipulation; /* quick taps step, not zoom */
+}
+#exhibit [aria-label] {
+  flex: none;
+  width: 32px;
+}
+#exhibit > button {
+  width: 100%;
 }
 #exhibit button:disabled {
   opacity: 0.4;

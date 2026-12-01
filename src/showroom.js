@@ -9,6 +9,9 @@ const [GAP, LEAST] = [3, 5]; // meters between exhibits, and one's place is wide
 const LABEL = 2.5; // meters before an exhibit kept for its label
 const ROOM = 0.1; // of its size, between a big exhibit and the next, if more than GAP
 const WORDS = 5; // meters kept for a section's title
+const LARGE = 40; // meters wide from which an exhibit stands by itself, out of its section
+const RATIO = 1.3; // of the width of all to its depth
+const [MANY, WIDTHS] = [8, 6]; // exhibits from which a section has rows, of this many widths tried
 const EDGE = 0.5; // meters round an exhibit its place is wider
 const FLOOR = 0xa9b0b6;
 // A label's number's and name's letters and its margin (px), px per meter: as the museum's
@@ -26,11 +29,10 @@ const SIZE = 4000; // meters, the floor's side
 const [FOV, TILT] = [55, 0.9]; // degrees; radians from straight down at first
 
 // The view moves, turns and zooms freely as over the city. One chosen is seen from the same side at
-// first; from there one steps to the next or the one before (in all sections' order) or to the next
-// row.
+// first; from there one steps to the one next to it on any side.
 // element: lies over the scene and takes the pointer; leave: the button to close it; bar: the chosen
-// one's name and its buttons, steps: those to step (index.html); sky, sun, hemisphere: the city's. sections(): [title,
-// [{ number, name, color (its place's), copies: those in the city, [{ object, x, y, z, heading, slope,
+// one's name and its buttons, steps: those to step (index.html); sky, sun, hemisphere: the city's. sections():
+// [title, [{ number, name, color (its place's), copies: those in the city, [{ object, x, y, z, heading, slope,
 // around, room, grounded }], one shown at a time }]] when it opens (slope: meters the ground rises
 // there per meter east and south, taken out here; around: x, z and the meters round there it moves in;
 // room: meters more its moving takes; grounded: whether it stands on its lowest point); changed(open) as it does or
@@ -62,11 +64,9 @@ export function createShowroom(options) {
   let exhibits = [];
   let chosen = null; // one of them
   let goal = null; // { target, position, from: the same as it left, t: 0 to 1 } the view goes to
-  let wide = null; // the view of all, { target, position }, left to choose one
-  let home = null; // the view of all at first
   let [open, down] = [false, null];
   const size = new THREE.Vector2(); // px, the screen's
-  let [low, stale] = [0, true]; // px from the bar's top down; whether to look again (resize)
+  let low = 0; // px from the bar's top down
   const pressed = new Set(); // pointers
   const glide = new THREE.Vector3(); // meters per second the view goes on after a drag
   const [last, speed] = [new THREE.Vector3(), new THREE.Vector3()];
@@ -122,21 +122,17 @@ export function createShowroom(options) {
     }
     return null;
   }
-  // Those of a section in rows from z on south, in their order from west to east, their fronts in
-  // line; the z after them.
-  let rows = 0;
-  function lay(list, width, from) {
-    let z = from;
+  // Those of a section in rows within width from x, z on, east and south, in their order, their fronts
+  // in line; the z after them.
+  function lay(list, width, from, z) {
     for (let i = 0; i < list.length;) {
-      let [end, x, deepest] = [i, -width / 2, 0];
-      while (end < list.length && (end === i || x + list[end].slot <= width / 2)) {
+      let [end, x, deepest] = [i, from, 0];
+      while (end < list.length && (end === i || x + list[end].slot <= from + width)) {
         const e = list[end++];
         e.at = [x + e.slot / 2, 0];
-        e.row = rows;
         x += e.slot + e.gap;
         deepest = Math.max(deepest, e.depth);
       }
-      rows++;
       z += deepest;
       for (; i < end; i++) list[i].at[1] = z - list[i].depth / 2;
       z += LABEL + GAP;
@@ -241,22 +237,81 @@ export function createShowroom(options) {
   }
   // Where all stands, kept, so it is the same each time, however they have moved meanwhile: { titles
   // (signs), places: number → its { at, width, slot (its
-  // label's too), depth, row }, radius }.
+  // label's too), depth }, radius }.
   let layout = null;
-  function arrange(measured) {
-    const area = exhibits.reduce((sum, e) => sum + (e.slot + e.gap) * (e.depth + LABEL + GAP), 0);
-    const width = Math.max(1.3 * Math.sqrt(area), ...exhibits.map((e) => e.slot));
-    const titles = [];
-    let depth = 0;
-    rows = 0;
-    for (const [title, list] of measured) {
-      titles.push({ lines: [title], size: TITLE, x: -width / 2, z: depth });
-      depth = lay(list, width, depth + WORDS) + 2 * GAP;
+  // Where boxes ({ w, d }) lie within width, [x, z] each.
+  function pack(boxes, width) {
+    const done = []; // [x, z, its east, its south]
+    const free = (x, z, { w, d }) =>
+      done.every(([x0, z0, x1, z1]) => x >= x1 || x + w <= x0 || z >= z1 || z + d <= z0);
+    for (const box of boxes) {
+      const xs = [0, ...done.map(([, , east]) => east)].filter((x) => x + box.w <= width + 0.01);
+      const zs = [0, ...done.map(([, , , south]) => south)].sort((a, b) => a - b);
+      for (const z of zs) {
+        const x = Math.min(...xs.filter((at) => free(at, z, box)));
+        if (x === Infinity) continue;
+        done.push([x, z, x + box.w, z + box.d]);
+        break;
+      }
     }
-    for (const sign of titles) sign.z -= depth / 2;
-    for (const e of exhibits) e.at[1] -= depth / 2;
-    const places = exhibits.map(({ number, at, width, slot, depth, row }) => [
-      ...[number, { at, width, slot, depth, row }],
+    return done;
+  }
+  // All packed as boxes on a floor, closest together near RATIO: each section in rows (one if it has
+  // few), the large ones by themselves, biggest first, each as far north, then west, as is free.
+  function arrange(measured) {
+    const boxes = []; // each its ways to lie, { w, d, put(x, z) } each
+    for (const [title, list] of measured) {
+      const few = list.filter((e) => e.width <= LARGE);
+      for (const e of list.filter((l) => l.width > LARGE))
+        boxes.push([
+          {
+            ...{ w: e.slot + e.gap, d: e.depth + LABEL + e.gap },
+            put: (x, z) => (e.at = [x + e.slot / 2, z + e.depth / 2]),
+          },
+        ]);
+      if (!few.length) continue;
+      const all = few.reduce((sum, e) => sum + e.slot + e.gap, 0);
+      const area = few.reduce((sum, e) => sum + (e.slot + e.gap) * (e.depth + LABEL + GAP), 0);
+      const widest = Math.max(...few.map((e) => e.slot));
+      const widths =
+        few.length < MANY
+          ? [all]
+          : Array.from({ length: WIDTHS }, (_, k) =>
+              Math.max(widest, Math.sqrt(area) * (0.6 + 0.3 * k)),
+            );
+      boxes.push(
+        widths.map((w) => ({
+          ...{ w: w + 2 * GAP, d: WORDS + lay(few, w, 0, 0) + GAP },
+          put(x, z) {
+            titles.push({ lines: [title], size: TITLE, x, z });
+            lay(few, w, x, z + WORDS);
+          },
+        })),
+      );
+    }
+    const titles = [];
+    const total = boxes.reduce((sum, [{ w, d }]) => sum + w * d, 0);
+    let best = { size: Infinity };
+    const ways = boxes.reduce(
+      (sets, box) => sets.flatMap((set) => box.map((way) => [...set, way])),
+      [[]],
+    );
+    for (const set of ways) {
+      set.sort((a, b) => b.w * b.d - a.w * a.d);
+      const widest = Math.max(...set.map(({ w }) => w));
+      for (let k = 0; k < 2 * WIDTHS; k++) {
+        const width = Math.max(widest, Math.sqrt(RATIO * total) * (0.9 + 0.06 * k));
+        const spots = pack(set, width);
+        const wide = Math.max(...spots.map(([x], i) => x + set[i].w));
+        const depth = Math.max(...spots.map(([, z], i) => z + set[i].d));
+        const size = Math.max(wide / RATIO, depth);
+        if (size < best.size) best = { size, set, spots, width: wide, depth };
+      }
+    }
+    const { set, spots, width, depth } = best;
+    set.forEach((way, i) => way.put(spots[i][0] - width / 2, spots[i][1] - depth / 2));
+    const places = exhibits.map(({ number, at, width, slot, depth }) => [
+      ...[number, { at, width, slot, depth }],
     ]);
     layout = { titles, places: new Map(places), radius: Math.hypot(width, depth) / 2 };
   }
@@ -310,16 +365,18 @@ export function createShowroom(options) {
   }
 
   // The bar as what is chosen and pinned, the places of those pinned in MAGENTA.
-  const [title, before, which, after, shower, pinner, all, over] =
-    bar.querySelectorAll("button, span");
+  const [number, title, shower, before, which, after, pinner, all] =
+    bar.querySelectorAll("b, button, span");
   const tint = new THREE.Color();
   function refresh() {
     const count = chosen ? pins.count(chosen.number) : 0;
-    title.textContent = chosen ? `${chosen.number} ${chosen.name}` : "Tap an exhibit";
+    number.textContent = chosen?.number ?? "Showroom";
+    title.textContent = chosen?.name ?? "Tap an exhibit";
+    which.parentElement.hidden = !chosen;
+    all.hidden = !!chosen;
     const n = chosen?.copies.length ?? 0;
-    which.parentElement.hidden = n < 2;
-    if (n > 1) which.textContent = `${(picked.get(chosen.number) ?? 0) + 1} / ${n}`;
-    for (const button of [shower, pinner, over]) button.hidden = !chosen;
+    before.disabled = after.disabled = n < 2;
+    if (n) which.textContent = `${(picked.get(chosen.number) ?? 0) + 1} / ${n}`;
     shower.disabled = pinner.disabled = !count;
     pinner.ariaPressed = !!chosen && pins.has(chosen.number);
     all.ariaPressed = pins.any();
@@ -329,11 +386,9 @@ export function createShowroom(options) {
       for (let i = 4 * (k + 1); i < 4 * (k + 2); i++) color.setXYZ(i, tint.r, tint.g, tint.b);
     });
     color.needsUpdate = true;
-    stale = true; // the bar may be higher now (resize)
   }
   // Chooses one, or none (null), and goes there, or back to all.
   function choose(exhibit) {
-    if (exhibit && !chosen) wide = copyView();
     const left = chosen;
     chosen = exhibit;
     glide.set(0, 0, 0);
@@ -341,7 +396,7 @@ export function createShowroom(options) {
     refresh();
     resize();
     if (chosen) fly(facing(chosen));
-    else if (left) fly(wide ?? home);
+    else if (left) fly(home());
   }
   // The frame round the chosen one.
   function mark() {
@@ -360,6 +415,14 @@ export function createShowroom(options) {
   }
   const fly = (to) => (goal = { ...to, from: copyView(), t: 0 });
   const copyView = () => ({ target: controls.target.clone(), position: camera.position.clone() });
+  // The view of all, at first and back from one.
+  function home() {
+    const { radius } = layout;
+    const aspect = Math.min(1, innerWidth / innerHeight);
+    const far = radius / Math.tan(THREE.MathUtils.degToRad(FOV / 2)) / aspect;
+    const position = new THREE.Vector3(0, far * Math.cos(TILT), far * Math.sin(TILT));
+    return { target: new THREE.Vector3(), position };
+  }
   // The view of one as big as fits.
   const [right, up] = [new THREE.Vector3(), new THREE.Vector3()];
   function facing({ own }) {
@@ -381,23 +444,30 @@ export function createShowroom(options) {
     [min.x, max.x].flatMap((x) =>
       [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new THREE.Vector3(x, y, z))),
     );
-  // Chooses the one by steps after the chosen one, round and round; or down rows further south, the
-  // one there nearest across; if none is chosen, the one nearest to the view's middle.
-  function step(by, down = 0) {
-    const n = exhibits.length;
+  // Chooses the one next to the chosen one along x (axis 0) or z (1), way 1 (east, south) or -1: the
+  // nearest beside it, less so the further off its line; past the last the furthest the other way; if
+  // none is chosen, the one nearest to the view's middle.
+  const nearest = (list, off) => choose(list.reduce((best, e) => (off(e) < off(best) ? e : best)));
+  const half = ({ width, depth }, axis) => (axis ? depth : width) / 2;
+  function step(axis, way) {
     const { x, z } = controls.target;
-    let list = exhibits;
-    if (chosen && !down) return choose(exhibits[(exhibits.indexOf(chosen) + by + n) % n]);
-    if (chosen) list = exhibits.filter((e) => e.row === (chosen.row + down + rows) % rows);
-    const off = ({ at }) =>
-      chosen ? Math.abs(at[0] - chosen.at[0]) : Math.hypot(at[0] - x, at[1] - z);
-    choose(list.reduce((best, e) => (off(e) < off(best) ? e : best)));
+    if (!chosen) return nearest(exhibits, ({ at }) => Math.hypot(at[0] - x, at[1] - z));
+    const apart = (e, k) => e.at[k] - chosen.at[k];
+    const ahead = (e) => way * apart(e, axis) - half(e, axis) - half(chosen, axis);
+    const off = (e) => {
+      const across = Math.abs(apart(e, 1 - axis));
+      const beside = Math.max(0, across - half(e, 1 - axis) - half(chosen, 1 - axis));
+      return ahead(e) + 3 * beside + 0.1 * across;
+    };
+    const others = exhibits.filter((e) => e !== chosen);
+    const there = others.filter((e) => ahead(e) > 0);
+    nearest(there.length ? there : others, off);
   }
   const STEPS = {
-    ArrowLeft: [-1],
-    ArrowRight: [1],
-    ArrowUp: [0, -1],
-    ArrowDown: [0, 1],
+    ArrowLeft: [0, -1],
+    ArrowRight: [0, 1],
+    ArrowUp: [1, -1],
+    ArrowDown: [1, 1],
   };
   Object.assign(STEPS, {
     ...{ KeyA: STEPS.ArrowLeft, KeyD: STEPS.ArrowRight },
@@ -405,7 +475,6 @@ export function createShowroom(options) {
   });
   for (const button of steps.children)
     button.addEventListener("click", () => step(...STEPS[button.dataset.key]));
-  over.addEventListener("click", () => choose(null));
   // Whether a view's target is at the chosen one.
   function onChosen(target) {
     const { own } = chosen;
@@ -439,7 +508,7 @@ export function createShowroom(options) {
     refresh();
   });
 
-  // A click or tap on an exhibit, its place or its label chooses it, the nearest there. A small one is
+  // A click or tap on an exhibit, its place or its label chooses it, the nearest there; beside, none. A small one is
   // met by its box, a big one, its box mostly air, only by itself.
   const ray = new THREE.Raycaster();
   function meters({ object, own, stand }) {
@@ -471,6 +540,7 @@ export function createShowroom(options) {
       if (far < nearest) [found, nearest] = [exhibit, far];
     }
     if (found) choose(found);
+    else if (chosen) choose(null);
   }
   element.addEventListener("pointerdown", (e) => {
     pressed.add(e.pointerId);
@@ -512,16 +582,13 @@ export function createShowroom(options) {
     for (const part of [element, leave, bar, steps]) part.hidden = !open;
     if (!open) return free();
     build();
-    const { radius } = layout;
     if (!controls) {
       controls = new MapControls(camera, element);
-      const aspect = Math.min(1, innerWidth / innerHeight);
-      const far = radius / Math.tan(THREE.MathUtils.degToRad(FOV / 2)) / aspect;
+      const { position } = home();
       Object.assign(controls, { enableDamping: true, dampingFactor: 0.25 });
       Object.assign(controls, { maxPolarAngle: 1.5, minDistance: 1, zoomToCursor: true });
-      Object.assign(controls, { maxDistance: 1.5 * far, maxTargetRadius: radius });
-      camera.position.set(0, far * Math.cos(TILT), far * Math.sin(TILT));
-      home = copyView();
+      controls.maxTargetRadius = layout.radius;
+      camera.position.copy(position);
     }
     const { number } = chosen ?? {};
     chosen = exhibits.find((e) => e.number === number) ?? null;
@@ -532,12 +599,12 @@ export function createShowroom(options) {
   }
   // Fits the camera to the screen, the view's middle to what the bar leaves free.
   function resize() {
-    if (!stale && size.x === innerWidth && size.y === innerHeight) return;
-    stale = false;
+    if (size.x === innerWidth && size.y === innerHeight) return;
     const turned = size.x && size.x !== innerWidth;
     size.set(innerWidth, innerHeight);
     low = Math.max(0, size.y - bar.getBoundingClientRect().top); // px
     camera.aspect = size.x / size.y;
+    controls.maxDistance = 1.5 * home().position.length();
     camera.setViewOffset(size.x, size.y, 0, low / 2, size.x, size.y);
     if (turned && chosen) fly(facing(chosen));
   }
