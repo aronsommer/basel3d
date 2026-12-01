@@ -12,7 +12,7 @@ const AREA = 200; // meters, the widest figure picked by its box (a flock is up 
 const ABOVE = 0.7; // the tag's bottom up the green arrow, in the gizmo's size (its tip at 0.6)
 const WIDTH = 100; // .prettierrc's printWidth
 const HEAD = `// Written by the Transform tool (src/placer.js). Figures: { figure, from, to: [latitude,
-// longitude, meters above sea], heading, x, z }; a kind's one size: { figure, size }; labels:
+// longitude, meters above sea], heading, x, z }; a plate's one size: { figure, size }; labels:
 // { label, at }.
 `;
 // [name, mode, SVG icon path]
@@ -122,9 +122,9 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
       const { x, y, z } = object.scale;
       const size = [x, y, z].reduce((a, b) => (Math.abs(b - start) > Math.abs(a - start) ? b : a));
       object.scale.setScalar(Math.max(size, 0.01));
-      // The whole kind, city and museum, has one size; the others keep their places.
+      // All of a plate, city and museum, have one size; the others keep their places.
       for (const figure of figures)
-        if (figure !== picked && figure.key.figure === picked.key.figure) {
+        if (figure !== picked && figure.number === picked.number) {
           const before = where(figure).clone();
           figure.object.scale.copy(object.scale);
           figure.object.position.add(before.sub(where(figure)));
@@ -179,7 +179,8 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     for (const item of items) {
       const { quaternion, rotation, scale, userData } = item.object;
       const made = item.made ?? { position: userData.made, quaternion, scale };
-      if (!item.label && !scale.equals(made.scale)) sizes.set(item.key.figure, round(scale.x, 3));
+      if (!item.label && !scale.equals(made.scale))
+        sizes.set(item.number, round(scale.x * item.size, 3));
       const at = where(item);
       if (at.distanceTo(made.position) < 0.001 && quaternion.equals(made.quaternion)) continue;
       const [lat, lon] = toWGS84(at.x, at.z).map((v) => round(v, 6));

@@ -3,7 +3,8 @@
 // traffic): its name, its places in the city (scene x, z, …; one without x, z only in the museum) and make(places, city), which builds
 // it there and returns { objects: for the scene, one per place (an object or an array of them),
 // … what else others need of it }; city: what the maker takes from src/main.js. src/main.js
-// builds each at its places (build); those without make it builds itself (see below).
+// builds each at its places (build); those without make it builds itself (see below). fixed, ground,
+// sized: how the Transform tool's changes apply (src/placed.js).
 import * as THREE from "three";
 import { AIRLINERS, createHelicopter, createPlanes } from "./aircraft.js";
 import { createAmbulances } from "./ambulance.js";
@@ -26,8 +27,9 @@ import { LV95, fromWGS84 } from "./geo.js";
 import { createJet } from "./jet.js";
 import { createM41s } from "./m41.js";
 import { createMotorcycles } from "./motorcycle.js";
-import { FERRY } from "./museum.js";
+import { FERRY, variantOf } from "./museum.js";
 import { TOSS, TOSS_HAND, createCrowd, createPeople, mix } from "./people.js";
+import { applyMoves } from "./placed.js";
 import { createPolice } from "./police.js";
 import { createQuads } from "./quad.js";
 import { createRega } from "./rega.js";
@@ -50,8 +52,15 @@ const middleOf = (points) => ({
   x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
   z: points.reduce((sum, p) => sum + p.z, 0) / points.length,
 });
-// These points moved by (dx, dz).
-const moved = (points, dx, dz) => points.map((p) => ({ ...p, x: p.x + dx, z: p.z + dz }));
+// These points moved with their middle to a place, turned by its turn about it.
+function moved(points, middle, { x, z, turn = 0 }) {
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  return points.map((p) => {
+    const [dx, dz] = [p.x - middle.x, p.z - middle.z];
+    const heading = p.heading === undefined ? {} : { heading: p.heading + turn };
+    return { ...p, x: x + dx * c + dz * s, z: z - dx * s + dz * c, ...heading };
+  });
+}
 
 // The old man in a cap sitting on a cloth (S1), tilted forward with the slope, tossing bread to
 // a swan family that looks at him: a cygnet among its parents. Each swan meters east and south of
@@ -307,8 +316,10 @@ function standing(points, looks, toward) {
     const near = city.filter((q) => q !== p && Math.hypot(q.x - p.x, q.z - p.z) < NEAR);
     return { ...p, heading: near.length ? facing(p, middleOf(near)) : k };
   });
+  const middle = middleOf(city);
   return {
-    places: [middleOf(city)],
+    places: [{ ...middle }],
+    ground: true,
     make: (places, { parked }) => ({
       objects: places.map((place) =>
         createPeople(
@@ -319,7 +330,7 @@ function standing(points, looks, toward) {
                   const [c, s] = [Math.cos(place.heading), Math.sin(place.heading)];
                   return { x: place.x + along * c, z: place.z - along * s, heading: place.heading };
                 })
-              : headed,
+              : moved(headed, middle, place),
           ),
           looks,
         ),
@@ -350,7 +361,7 @@ function dancing(places, { house, heightAt }) {
     }
     const meshes = createPeople(
       [3, 1, -1, -3].map((k) => {
-        const heading = (k * Math.PI) / 4;
+        const heading = (k * Math.PI) / 4 + (place.turn ?? 0);
         const [hx, hz] = [Math.sin(heading), Math.cos(heading)];
         return { x: roof.x + 2 * hx, y: roof.y, z: roof.z + 2 * hz, heading, pose: "dance" };
       }),
@@ -411,31 +422,49 @@ const DRILL = [3, 2]; // the goalkeeping coach throws, the third goalkeeper catc
 // (cliques), whose zones others keep off.
 const MARCH = [at(47.558425, 7.587577), at(47.55793, 7.587957)];
 
-// The animals (A1, src/zoo.js) at LV95 points, each group with its heading: of the Zoo Basel
-// (flamingos beside the hippos and amid the seals), a crocodile in the Merian Gärten, and wild
-// boars, foxes, a wildcat, red deer, chamois, swans, goats (twice), small monkeys, ducks, geese, a
-// lynx, donkeys, wolves (twice), a howling wolf and wisents (twice) in the Lange Erlen; clear(x, z,
-// r): whether no tree reaches within r meters there. In the museum one of each group, named after
-// it and numbered in this order (src/museum.js, ZOO).
+// The edges groups of animals roam within (scene [x, z]), round the Lange Erlen's woods.
+const ROAMS = {
+  "albino roe deer": [
+    [47.575906, 7.607429],
+    [47.577771, 7.606945],
+    [47.577939, 7.605033],
+    [47.579418, 7.605367],
+    [47.578985, 7.608878],
+    [47.579025, 7.610648],
+    [47.581425, 7.609264],
+    [47.582293, 7.612834],
+    [47.583595, 7.614449],
+    [47.585187, 7.61653],
+    [47.585418, 7.618432],
+    [47.584757, 7.621562],
+    [47.584873, 7.623297],
+    [47.581378, 7.627975],
+    [47.579162, 7.623842],
+    [47.576948, 7.618504],
+    [47.576436, 7.612014],
+  ].map(([lat, lon]) => fromWGS84(lat, lon)),
+};
+// The animals (A1, src/zoo.js) at LV95 points, each group with its heading: in their enclosures in
+// the Zoo Basel and the Lange Erlen, a crocodile in the Merian Gärten; those without a point only
+// in the museum, those in ROAMS wherever they roam. clear(x, z, r): whether no tree reaches within r meters there. In the museum one
+// of each group, named after it and numbered in this order (src/museum.js, ZOO).
 const ANIMALS = [
-  ["elephants", 2610681.3, 1266433.3, -1],
-  ["rhinos", 2610587.7, 1266255.8, 0.8],
-  ["giraffes", 2610723.6, 1266483.0, 0.5],
-  ["hippos", 2610590.8, 1266337.9, 1],
-  ["zebras", 2610415.1, 1266286.4, 2],
-  ["seals", 2610402.7, 1266201.5, 0],
+  ["elephants", 2610407.7, 1266282, 4.7],
+  ["rhinos", 2610463.7, 1266054.5, 0],
+  ["giraffes", 2610420, 1266116, 0.8],
+  ["hippos", 2610749.6, 1266486.2, -3.1],
+  ["zebras", 2610727.7, 1266479, -3.1],
+  ["seals", 2610482, 1266142, -3.1],
   ["deer", 2612649.0, 1269188.8, 0],
-  ["flamingos", 2610587.3, 1266337.9, 1], // beside the hippos
-  ["flamingos", 2610409.0, 1266203.4, 0], // amid the seals
+  ["flamingos", 2610402.5, 1266194.7, -3.1],
   ["boars", 2612577.6, 1269243.4, 0],
   ["donkeys", 2612959.8, 1269327.0, 0],
   ["chamois", 2612705.9, 1269201.7, 0],
-  ["goats", 2612720.7, 1269278.9, 0],
-  ["goats", 2612871.7, 1269272.5, 1.5],
+  ["goats", 2612957, 1269304, -1.6],
   ["foxes", 2612577.1, 1269194.8, 0],
   ["crocodile", 2613500.5, 1264409.6, 0],
   ["monkeys", 2612733.4, 1269327.0, 0],
-  ["penguins", 2610437.5, 1266003.1, 0],
+  ["penguins", 2610394.9, 1265998.9, -3.1],
   ["swans", 2612675.9, 1269269.7, 0],
   ["ducks", 2612756.0, 1269255.9, 0],
   ["geese", 2612797.5, 1269228.5, 0],
@@ -446,10 +475,78 @@ const ANIMALS = [
   ["wolf", 2612805.8, 1269381.3, 0.4],
   ["wisents", 2612861.8, 1269335.7, 0.3],
   ["wisents", 2612915.8, 1269373.7, -1.4],
-].map(([group, e, n, heading]) => ({ group, ...lv95([e, n]), heading }));
-// Groups not in the city yet, only in the museum (no x, z).
-const UNPLACED = ["gray herons", "great egrets", "cormorants", "white roe deer"].map((group) => ({
+  ["gray herons"],
+  ["great egrets"],
+  ["cormorants"],
+  ["albino roe deer", 2613300, 1270050, 0],
+  ["lions", 2610343.4, 1266188.6, 3.1],
+  ["bison", 2610508.7, 1266190.2, 1.6],
+  ["reindeer", 2610533.9, 1266211.9, 0],
+  ["sable antelopes", 2610563.8, 1266289.9, -3.1],
+  ["wild asses", 2610738, 1266374.2, -1.6],
+  ["pelicans", 2610595, 1266334, -3.1],
+  ["okapis", 2610435.9, 1266150.7, -3.1],
+  ["llamas", 2610566, 1266242.3, -3.1],
+  ["kangaroos", 2610756.1, 1266403.3, 0],
+  ["peacocks", 2610485.1, 1266177.6, -2.4],
+  ["lesser kudus", 2610393.7, 1266137.8, -3.1],
+  ["ponies", 2610642.7, 1266325.8, -1.6],
+  ["ponies", 2612970.7, 1269320.8, 1.6],
+  ["zebus", 2610618.1, 1266290.9, -3.1],
+  ["cheetahs", 2610414.5, 1266247.5, -1.6],
+  ["ostriches", 2610696.1, 1266465.4, -3.1],
+  ["mouflons", 2610476.9, 1266199.9, 1.6],
+  ["peacock goats", 2610676.1, 1266307.7, 0],
+  ["striped goats", 2612884.4, 1269265.4, -3.1],
+  ["heath sheep", 2610716.3, 1266363.4, 0],
+  ["storks", 2610619.8, 1266336.5, -1.6],
+  ["woolly pigs", 2612880, 1269290.6, -1.6],
+  ["gorillas", 2610675.6, 1266427.5, -3.1],
+  ["wild dogs", 2610355.4, 1266245.3, -1.6],
+  ["pygmy hippos", 2610402.5, 1266048.7, -3.1],
+  ["snow leopards", 2610436, 1266014.5, 0],
+  ["king penguins", 2610771, 1266438, -3.1],
+  ["jays", 2612719.3, 1269321, -3.1],
+  ["chimpanzees", 2610634.8, 1266383.9, -1.6],
+  ["pheasants", 2612715.1, 1269316.8, -3.1],
+  ["ruffed lemurs", 2610485.6, 1266278, -3.1],
+  ["orang-utans", 2610658, 1266390.6, 0],
+  ["macaques", 2610444.5, 1266013.8, 0],
+  ["bald ibises", 2610576.8, 1266419.3, -1.6],
+  ["woolly monkeys", 2610591.9, 1266409.3, 0.8],
+  ["otters", 2610551.9, 1266379.7, 0.8],
+  ["minipigs", 2610653.2, 1266285.4, 1.6],
+  ["nutrias", 2610519.3, 1266242.2, -1.6],
+  ["squirrel monkeys", 2610606.1, 1266388.9, -1.6],
+  ["ground hornbills", 2610750.5, 1266373.5, -3.1],
+  ["ring-tailed lemurs", 2610591.4, 1266392.7, -1.6],
+  ["muntjacs", 2610425.9, 1266047.7, -3.1],
+  ["chickens", 2610628.2, 1266261.3, 0],
+  ["chickens", 2612912.1, 1269264.9, 1.6],
+  ["keas", 2610461.8, 1266182.2, 0],
+  ["porcupines", 2610434.8, 1266206.5, -3.1],
+  ["ursons", 2610737.7, 1266452.9, -3.1],
+  ["rabbits", 2612931.1, 1269321.1, 1.6],
+  ["meerkats", 2610442.7, 1266207.8, -3.1],
+  ["guinea pigs", 2612932.6, 1269318.4, -3.1],
+  ["frogs", 2612790, 1269216, -3.1],
+  ["lizards", 2612803, 1269197, -3.1],
+  ["eagle owl", 2612828, 1269199, -3.1],
+  ["boars", 2610505.7, 1266151, -3.1],
+  ["donkeys", 2610702, 1266339, 0.8],
+  ["goats", 2610694.7, 1266329.2, 0.8],
+  ["goats", 2610468.2, 1265998.8, -0.8],
+  ["ducks", 2610566, 1266345.5, -3.1],
+  ["ducks", 2612690.6, 1269274.2, -3.1],
+  ["swans", 2612788.5, 1269239.9, -3.1],
+  ["howling wolf", 2612663, 1269325, -3.1],
+  ["wolf", 2612672, 1269315, -3.1],
+  ["wolf", 2612655, 1269318, -3.1],
+  ["deer", 2612534.1, 1269214.9, -3.1],
+].map(([group, e, n, heading]) => ({
   group,
+  ...(e && { ...lv95([e, n]), heading }),
+  ...(group in ROAMS && { roam: ROAMS[group] }),
 }));
 
 // The Rega's helipads: the H's upright about from LV95 2610964.8, 1267835.8 towards 2610973.9,
@@ -521,18 +618,19 @@ export const CATALOG = {
     make(places, { heightAt }) {
       const lowest = (type) =>
         CRANES.filter((c) => c.type === type).reduce((a, b) => (b.height < a.height ? b : a));
-      const cranes = places.map(({ x, z, type, museum }) =>
+      const cranes = places.map(({ x, z, type, museum }, k) =>
         museum
           ? {
               ...lowest(type),
               ...{ x, z, from: type === "peak" ? -Math.PI : 0, arc: Math.PI, sites: MUSEUM_SITES },
             }
-          : CRANES.find((c) => c.x === x && c.z === z),
+          : { ...CRANES[k], x, z },
       );
       return createCranes(cranes, heightAt);
     },
   },
   S1: {
+    ground: true,
     name: "Old man feeding swans",
     places: [FEEDER],
     make(places, city) {
@@ -544,6 +642,7 @@ export const CATALOG = {
     },
   },
   S2: {
+    ground: true,
     name: "Sunbathing, yoga and dancing",
     places: [PARK.middle],
     make: (places, city) => ({ objects: places.map((place) => park(place, city)) }),
@@ -551,18 +650,20 @@ export const CATALOG = {
   S3: { name: "Men in Kleinbasel", ...standing(MEN, MEN_LOOKS) },
   S4: { name: "Women in Kleinbasel", ...standing(WOMEN, WOMEN_LOOKS, [2611565.3, 1267979.1]) },
   S5: {
+    ground: true,
     name: "Friends dancing on the Roche towers",
     places: TOWERS.map(({ point }, tower) => ({ ...lv95(point), tower })),
     make: dancing,
   },
   S6: {
+    ground: true,
     name: "Girl on a bike and her sister",
     places: [middleOf(BIKE_PATH)],
     make(places, { heightAt, danger }) {
       const middle = middleOf(BIKE_PATH);
-      const rides = places.map(({ x, z }) =>
+      const rides = places.map((place) =>
         createBike(
-          moved(BIKE_PATH, x - middle.x, z - middle.z).map((p) => [p.x, p.z]),
+          moved(BIKE_PATH, middle, place).map((p) => [p.x, p.z]),
           heightAt,
           danger,
         ),
@@ -574,12 +675,13 @@ export const CATALOG = {
     },
   },
   S7: {
+    ground: true,
     name: "Football training",
     places: [middleOf(GOALS)],
     make(places, { parked }) {
       const middle = middleOf(GOALS);
-      const games = places.map(({ x, z }) =>
-        createTraining(parked(moved(GOALS, x - middle.x, z - middle.z)), PLAYERS, ASIDE, DRILL),
+      const games = places.map((place) =>
+        createTraining(parked(moved(GOALS, middle, place)), PLAYERS, ASIDE, DRILL),
       );
       return {
         objects: games.map(({ objects }) => objects),
@@ -588,13 +690,14 @@ export const CATALOG = {
     },
   },
   S8: {
+    ground: true,
     name: "Fasnacht clique",
     places: [middleOf(MARCH)],
     make(places, { heightAt }) {
       const middle = middleOf(MARCH);
-      const cliques = places.map(({ x, z }) =>
+      const cliques = places.map((place) =>
         createClique(
-          moved(MARCH, x - middle.x, z - middle.z).map((p) => [p.x, p.z]),
+          moved(MARCH, middle, place).map((p) => [p.x, p.z]),
           heightAt,
         ),
       );
@@ -602,20 +705,27 @@ export const CATALOG = {
     },
   },
   A1: {
+    ground: true,
+    sized: true,
     name: "Animals",
-    places: [...ANIMALS, ...UNPLACED],
-    make(places, { heightAt, clear, danger }) {
-      const zoo = createZoo(places, heightAt, clear, danger);
-      return { objects: zoo.meshes, update: zoo.update };
+    places: ANIMALS,
+    make(places, { heightAt, clear, danger, open, roofed }) {
+      const { meshes, roamers, update } = createZoo(places, heightAt, clear, danger, open, roofed);
+      return { objects: meshes, roamers, update };
     },
   },
   A3: {
     // In the Rhine in front of the Roche towers, its head as high as the taller one (205 m),
     // looking at the middle between the two towers.
+    ground: true,
     name: "Sea serpent",
-    places: [{ x: 1717, z: 68, look: [1739, -196] }],
+    places: [{ x: 1717, z: 68, look: [22, -264] }], // meters east and south
     make(places, { heightAt }) {
-      const serpents = places.map(({ x, z, look }) => createSerpent(x, z, 4.9, ...look, heightAt));
+      const serpents = places.map((place) => {
+        const { x, z, look } = place;
+        const [to] = moved([{ x: x + look[0], z: z + look[1] }], place, place);
+        return createSerpent(x, z, 4.9, to.x, to.z, heightAt);
+      });
       return { objects: serpents.map(({ group }) => group), serpents };
     },
   },
@@ -634,6 +744,7 @@ export const CATALOG = {
   A5: {
     // In the park at the Wettsteinbrücke's Grossbasel end, facing the Rhine, size times as big
     // as made, to fit in it.
+    ground: true,
     name: "Basilisk",
     places: [{ ...at(47.555163, 7.595532), heading: 2.01, size: 0.15 }],
     make(places, { heightAt, flight }) {
@@ -647,6 +758,7 @@ export const CATALOG = {
     // In St. Johann and on the Rhine in Klybeck by the Dreirosenbrücke, both facing south, and on
     // the Claraplatz by the men there (LV95 2611656.5, 1267907.4), facing southwest, an unmarked
     // one 3 m to its left and 3 m back.
+    ground: true,
     name: "Police van",
     places: [
       { x: -1002.3, z: -765.7, heading: 0 },
@@ -658,6 +770,7 @@ export const CATALOG = {
   },
   V2: {
     // At WGS84 47.561341, 7.585395, facing as from 47.56125, 7.585607 to 47.561238, 7.585636.
+    ground: true,
     name: "Ambulance",
     places: [{ x: 46.3, z: -458.0, heading: 1.02 }],
     make: driven(createAmbulances),
@@ -666,6 +779,7 @@ export const CATALOG = {
     // The turntable ladder out of the fourth gate from the left of the fire station's long
     // building (src/firestation.js), nearest the exit at WGS84 47.556212, 7.582362 to 47.556197,
     // 7.582437: its back 1 m before it, square to its front.
+    ground: true,
     name: "Fire truck",
     places: [{ x: -180.97, z: 117.81, heading: -0.344 }],
     make: driven(createFireTrucks),
@@ -673,6 +787,7 @@ export const CATALOG = {
   V4: {
     // At WGS84 47.562471, 7.592258 and a poison green one at 47.561633, 7.593165, facing the men
     // on the Claraplatz.
+    ground: true,
     name: "Motorcycle",
     places: [
       { x: 562.5, z: -584.6, heading: 0.88 },
@@ -682,18 +797,21 @@ export const CATALOG = {
   },
   V5: {
     // At WGS84 47.561702, 7.593131, facing the men on the Claraplatz.
+    ground: true,
     name: "Quad",
     places: [{ x: 628.4, z: -499.3, heading: 1.85 }],
     make: driven(createQuads),
   },
   V6: {
     // Life-size, in the St. Johanns-Park at WGS84 47.567824, 7.582317, facing east to the Rhine.
+    ground: true,
     name: "Traxxas XRT",
     places: [{ x: -186.7, z: -1178.4, heading: Math.PI / 2 }],
     make: driven(createXrts),
   },
   V7: {
     // In the yard of the Kaserne, facing east.
+    ground: true,
     name: "Tank",
     places: [{ x: 383.8, z: -631.9, heading: Math.PI / 2 }],
     make: driven(createTanks),
@@ -701,6 +819,7 @@ export const CATALOG = {
   V8: {
     // 2 m over the roof or the ground there: the Münster's (LV95 2611577.4, 1267321.0), facing
     // north over the Rhine.
+    ground: true,
     name: "Drone",
     places: [{ x: 577.4, z: 79, heading: Math.PI }],
     make(places, { roof, boost, world, camera }) {
@@ -715,6 +834,7 @@ export const CATALOG = {
   },
   V9: {
     // The Merian Gärten's, at LV95 2613556.9, 1264526.6, facing west.
+    ground: true,
     name: "Dinosaur",
     places: [{ ...lv95([2613556.9, 1264526.6]), heading: -Math.PI / 2 }],
     make: driven(createDinos),
@@ -723,6 +843,7 @@ export const CATALOG = {
     // An H145 and the AW109 "Da Vinci", each on a helipad on the roof of the Universitätsspital,
     // along its walls, else on the ground there; in the museum side by side, on one height: the
     // ground's highest under them.
+    ground: true,
     name: "Rega helicopter",
     places: [
       { ...lv95([2610981.2, 1267851.6]), model: "h145" }, // midway along LV95 2610963.7, 1267836.3 to 2610979.6, 1267828.4
@@ -733,7 +854,8 @@ export const CATALOG = {
       const regas = places.map((p) => {
         if (p.museum) return createRega({ ...p, y: pads }, p.model, boost);
         const roof = house("rega", p);
-        const heading = roof ? alongBuilding(roof.number, HELIPADS_FACE) : HELIPADS_FACE;
+        const along = roof ? alongBuilding(roof.number, HELIPADS_FACE) : HELIPADS_FACE;
+        const heading = along + (p.turn ?? 0);
         const rega = createRega({ ...p, y: heightAt(p.x, p.z), ...roof, heading }, p.model, boost);
         if (roof) landOn(roof.number, rega.land, p);
         return rega;
@@ -744,6 +866,7 @@ export const CATALOG = {
   V11: {
     // On the roof of the BIZ tower (WGS84 47.548079, 7.591779), else on the ground there, its nose
     // to the north.
+    ground: true,
     name: "Fighter jet",
     places: [{ ...at(47.548079, 7.591779), heading: Math.PI }],
     make(places, { heightAt, house, landOn, boost, flight }) {
@@ -768,6 +891,7 @@ export const CATALOG = {
   },
   V13: {
     // Circling over the city from their places (src/aircraft.js); parked in the museum.
+    fixed: true,
     name: "Airliner",
     places: AIRLINERS,
     make(places, { heightAt, boost, flight }) {
@@ -794,12 +918,14 @@ export const CATALOG = {
   },
   V15: {
     // Between the Mittlere Brücke and the Johanniterbrücke (LV95 2611109.0, 1267968.1).
+    ground: true,
     name: "Fireboat",
     places: [{ x: 109, z: -568.1, heading: 0.62 }],
     make: afloat((...on) => createBoats("fire", ...on)),
   },
   V16: {
     // Below the Mittlere Brücke (LV95 2611324.4, 1267926.5), 7 m off the bank, so it can turn.
+    ground: true,
     name: "Police boat",
     places: [{ x: 324.4, z: -526.5, heading: -2.53 }],
     make: afloat((...on) => createBoats("police", ...on)),
@@ -807,6 +933,7 @@ export const CATALOG = {
   V17: {
     // On the Rhine off the Novartis Campus (M41), facing upstream (M41_WAY), its driver and the
     // women on its deck aboard; the museum shows it there (src/museum.js).
+    ground: true,
     name: "Traxxas DCB M41",
     places: [
       {
@@ -820,18 +947,21 @@ export const CATALOG = {
   },
   V18: {
     // On the Kaserne's lawn (WGS84 47.563304, 7.590985), facing northeast.
+    ground: true,
     name: "Cat Car",
     places: [{ ...at(47.563304, 7.590985), heading: (3 * Math.PI) / 4 }],
     make: driven(createCatCars),
   },
   V19: {
     // In the Kannenfeldpark (WGS84 47.56515, 7.569158).
+    ground: true,
     name: "Unicorn",
     places: [{ ...at(47.56515, 7.569158), heading: 0 }],
     make: driven(createUnicorns),
   },
   V20: {
     // By the St. Johann ferry (WGS84 47.568811, 7.586284).
+    ground: true,
     name: "Cargo bike",
     places: [{ ...at(47.568811, 7.586284), heading: 0 }],
     make: driven(createCargoBikes),
@@ -847,6 +977,7 @@ export const CATALOG = {
   T4: { name: ["Tanker", "Container ship", "Passenger ship", "Speedboat"], places: [] },
   // Each ferry midway between its landings (src/ferries.js); the museum's its own (src/museum.js).
   T5: {
+    fixed: true,
     name: "Ferry",
     places: LANDINGS.map(([, a, b]) => at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)),
     make(places, { heightAt, boost }) {
@@ -861,3 +992,10 @@ export const CATALOG = {
   P2: { name: "Rhine swimmers", places: [] },
   P3: { name: ["Cyclists", "Scooters"], places: [] },
 };
+for (const [id, kind] of Object.entries(CATALOG)) {
+  const order = [...new Set(kind.places.map(variantOf))];
+  for (const place of kind.places) {
+    const k = order.indexOf(variantOf(place));
+    applyMoves(id, place, order.length > 1 ? `${id}-${k + 1}` : id, kind);
+  }
+}

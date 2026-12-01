@@ -1,7 +1,7 @@
 // Pedestrians on the loops of public/walks.bin (tools/walks.mjs), around the blocks and along the
 // footways of the inner city (or other loops as given): COUNT of them (unless given) within RADIUS
 // (unless given) of the view's center, spread by length
-// (BUSY times as many on busy loops), none appearing within APART of another; each at its own
+// (BUSY times as many on busy loops), none appearing within APART (QUIET on quiet loops) of another; each at its own
 // pace, its party all a little right of the loop, so those meeting pass each other; some in twos
 // or threes, with a child beside or on the shoulders, a pram, a buggy or a dog, in a wheelchair
 // (some pushed) or on crutches (PARTIES); none walks into a party ahead going its way (GAP). One
@@ -19,6 +19,7 @@ const RADIUS = 250; // meters
 const SHOWN = 700; // meters
 const BUSY = 3;
 const APART = 4; // meters
+const QUIET = 35; // meters
 const RETRY = 0.5; // seconds a party that found no place waits before looking again
 const PACE = [1.1, 1.6]; // meters per second, slowest and fastest
 const RIGHT = [0.45, 0.9]; // meters right of the loop, least and most, of a party's leftmost
@@ -136,8 +137,8 @@ export function createWalkers(
   // that, scaled, the lines between them stay that far right of the loop's (mitred).
   const data = new Uint16Array(buffer);
   const loops = [];
-  for (let i = 0; i < data.length; i += 1 + 2 * (data[i] & 0x7fff)) {
-    const n = data[i] & 0x7fff;
+  for (let i = 0; i < data.length; i += 1 + 2 * (data[i] & 0x3fff)) {
+    const n = data[i] & 0x3fff;
     const points = Float32Array.from(
       data.subarray(i + 1, i + 1 + 2 * n),
       (v, k) => (k % 2 ? z0 : x0) + v / 8,
@@ -155,7 +156,7 @@ export function createWalkers(
       const mitre = along < 0.1 ? 1 : Math.min(3, along / (mx * r2[0] + mz * r2[1])) / along;
       right.set(along < 0.1 ? r2 : [mx * mitre, mz * mitre], 2 * k);
     }
-    loops.push({ points, right, busy: data[i] >> 15 });
+    loops.push({ points, right, busy: data[i] >> 15, apart: data[i] & 0x4000 ? QUIET : APART });
   }
   // Cell → [loop, point] of the stretches passing it, about once per SAMPLE meters (BUSY times as
   // often on busy loops), so one picked at random there is as likely as its length.
@@ -480,7 +481,8 @@ export function createWalkers(
         loop.points[i] + ((loop.points[j] - loop.points[i]) * along) / length,
         loop.points[i + 1] + ((loop.points[j + 1] - loop.points[i + 1]) * along) / length,
       ];
-      if (walkers.some((o) => o !== w && o.loop && Math.hypot(o.x - x, o.z - z) < APART)) continue;
+      if (walkers.some((o) => o !== w && o.loop && Math.hypot(o.x - x, o.z - z) < loop.apart))
+        continue;
       const step = Math.random() < 0.5 ? 1 : -1;
       // Going back, from the stretch's other end.
       Object.assign(w, step > 0 ? { at: i, along } : { at: j, along: length - along });

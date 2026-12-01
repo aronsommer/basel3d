@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { fromWGS84 } from "./geo.js";
 import { part } from "./parts.js";
+import { applyMoves } from "./placed.js";
 import PLACEMENTS from "./placement-data.js";
 
 // Whether the museum is open in this browser: all of it is there only then (none of its exhibits,
@@ -176,7 +177,11 @@ const AT = {
   ],
   // The sea serpent in the Rhine south of the boats, looking at the scenes; a flock of birds north
   // of the trains' round.
-  A3: [{ ...point(47.579101, 7.583587), look: fromWGS84(47.579701, 7.580487) }],
+  A3: (() => {
+    const at = point(47.579101, 7.583587);
+    const to = point(47.579701, 7.580487);
+    return [{ ...at, look: [to.x - at.x, to.z - at.z] }];
+  })(),
   A4: [point(47.584734, 7.580784)],
   // The basilisk west of the scenes, facing south (moved since, src/placement-data.js).
   A5: [{ ...point(47.579001, 7.576787), heading: 0 }],
@@ -217,30 +222,137 @@ const LAYOUT = {
   S7: [35, -35, 45],
   S8: [-60, -35, 37],
 };
-// The animals' groups in rows by size, from ZOO_FROM meters south of the middle, ZOO_ROW apart,
-// each row centered west to east in the catalog's order (so numbered as read): per group how far
-// it goes from its place while it moves, all round and south (meters, measured), its neighbors
-// GAP more apart, at least PLATE meters for its label, which lies beyond what it reaches south
-// (LABEL_BEYOND more); and meters east it is set, for one lying to one side of its place.
+// The animals' groups in rows by size, each meters south of the middle and centered meters west of
+// it, west to east in the catalog's order (so numbered as read): per group how far it goes from its
+// place while it moves, all round and south (meters, measured), its neighbors GAP more apart, at
+// least PLATE meters for its label, which lies beyond what it reaches south (LABEL_BEYOND more); and
+// meters east it is set, for one lying to one side of its place.
 const ZOO_ROWS = [
   [
-    ["elephants", 16.5, 8.9],
-    ["rhinos", 15.2, 8.9],
-    ["giraffes", 13, 8.8],
-    ["hippos", 13.3, 4.9],
-    ["zebras", 11.9, 9.6],
-    ["seals", 11.5, 9.2],
+    40,
+    0,
+    [
+      ["elephants", 16.5, 8.9],
+      ["rhinos", 15.2, 8.9],
+      ["giraffes", 13, 8.8],
+      ["hippos", 13.3, 4.9],
+      ["zebras", 11.9, 9.6],
+      ["seals", 11.5, 9.2],
+    ],
   ],
   [
-    ["deer", 8.3, 5.7],
-    ["flamingos", 15.5, 4.6, 6.1],
-    ["boars", 7, 5.2],
-    ["donkeys", 7.1, 5],
-    ["chamois", 4.8, 3.4],
-    ["goats", 5.7, 3.9],
-    ["foxes", 4.2, 2.7],
-    ["crocodile", 4.8, 3],
-    ["monkeys", 3.1, 1.7],
+    78,
+    0,
+    [
+      ["deer", 8.3, 5.7],
+      ["flamingos", 15.5, 4.6, 6.1],
+      ["boars", 7, 5.2],
+      ["donkeys", 7.1, 5],
+      ["chamois", 4.8, 3.4],
+      ["goats", 5.7, 3.9],
+      ["foxes", 4.2, 2.7],
+      ["crocodile", 4.8, 3],
+      ["monkeys", 3.1, 1.7],
+    ],
+  ],
+  [
+    76,
+    117,
+    [
+      ["lions", 5.5, 6.5],
+      ["bison", 7.9, 3.8],
+      ["reindeer", 5.8, 6.8],
+      ["sable antelopes", 5.8, 6.8],
+    ],
+  ],
+  [
+    96,
+    117,
+    [
+      ["wild asses", 5.2, 5.9],
+      ["pelicans", 6.1, 6.1],
+      ["okapis", 5.2, 3.0],
+      ["llamas", 4.6, 5.3],
+      ["kangaroos", 5.1, 6.2],
+    ],
+  ],
+  [
+    114,
+    117,
+    [
+      ["peacocks", 7.1, 3.1],
+      ["lesser kudus", 4.6, 5.4],
+      ["ponies", 5.0, 2.6],
+      ["zebus", 4.0, 2.4],
+      ["cheetahs", 4.7, 5.8],
+    ],
+  ],
+  [
+    129,
+    117,
+    [
+      ["ostriches", 4.3, 1.7],
+      ["mouflons", 4.1, 2.0],
+      ["peacock goats", 3.9, 4.4],
+      ["striped goats", 3.9, 4.4],
+      ["heath sheep", 3.8, 4.4],
+      ["storks", 3.8, 5.0],
+    ],
+  ],
+  [
+    144,
+    117,
+    [
+      ["woolly pigs", 4.5, 5.3],
+      ["gorillas", 3.5, 4.4],
+      ["wild dogs", 3.7, 4.1],
+      ["pygmy hippos", 5.1, 2.5],
+      ["snow leopards", 5.0, 2.5],
+      ["king penguins", 3.7, 3.7],
+      ["jays", 1.4, 0.4],
+    ],
+  ],
+  [
+    142,
+    -18,
+    [
+      ["chimpanzees", 3.0, 3.7],
+      ["pheasants", 3.6, 1.4],
+      ["ruffed lemurs", 3.4, 1.3],
+      ["orang-utans", 3.1, 1.4],
+      ["macaques", 3.6, 4.2],
+      ["bald ibises", 2.8, 3.5],
+      ["woolly monkeys", 2.9, 1.2],
+      ["otters", 3.1, 1.3],
+    ],
+  ],
+  [
+    154.5,
+    -18,
+    [
+      ["minipigs", 2.6, 3.3],
+      ["nutrias", 2.8, 3.3],
+      ["squirrel monkeys", 2.6, 3.3],
+      ["ground hornbills", 3.3, 1.4],
+      ["ring-tailed lemurs", 2.2, 0.8],
+      ["muntjacs", 2.8, 1.3],
+      ["chickens", 1.9, 2.7],
+      ["keas", 1.9, 0.7],
+    ],
+  ],
+  [
+    167,
+    -18,
+    [
+      ["porcupines", 2.6, 1.1],
+      ["ursons", 2.4, 0.9],
+      ["rabbits", 1.7, 2.0],
+      ["meerkats", 1.4, 2.1],
+      ["guinea pigs", 1.4, 1.7],
+      ["frogs", 1.1, 0.2],
+      ["lizards", 2.2, 0.9],
+      ["eagle owl", 0.6, 0.6],
+    ],
   ],
 ];
 // The other groups in a third row, where the Transform tool put them (WGS84).
@@ -257,19 +369,19 @@ const ZOO_AT = {
   "gray herons": [47.577693, 7.580477],
   "great egrets": [47.577698, 7.580624],
   cormorants: [47.577697, 7.58073],
-  "white roe deer": [47.5777, 7.580852],
+  "albino roe deer": [47.5777, 7.580852],
 };
-const [ZOO_FROM, ZOO_ROW, GAP, LABEL_BEYOND, PLATE] = [40, 38, 3, 3.5, 7];
+const [GAP, LABEL_BEYOND, PLATE] = [3, 3.5, 7];
 const ZOO = Object.fromEntries(
-  ZOO_ROWS.flatMap((row, r) => {
+  ZOO_ROWS.flatMap(([from, middle, row]) => {
     const half = ([, out]) => Math.max(out, PLATE / 2);
     const width = row.reduce((sum, g) => sum + 2 * half(g), 0) + GAP * (row.length - 1);
-    let west = width / 2; // from the west end eastwards
+    let west = middle + width / 2; // from the west end eastwards
     return row.map((g) => {
       const [group, , south, east = 0] = g;
       const at = west - half(g);
       west -= 2 * half(g) + GAP;
-      return [group, [at - east, ZOO_FROM + r * ZOO_ROW, south + LABEL_BEYOND]];
+      return [group, [at - east, from, south + LABEL_BEYOND]];
     });
   }),
 );
@@ -280,7 +392,7 @@ let scenes = 0;
 const LABEL_AT = Object.fromEntries(
   PLACEMENTS.filter(({ label }) => label).map(({ label, at }) => [label, at]),
 );
-// Each label's city: its kind's or variant's places in the city ({ x, z }), for pins (src/main.js);
+// Each label's city: its kind's or variant's places in the city, for pins (src/main.js);
 // none for what keeps to no place.
 export const LABELS = [];
 function label(text, x, z, more) {
@@ -292,10 +404,10 @@ function label(text, x, z, more) {
 const APART = 30;
 const apart = (places) =>
   places.reduce(
-    (kept, { x, z }) =>
-      x === undefined || kept.some((k) => Math.hypot(k.x - x, k.z - z) < APART)
+    (kept, p) =>
+      p.x === undefined || kept.some((k) => Math.hypot(k.x - p.x, k.z - p.z) < APART)
         ? kept
-        : [...kept, { x, z }],
+        : [...kept, p],
     [],
   );
 // [x, z] d meters ahead of a place ({ x, z, heading }).
@@ -315,15 +427,15 @@ export function platesOf(id, name, places) {
   );
 }
 // A place's variant: what it has but where it is, its plate's -number among its kind's.
-export const variantOf = ({ x, z, heading, ...rest }) => JSON.stringify(rest);
-export function exhibitsOf(id, name, places) {
+export const variantOf = ({ x, z, heading, turn, scale, ...rest }) => JSON.stringify(rest);
+export function exhibitsOf(id, name, places, how = {}) {
   if (!OPEN) return [];
   if (id in IN_PLACE) {
     for (const p of places) label(`${id} ${name}`, ...ahead(p, IN_PLACE[id]));
     return [];
   }
   const keyed = places.map((place) => {
-    const { x, z, heading, ...rest } = place;
+    const { x, z, heading, turn, scale, ...rest } = place;
     return [variantOf(place), rest];
   });
   const variants = new Map(places.length ? keyed : [["{}", {}]]); // one, keeping to no place
@@ -335,27 +447,28 @@ export function exhibitsOf(id, name, places) {
     const text = `${number} ${named}`;
     const museum = { ...rest, museum: true };
     const fixed = AT[id]?.[k];
+    const settled = (at) => applyMoves(id, at, number, how);
     if (fixed || id.startsWith("V")) {
       const at = { ...museum, ...(fixed ?? spot(SPOTS.findIndex((_, s) => !taken.has(s)))) };
       label(text, ...ahead(at, AHEAD), more);
-      return at;
+      return settled(at);
     }
     if (rest.group in ZOO_AT) {
       const at = { ...point(...ZOO_AT[rest.group]), heading: SCENES.heading, ...museum };
       label(text, at.x, at.z, more); // where LABEL_AT has it
-      return at;
+      return settled(at);
     }
     const layout = LAYOUT[id] ?? ZOO[rest.group];
     if (!layout) {
       const at = place(SCENE_FROM + scenes++ * SCENE, SCENES_ROW, museum);
       label(text, at.x, at.z, more);
-      return at;
+      return settled(at);
     }
     const [west, south, below] = layout;
     const across = rest.group ? west : west - k * 18; // a kind's variants on eastwards
     const { x, z } = SCENES.at(across, south + below);
     label(text, x, z, more);
-    return { ...SCENES.at(across, south), heading: SCENES.heading, ...museum };
+    return settled({ ...SCENES.at(across, south), heading: SCENES.heading, ...museum });
   });
 }
 // A course through these scene [x, z] points round, back to the first, its corners rounded:

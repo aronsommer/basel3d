@@ -1,12 +1,12 @@
 // Where the pedestrians walk (src/walkers.js): `node tools/walks.mjs` writes public/walks.bin,
-// closed loops in BOX from the streets of data/osm.json (tools/osm.mjs), traced through a grid of
-// GRID meters (marching squares), so they never cross themselves or a street:
+// closed loops in BOX and PARKS from the streets of data/osm.json (tools/osm.mjs), traced through a
+// grid of GRID meters (marching squares), so they never cross themselves or a street:
 // - around each block, along the middle of its sidewalks: where the distance to the nearest
 //   street is half its width plus half a sidewalk, as the map draws them (tools/map.mjs), on a
 //   bridge INSET less, so they stay on its deck;
 // - along footways, paths (not sidewalks or crossings, which the loops above cover), pedestrian
 //   streets and squares on the ground or a bridge, AISLE meters either side of their middle, but not into the streets'
-//   sidewalks; those mostly along pedestrian streets and squares are busy.
+//   sidewalks; those mostly along pedestrian streets and squares are busy. In PARKS only these.
 // No aisle reaches into water (OSM water areas but bridges) or beside the passage under the
 // Mittlere Brücke (src/passage.js); lines running off the grid (MARGIN beyond BOX) and loops
 // enclosing less than SMALLEST or more than WETTEST of them on water, or more than HOUSED of them
@@ -14,7 +14,7 @@
 // building, they would walk unseen in its walls), or shorter than SHORTEST round (where they would
 // walk in circles, mostly in yards closed by houses), are left out. Each is simplified to within
 // SIMPLIFY meters, left out if it then crosses itself, and written as a Uint16 count of points
-// (plus BUSY for a busy one) and the points as Uint16 pairs (east, south) in 1/TREE_GRID m from the
+// (plus BUSY for a busy one, QUIET in a park) and the points as Uint16 pairs (east, south) in 1/TREE_GRID m from the
 // area's north-west corner; the last point leads back to the first.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -28,6 +28,67 @@ import { inPassage, passageEnds, passageLength, passageLocal } from "./passage.m
 // The inner city in LV95: Grossbasel, Kleinbasel up to the Messe, the Bahnhof SBB.
 const BOX = { e0: 2610200, e1: 2612600, n0: 1266400, n1: 1268800 };
 const MARGIN = 200; // meters
+// The Zoo Basel and the Tierpark Lange Erlen, their edges (WGS84).
+const PARKS = [
+  [
+    [47.54944, 7.58099],
+    [47.54933, 7.5819],
+    [47.54905, 7.58222],
+    [47.54869, 7.58272],
+    [47.54843, 7.58241],
+    [47.54789, 7.58145],
+    [47.54736, 7.58052],
+    [47.5468, 7.57966],
+    [47.54645, 7.57905],
+    [47.54598, 7.57833],
+    [47.54581, 7.5782],
+    [47.54541, 7.5779],
+    [47.54543, 7.57816],
+    [47.54463, 7.57794],
+    [47.54432, 7.57765],
+    [47.54428, 7.57707],
+    [47.54438, 7.57636],
+    [47.54513, 7.57649],
+    [47.54527, 7.57665],
+    [47.5454, 7.57777],
+    [47.54556, 7.5777],
+    [47.54542, 7.57678],
+    [47.54553, 7.57658],
+    [47.54601, 7.57635],
+    [47.54605, 7.57565],
+    [47.54644, 7.57571],
+    [47.54743, 7.57646],
+    [47.54767, 7.57682],
+    [47.54805, 7.57786],
+    [47.54819, 7.57821],
+    [47.54844, 7.57891],
+    [47.54877, 7.58018],
+    [47.549, 7.58056],
+    [47.54934, 7.58088],
+  ],
+  [
+    [47.57323, 7.60543],
+    [47.57334, 7.60505],
+    [47.5735, 7.60507],
+    [47.57367, 7.60547],
+    [47.57395, 7.60593],
+    [47.57408, 7.60587],
+    [47.57454, 7.60631],
+    [47.5747, 7.60707],
+    [47.5749, 7.60699],
+    [47.575, 7.60801],
+    [47.57516, 7.60983],
+    [47.57536, 7.61162],
+    [47.57498, 7.61153],
+    [47.57439, 7.61114],
+    [47.57389, 7.61059],
+    [47.57356, 7.61],
+    [47.5732, 7.60879],
+    [47.57305, 7.60786],
+    [47.57303, 7.60691],
+  ],
+].map((edge) => edge.map(([lat, lon]) => toLV95({ lat, lon })));
+const PARK_MARGIN = 10; // meters
 const GRID = 2; // meters
 const AISLE = 1.5; // meters
 const INSET = 2; // meters
@@ -36,7 +97,7 @@ const SIMPLIFY = 0.5; // meters
 const WETTEST = 0.02; // share of a loop on water at most
 const HOUSED = 0.5; // share of a loop in buildings at most
 const SHORTEST = 100; // meters round
-const BUSY = 0x8000;
+const [BUSY, QUIET] = [0x8000, 0x4000];
 const STREETS = [
   "motorway",
   "trunk",
@@ -112,106 +173,138 @@ function nearest(bins, e, n) {
   return near;
 }
 
-const [e0, n0] = [BOX.e0 - MARGIN, BOX.n0 - MARGIN];
-const w = Math.ceil((BOX.e1 - BOX.e0 + 2 * MARGIN) / GRID) + 1;
-const h = Math.ceil((BOX.n1 - BOX.n0 + 2 * MARGIN) / GRID) + 1;
-// Per grid point, whether it is on water (OSM water areas, each filled even-odd by rows) and not
-// on a bridge.
-const wet = new Uint8Array(w * h);
-for (const { type, tags = {}, geometry, members } of osm) {
-  if (tags.natural !== "water" && tags.waterway !== "riverbank") continue;
-  const lines = type === "relation" ? members.map((m) => m.geometry ?? []) : [geometry ?? []];
-  const rows = new Map(); // row → where the rings cross it, in grid steps east
-  for (const line of lines) {
-    const points = line.filter(Boolean).map(toLV95);
-    for (let k = 1; k < points.length; k++) {
-      const [[ae, an], [be, bn]] = [points[k - 1], points[k]];
-      const [ja, jb] = [(an - n0) / GRID, (bn - n0) / GRID];
-      for (let j = Math.max(0, Math.ceil(Math.min(ja, jb))); j < Math.min(h, Math.max(ja, jb)); j++)
-        (rows.get(j) ?? rows.set(j, []).get(j)).push(
-          (ae + ((j - ja) / (jb - ja)) * (be - ae) - e0) / GRID,
-        );
-    }
-  }
-  for (const [j, xs] of rows) {
-    xs.sort((a, b) => a - b);
-    for (let k = 1; k < xs.length; k += 2)
-      for (let i = Math.max(0, Math.ceil(xs[k - 1])); i <= Math.min(w - 1, xs[k]); i++)
-        wet[j * w + i] = 1;
-  }
-}
-// Beside the passage under the Mittlere Brücke (src/passage.js), towards the Rhine, as water: below
-// the bridge only the passage is walked there.
-for (let j = 0; j < h; j++)
-  for (let i = 0; i < w; i++) {
-    const [t, river] = passageLocal(e0 + i * GRID, n0 + j * GRID);
-    if (t >= 0 && t <= passageLength && river > PASSAGE.width / 2 && river <= PASSAGE.reach)
-      wet[j * w + i] = 1;
-  }
-for (let j = 0; j < h; j++)
-  for (let i = 0; i < w; i++)
-    if (wet[j * w + i] && nearest(bridges, e0 + i * GRID, n0 + j * GRID) < 0) wet[j * w + i] = 0;
-
-// The grid: per point how far it is off the streets' sidewalk middles (positive in the blocks) and
-// how far inside an aisle on land (positive there, but only in the blocks).
-const blocks = new Float32Array(w * h);
-const aisle = new Float32Array(w * h);
-for (let j = 0; j < h; j++)
-  for (let i = 0; i < w; i++) {
-    const [e, n] = [e0 + i * GRID, n0 + j * GRID];
-    const off = Math.min(nearest(streets, e, n), BIN);
-    blocks[j * w + i] = off;
-    const inside = -Math.min(nearest(pedestrian, e, n), nearest(ways, e, n));
-    aisle[j * w + i] = wet[j * w + i] ? -1 : Math.min(inside, off);
-  }
-
-// The loops where a field is 0, anticlockwise around where it is positive: in each cell, from
-// where it is left to where it is entered next, anticlockwise, so saddles part. Lines running off
-// the grid are left out.
-const CORNERS = [
-  [0, 0],
-  [1, 0],
-  [1, 1],
-  [0, 1],
-];
-function contours(field) {
-  const value = (i, j) => field[j * w + i];
-  // The key and point of the cell's edge from corner k to k + 1.
-  const edge = (i, j, k) => {
-    const [[ai, aj], [bi, bj]] = [CORNERS[k], CORNERS[(k + 1) % 4]];
-    const [si, sj] = [i + Math.min(ai, bi), j + Math.min(aj, bj)];
-    const [di, dj] = [+(ai !== bi), +(aj !== bj)];
-    const [a, b] = [value(si, sj), value(si + di, sj + dj)];
-    const t = a / (a - b);
-    return { key: `${si},${sj},${di}`, at: [e0 + (si + t * di) * GRID, n0 + (sj + t * dj) * GRID] };
-  };
-  const after = new Map(); // edge key → the next one's along the loop
-  const points = new Map(); // edge key → point
-  for (let j = 0; j < h - 1; j++)
-    for (let i = 0; i < w - 1; i++) {
-      const inside = CORNERS.map(([di, dj]) => value(i + di, j + dj) > 0);
-      for (let k = 0; k < 4; k++) {
-        if (!inside[k] || inside[(k + 1) % 4]) continue; // not left here
-        let m = (k + 1) % 4;
-        while (inside[m] || !inside[(m + 1) % 4]) m = (m + 1) % 4; // entered here
-        const [out, back] = [edge(i, j, k), edge(i, j, m)];
-        after.set(out.key, back.key);
-        points.set(out.key, out.at).set(back.key, back.at);
+// Whether a point lies within an edge.
+const within = (edge, [e, n]) =>
+  edge.reduce((inside, [ae, an], i) => {
+    const [be, bn] = edge.at(i - 1);
+    return an > n !== bn > n && e < ae + ((n - an) / (bn - an)) * (be - ae) ? !inside : inside;
+  }, false);
+// The kept loops round the blocks and along the ways of a box with a margin round it, or of a park.
+function traced(BOX, margin, park) {
+  const [e0, n0] = [BOX.e0 - margin, BOX.n0 - margin];
+  const w = Math.ceil((BOX.e1 - BOX.e0 + 2 * margin) / GRID) + 1;
+  const h = Math.ceil((BOX.n1 - BOX.n0 + 2 * margin) / GRID) + 1;
+  // Per grid point, whether it is on water (OSM water areas, each filled even-odd by rows) and not
+  // on a bridge.
+  const wet = new Uint8Array(w * h);
+  for (const { type, tags = {}, geometry, members } of osm) {
+    if (tags.natural !== "water" && tags.waterway !== "riverbank") continue;
+    const lines = type === "relation" ? members.map((m) => m.geometry ?? []) : [geometry ?? []];
+    const rows = new Map(); // row → where the rings cross it, in grid steps east
+    for (const line of lines) {
+      const points = line.filter(Boolean).map(toLV95);
+      for (let k = 1; k < points.length; k++) {
+        const [[ae, an], [be, bn]] = [points[k - 1], points[k]];
+        const [ja, jb] = [(an - n0) / GRID, (bn - n0) / GRID];
+        for (
+          let j = Math.max(0, Math.ceil(Math.min(ja, jb)));
+          j < Math.min(h, Math.max(ja, jb));
+          j++
+        )
+          (rows.get(j) ?? rows.set(j, []).get(j)).push(
+            (ae + ((j - ja) / (jb - ja)) * (be - ae) - e0) / GRID,
+          );
       }
     }
-  const loops = [];
-  for (const start of after.keys()) {
-    if (!points.has(start)) continue;
-    const loop = [];
-    let key = start;
-    do {
-      loop.push(points.get(key));
-      points.delete(key);
-      key = after.get(key);
-    } while (points.has(key));
-    if (key === start) loops.push(loop); // else a piece of a line running off the grid
+    for (const [j, xs] of rows) {
+      xs.sort((a, b) => a - b);
+      for (let k = 1; k < xs.length; k += 2)
+        for (let i = Math.max(0, Math.ceil(xs[k - 1])); i <= Math.min(w - 1, xs[k]); i++)
+          wet[j * w + i] = 1;
+    }
   }
-  return loops;
+  // Beside the passage under the Mittlere Brücke (src/passage.js), towards the Rhine, as water: below
+  // the bridge only the passage is walked there.
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const [t, river] = passageLocal(e0 + i * GRID, n0 + j * GRID);
+      if (t >= 0 && t <= passageLength && river > PASSAGE.width / 2 && river <= PASSAGE.reach)
+        wet[j * w + i] = 1;
+    }
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++)
+      if (wet[j * w + i] && nearest(bridges, e0 + i * GRID, n0 + j * GRID) < 0) wet[j * w + i] = 0;
+
+  // The grid: per point how far it is off the streets' sidewalk middles (positive in the blocks) and
+  // how far inside an aisle on land (positive there, but only in the blocks).
+  const blocks = new Float32Array(w * h);
+  const aisle = new Float32Array(w * h);
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const [e, n] = [e0 + i * GRID, n0 + j * GRID];
+      const off = Math.min(nearest(streets, e, n), BIN);
+      blocks[j * w + i] = off;
+      const inside = -Math.min(nearest(pedestrian, e, n), nearest(ways, e, n));
+      const there = park ? within(park, [e, n]) : !PARKS.some((edge) => within(edge, [e, n]));
+      aisle[j * w + i] = wet[j * w + i] || !there ? -1 : Math.min(inside, off);
+    }
+
+  // The loops where a field is 0, anticlockwise around where it is positive: in each cell, from
+  // where it is left to where it is entered next, anticlockwise, so saddles part. Lines running off
+  // the grid are left out.
+  const CORNERS = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ];
+  function contours(field) {
+    const value = (i, j) => field[j * w + i];
+    // The key and point of the cell's edge from corner k to k + 1.
+    const edge = (i, j, k) => {
+      const [[ai, aj], [bi, bj]] = [CORNERS[k], CORNERS[(k + 1) % 4]];
+      const [si, sj] = [i + Math.min(ai, bi), j + Math.min(aj, bj)];
+      const [di, dj] = [+(ai !== bi), +(aj !== bj)];
+      const [a, b] = [value(si, sj), value(si + di, sj + dj)];
+      const t = a / (a - b);
+      return {
+        key: `${si},${sj},${di}`,
+        at: [e0 + (si + t * di) * GRID, n0 + (sj + t * dj) * GRID],
+      };
+    };
+    const after = new Map(); // edge key → the next one's along the loop
+    const points = new Map(); // edge key → point
+    for (let j = 0; j < h - 1; j++)
+      for (let i = 0; i < w - 1; i++) {
+        const inside = CORNERS.map(([di, dj]) => value(i + di, j + dj) > 0);
+        for (let k = 0; k < 4; k++) {
+          if (!inside[k] || inside[(k + 1) % 4]) continue; // not left here
+          let m = (k + 1) % 4;
+          while (inside[m] || !inside[(m + 1) % 4]) m = (m + 1) % 4; // entered here
+          const [out, back] = [edge(i, j, k), edge(i, j, m)];
+          after.set(out.key, back.key);
+          points.set(out.key, out.at).set(back.key, back.at);
+        }
+      }
+    const loops = [];
+    for (const start of after.keys()) {
+      if (!points.has(start)) continue;
+      const loop = [];
+      let key = start;
+      do {
+        loop.push(points.get(key));
+        points.delete(key);
+        key = after.get(key);
+      } while (points.has(key));
+      if (key === start) loops.push(loop); // else a piece of a line running off the grid
+    }
+    return loops;
+  }
+
+  // Its share of points on water (sidewalks of streets along a bank), checked at the grid point
+  // nearest each.
+  const onWater = (points) =>
+    points.filter(([e, n]) => wet[Math.round((n - n0) / GRID) * w + Math.round((e - e0) / GRID)])
+      .length / points.length;
+  const kept = (loops) =>
+    loops.filter(
+      (points) =>
+        Math.abs(area(points)) > SMALLEST &&
+        onWater(points) < WETTEST &&
+        length(points) >= SHORTEST &&
+        housed(points) <= HOUSED,
+    );
+  return park ? [[], kept(contours(aisle))] : [kept(contours(blocks)), kept(contours(aisle))];
 }
 
 const area = (points) =>
@@ -248,19 +341,14 @@ const tangled = (points) =>
     ),
   );
 // A loop as written: in steps of the area's grid, without repeated points; at least three.
-function written(points, busy) {
+function written(points, kind = 0) {
   const steps = simplified([...points, points[0]])
     .slice(0, -1)
     .map(([e, n]) => [Math.round((e - E_MIN) * TREE_GRID), Math.round((N_MAX - n) * TREE_GRID)])
     .filter(([x, z], i, all) => x !== all.at(i - 1)[0] || z !== all.at(i - 1)[1]);
   if (steps.length < 3 || tangled(steps)) return [];
-  return [steps.length + (busy ? BUSY : 0), ...steps.flat()];
+  return [steps.length + kind, ...steps.flat()];
 }
-// Its share of points on water (sidewalks of streets along a bank), checked at the grid point
-// nearest each.
-const onWater = (points) =>
-  points.filter(([e, n]) => wet[Math.round((n - n0) / GRID) * w + Math.round((e - e0) / GRID)])
-    .length / points.length;
 // The buildings' roofs, each triangle seen from above ([e, n] thrice) under the keys of the ROOF
 // meter squares it reaches into; a loop's share of points under one.
 const ROOF = 20;
@@ -302,14 +390,6 @@ const length = (points) =>
   points.reduce(
     (sum, [e, n], i) => sum + Math.hypot(e - points.at(i - 1)[0], n - points.at(i - 1)[1]),
     0,
-  );
-const kept = (loops) =>
-  loops.filter(
-    (points) =>
-      Math.abs(area(points)) > SMALLEST &&
-      onWater(points) < WETTEST &&
-      length(points) >= SHORTEST &&
-      housed(points) <= HOUSED,
   );
 // Busy: most of its points nearer pedestrian streets than other ways.
 const busy = (points) =>
@@ -363,12 +443,27 @@ function cut(points) {
     .filter((piece) => piece.length > 2)
     .map((piece) => [...piece, ...piece.slice(1, -1).reverse()]);
 }
-const [sidewalks, aisles] = [kept(contours(blocks)), kept(contours(aisle))].map((loops) =>
-  loops.flatMap(cut),
-);
+const areas = [
+  traced(BOX, MARGIN),
+  ...PARKS.map((park) => {
+    const [es, ns] = [0, 1].map((k) => park.map((p) => p[k]));
+    const box = {
+      e0: Math.min(...es),
+      e1: Math.max(...es),
+      n0: Math.min(...ns),
+      n1: Math.max(...ns),
+    };
+    return traced(box, PARK_MARGIN, park);
+  }),
+];
+const [sidewalks, aisles] = areas[0].map((loops) => loops.flatMap(cut));
+const parks = areas.slice(1).flat(2);
 const data = [
-  ...sidewalks.flatMap((points) => written(points, false)),
-  ...aisles.flatMap((points) => written(points, busy(points))),
+  ...sidewalks.flatMap((points) => written(points)),
+  ...aisles.flatMap((points) => written(points, busy(points) ? BUSY : 0)),
+  ...parks.flatMap((points) => written(points, QUIET)),
 ];
 writeFileSync(join(PUBLIC, "walks.bin"), new Uint16Array(data));
-console.log(`${sidewalks.length} + ${aisles.length} loops, ${data.length * 2} bytes`);
+console.log(
+  `${sidewalks.length} + ${aisles.length} + ${parks.length} loops, ${data.length * 2} bytes`,
+);

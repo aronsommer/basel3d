@@ -1,44 +1,15 @@
-// Zoo animals, low-poly and BIG times their size so they are seen well, each kind in a group
-// around its place: giraffes nodding, elephants swinging their trunks, zebras grazing, rhinos
-// nodding, a parade of penguins waddling round in a ring; in the water hippos opening their mouths
-// wide and seals swimming round in a ring, flamingos (some on one leg) bobbing their heads beside
-// the hippos and amid the seals;
-// a crocodile opening its jaws slowly; wild boars and their striped piglets rooting, foxes and a
-// wildcat looking round; red deer (a stag with antlers) grazing, chamois looking round; swans with
-// cygnets, mallards and geese swimming round in rings, goats grazing, small monkeys hopping about
-// and a lynx looking round, donkeys grazing, wolves looking round or howling, wisents (a calf among them)
-// grazing; gray herons and a great egret striking down, cormorants looking round (one drying its
-// wings), a white roe deer grazing. Apart from them, swans at given
-// places pecking now and then (createSwans). All flee from traffic as people do (src/people.js),
-// the zoo's swinging their legs as they go, herons, egrets and cormorants flying.
+// The zoos' animals, low-poly and BIG times their size so they are seen well, each kind in a group
+// around its place (more kinds: src/zookinds.js). Apart from them, swans at given places pecking
+// now and then (createSwans). All flee from traffic as people do (src/people.js), on their legs,
+// what flies flying.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { part } from "./parts.js";
 import { createFlight } from "./people.js";
+import { MORE_KINDS } from "./zookinds.js";
+import { BLACK, ORANGE, WHITE, box, eyes, legs, mark, tail } from "./zooparts.js";
 
 const BIG = 2;
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-// Parts marked with how they move (stride, drawn by createZoo): a leg [way, y, z, 0] swings about
-// its hip at y, z, way ±1 (the diagonal pairs together), ±3 if tucked up into its hip while the
-// animal is in the water at its place; a tail [2, y, z, axis] wags sideways about its base at y,
-// z, axis the radians its turning axis is tilted from straight up towards ahead; a folded wing
-// [±4, y, x, spread] beats about its shoulder at y, ±x, flying turned out spread radians and drawn
-// out SPAN times, so also at rest if ±5.
-const mark = (stride, ...parts) => parts.map((p) => ((p.userData.stride = stride), p));
-// Legs w thick and h long, from y at up to their hips, x either side and (four) z ahead and
-// behind, or (two, z 0) under the middle; tucked up in the water if tucked. Each reaches w / 2
-// above its hip into the body, so its top stays in it as it swings.
-const legs = (w, h, x, z, color, { at = 0, tucked = false } = {}) =>
-  (z ? [-1, 1] : [1]).flatMap((sz) =>
-    [-1, 1].flatMap((sx) =>
-      mark(
-        [sx * sz * (tucked ? 3 : 1), at + h, sz * z, 0],
-        part(box(w, h + w / 2, w), color, [sx * x, at + (h + w / 2) / 2, sz * z]),
-      ),
-    ),
-  );
-// A tail of these parts, from its base at y, z (where it meets the body) out to its end.
-const tail = ([y, z], [ey, ez], ...parts) => mark([2, y, z, Math.atan2(ey - y, z - ez)], ...parts);
 // A part with its stride as an attribute, none if it does not move.
 const strode = (g) =>
   g.setAttribute(
@@ -51,9 +22,6 @@ const strode = (g) =>
       4,
     ),
   );
-const BLACK = 0x161616;
-const WHITE = 0xf2f2f0;
-const ORANGE = 0xf08a1c;
 const PINK = 0xf28fb0;
 const GIRAFFE = 0xd9a441;
 const PATCH = 0x8a5a2b;
@@ -78,9 +46,6 @@ const WOLF = 0x7a7670;
 const WISENT = 0x4a3324;
 const SHAG = 0x33231a;
 const CORMORANT = 0x1e221f;
-// Two eyes, w wide and high and d deep, x to each side of the middle, at y, z.
-const eyes = (w, d, x, y, z, color = BLACK) =>
-  [-1, 1].map((s) => part(box(w, w, d), color, [s * x, y, z]));
 
 // The kinds, facing +z: body, what stays still; swing, what turns about x (or axis) at pivot (rest + amount ·
 // sin(speed · seconds) radians); ring: meters round their place they go on at pace meters a second,
@@ -132,7 +97,7 @@ const wolfHead = mergeGeometries([
   part(box(0.22, 0.3, 0.25).translate(0, 0.12, 0).rotateX(0.3), WOLF, [0, 0, 0]), // neck
   part(box(0.24, 0.22, 0.28), WOLF, [0, 0.2, 0.12]), // head
   part(box(0.12, 0.1, 0.22), 0xc8c0b0, [0, 0.15, 0.34]), // snout
-  part(box(0.05, 0.04, 0.03), BLACK, [0, 0.18, 0.46]), // nose
+  part(box(0.05, 0.04, 0.03), BLACK, [0, 0.174, 0.46]), // nose
   ...[-1, 1].map((x) => part(new THREE.ConeGeometry(0.05, 0.13, 4), WOLF, [x * 0.08, 0.37, 0.05])), // ears
   ...eyes(0.03, 0.02, 0.07, 0.25, 0.26, 0xd8b030),
 ]);
@@ -289,7 +254,7 @@ export const KINDS = {
     body: [
       part(box(0.5, 0.55, 1.1), DONKEY, [0, 0.85, 0]),
       part(box(0.08, 0.03, 1), 0x3a3430, [0, 1.13, 0]), // stripe on its back
-      part(box(0.45, 0.08, 0.9), PALE, [0, 0.58, 0]), // belly
+      part(box(0.45, 0.08, 0.88), PALE, [0, 0.58, 0]), // belly
       ...legs(0.1, 0.6, 0.16, 0.4, DONKEY),
       ...tail(
         [1, -0.57],
@@ -319,10 +284,10 @@ export const KINDS = {
     body: [part(box(0.4, 0.5, 1), CHAMOIS, [0, 0.85, 0]), ...legs(0.08, 0.6, 0.13, 0.38, CHAMOIS)],
     swing: {
       geometry: mergeGeometries([
-        part(box(0.18, 0.4, 0.22).translate(0, 0.2, 0).rotateX(0.3), CHAMOIS, [0, 0, 0]), // neck
+        part(box(0.17, 0.4, 0.22).translate(0, 0.2, 0).rotateX(0.3), CHAMOIS, [0, 0, 0]), // neck
         part(box(0.18, 0.2, 0.32), 0xe6dccb, [0, 0.42, 0.22]), // face
         ...[-1, 1].map((x) => part(box(0.02, 0.08, 0.3), BLACK, [x * 0.095, 0.44, 0.22])), // stripes
-        ...eyes(0.04, 0.04, 0.095, 0.5, 0.3), // above the stripes
+        ...eyes(0.04, 0.04, 0.095, 0.494, 0.3), // above the stripes
         ...[-1, 1].flatMap((x) => [
           part(box(0.03, 0.18, 0.03), BLACK, [x * 0.05, 0.6, 0.18]), // horn
           part(box(0.03, 0.03, 0.08), BLACK, [x * 0.05, 0.68, 0.13]), // its hook
@@ -387,9 +352,9 @@ export const KINDS = {
     swing: {
       geometry: mergeGeometries([
         part(box(0.3, 0.8, 0.35).translate(0, 0.4, 0).rotateX(0.5), WHITE, [0, 0, 0]), // neck
-        part(box(0.08, 0.8, 0.12).translate(0, 0.4, -0.2).rotateX(0.5), BLACK, [0, 0, 0]), // mane
+        part(box(0.08, 0.78, 0.12).translate(0, 0.4, -0.2).rotateX(0.5), BLACK, [0, 0, 0]), // mane
         part(box(0.28, 0.3, 0.6), WHITE, [0, 0.75, 0.6]), // head
-        part(box(0.29, 0.2, 0.15), BLACK, [0, 0.7, 0.88]), // muzzle
+        part(box(0.29, 0.21, 0.15), BLACK, [0, 0.7, 0.88]), // muzzle
         ...eyes(0.05, 0.05, 0.145, 0.83, 0.6),
       ]),
       pivot: [0, 1.2, 0.7],
@@ -447,14 +412,14 @@ export const KINDS = {
       part(box(1.6, 1.3, 2.8), HIPPO, [0, -0.3, 0]),
       part(box(1, 0.3, 1), HIPPO, [0, -0.15, 1.75]), // lower jaw
       part(box(0.9, 0.05, 0.9), 0xd77a8a, [0, 0.02, 1.75]), // mouth
-      ...[-1, 1].map((x) => part(box(0.1, 0.2, 0.1), WHITE, [x * 0.35, 0.12, 2.15])), // teeth
+      ...[-1, 1].map((x) => part(box(0.1, 0.2, 0.1), WHITE, [x * 0.35, 0.12, 2.14])), // teeth
       ...legs(0.4, 0.5, 0.5, 0.9, HIPPO, { at: -1.45, tucked: true }),
     ],
     swing: {
       geometry: mergeGeometries([
         part(box(1.1, 0.5, 1.1), HIPPO, [0, 0.25, 0.55]), // upper jaw
         ...eyes(0.15, 0.15, 0.35, 0.55, 0.2),
-        ...[-1, 1].map((x) => part(box(0.12, 0.15, 0.06), HIPPO, [x * 0.4, 0.55, -0.05])), // ears
+        ...[-1, 1].map((x) => part(box(0.12, 0.15, 0.06), HIPPO, [x * 0.4, 0.55, 0.02])), // ears
       ]),
       pivot: [0, 0.05, 1.2],
       rest: -0.35,
@@ -487,13 +452,13 @@ export const KINDS = {
   fox: {
     body: [
       part(box(0.3, 0.3, 0.7), FOX, [0, 0.4, 0]),
-      part(box(0.25, 0.2, 0.1), WHITE, [0, 0.35, 0.33]), // chest
+      part(box(0.25, 0.2, 0.1), WHITE, [0, 0.355, 0.33]), // chest
       ...legs(0.07, 0.27, 0.1, 0.25, 0x2a1d14),
       ...tail(
         [0.41, -0.34],
         [0.23, -0.94],
         part(box(0.16, 0.16, 0.55).rotateX(-0.3), FOX, [0, 0.33, -0.6]), // tail
-        part(box(0.17, 0.17, 0.12).rotateX(-0.3), WHITE, [0, 0.25, -0.88]), // its tip
+        part(box(0.18, 0.18, 0.12).rotateX(-0.3), WHITE, [0, 0.25, -0.88]), // its tip
       ),
     ],
     swing: {
@@ -577,14 +542,14 @@ export const KINDS = {
   wisent: {
     body: [
       part(box(0.8, 0.85, 1.3), WISENT, [0, 1.15, -0.45]),
-      part(box(1, 1.25, 1), SHAG, [0, 1.35, 0.6]), // shaggy forequarters
+      part(box(1, 1.23, 1), SHAG, [0, 1.35, 0.6]), // shaggy forequarters
       part(box(0.7, 0.3, 0.8), SHAG, [0, 2.05, 0.45]), // hump
       ...legs(0.2, 0.8, 0.28, 0.75, WISENT),
       ...tail(
         [1.45, -1.13],
         [0.725, -1.13],
         part(box(0.06, 0.6, 0.06), WISENT, [0, 1.15, -1.13]), // tail
-        part(box(0.1, 0.15, 0.1), SHAG, [0, 0.8, -1.13]), // its tuft
+        part(box(0.1, 0.15, 0.1), SHAG, [0, 0.79, -1.13]), // its tuft
       ),
     ],
     swing: {
@@ -598,7 +563,7 @@ export const KINDS = {
         ]),
         ...eyes(0.07, 0.05, 0.3, -0.02, 0.5),
       ]),
-      pivot: [0, 1.35, 1.1],
+      pivot: [0, 1.35, 1.04],
       rest: 0.45,
       amount: 0.45, // grazing, then looking up
       speed: 0.35,
@@ -610,10 +575,10 @@ export const KINDS = {
       part(box(0.4, 0.4, 0.45), SEAL, [0, 0.2, 0.95]), // head
       part(box(0.12, 0.1, 0.1), BLACK, [0, 0.2, 1.2]), // nose
       ...eyes(0.07, 0.04, 0.1, 0.3, 1.18), // ahead
-      part(box(0.6, 0.06, 0.3), 0x5a5550, [0, -0.05, -0.9]), // hind flippers
+      part(box(0.62, 0.06, 0.3), 0x5a5550, [0, -0.05, -0.9]), // hind flippers
       ...legs(0.12, 0.25, 0.2, 0.5, SEAL, { at: -0.6, tucked: true }),
     ],
-    ring: 4,
+    ring: 2.4,
     pace: 1.2,
     swims: true,
     lift: 0.3,
@@ -645,8 +610,8 @@ KINDS.drake.body.push(part(box(0.125, 0.03, 0.125), WHITE, [0, 0.13, 0.2])); // 
 KINDS.duck = bird(0x7a5c3c, 0x7a5c3c, ORANGE, 1);
 KINDS.goose = bird(0x8c8c84, 0x8c8c84, ORANGE, 1.7);
 // A heron on its long legs, its neck neck long, striking down now and then; a black stripe over
-// its eye trailing a plume if crested.
-const heron = (body, wing, leg, neck, crested) => {
+// its eye trailing a plume if crested; its beak's, neck's and head's colors.
+const heron = (body, wing, leg, neck, crested, beak = 0xd8b030, nape = WHITE, face = nape) => {
   const [y, z] = [neck * Math.cos(0.25), neck * Math.sin(0.25)]; // the neck's top
   return {
     body: [
@@ -663,11 +628,11 @@ const heron = (body, wing, leg, neck, crested) => {
           box(0.06, neck + 0.06, 0.06)
             .translate(0, neck / 2, 0)
             .rotateX(0.25),
-          WHITE,
+          nape,
           [0, 0, 0],
         ),
-        part(box(0.07, 0.08, 0.16), WHITE, [0, y, z + 0.04]), // head
-        part(box(0.03, 0.03, 0.2), 0xd8b030, [0, y - 0.01, z + 0.21]), // beak
+        part(box(0.07, 0.08, 0.16), face, [0, y, z + 0.04]), // head
+        part(box(0.03, 0.03, 0.2), beak, [0, y - 0.01, z + 0.21]), // beak
         ...eyes(0.02, 0.02, 0.037, y + 0.015, z + 0.07, 0xd8c030),
         ...(crested
           ? [
@@ -686,6 +651,8 @@ const heron = (body, wing, leg, neck, crested) => {
 };
 KINDS.heron = heron(0x9aa0a6, 0x6f757c, 0xb09a58, 0.42, true); // gray heron
 KINDS.egret = heron(WHITE, 0xe2e2de, BLACK, 0.55, false); // great egret
+KINDS.stork = heron(WHITE, BLACK, 0xc8321e, 0.42, false, 0xc8321e);
+KINDS.ibis = heron(0x1e2424, 0x243a34, 0xa85a4a, 0.3, false, 0xb8402c, 0x1e2424, 0xc86a54); // northern bald ibis
 // Cormorants standing upright on their short legs, looking round, one drying its wings spread as
 // they are in flight.
 const cormorant = (drying) => ({
@@ -704,7 +671,7 @@ const cormorant = (drying) => ({
     geometry: mergeGeometries([
       part(box(0.07, 0.18, 0.07).translate(0, 0.08, 0), CORMORANT, [0, 0, 0]), // neck
       part(box(0.09, 0.09, 0.15), CORMORANT, [0, 0.18, 0.04]), // head
-      part(box(0.095, 0.04, 0.06), WHITE, [0, 0.15, 0.03]), // cheeks
+      part(box(0.095, 0.04, 0.06), WHITE, [0, 0.147, 0.03]), // cheeks
       part(box(0.05, 0.04, 0.06), 0xd8a040, [0, 0.14, 0.09]), // throat
       part(box(0.03, 0.03, 0.12), 0x3a3a38, [0, 0.17, 0.17]), // beak
       part(box(0.03, 0.03, 0.03), 0x3a3a38, [0, 0.15, 0.22]), // its hook
@@ -719,8 +686,8 @@ const cormorant = (drying) => ({
 });
 KINDS.cormorant = cormorant(false);
 KINDS.cormorantDrying = cormorant(true);
-// A white roe deer with red eyes and a pink nose, grazing.
-KINDS.whiteRoe = {
+// An albino roebuck: red eyes, pink nose and ears, small antlers.
+KINDS.albinoRoe = {
   body: [part(box(0.36, 0.42, 0.95), WHITE, [0, 0.85, 0]), ...legs(0.07, 0.68, 0.12, 0.34, WHITE)],
   swing: {
     ...deerSwing,
@@ -730,7 +697,12 @@ KINDS.whiteRoe = {
       part(box(0.17, 0.17, 0.3), WHITE, [0, 0.45, 0.22]), // head
       part(box(0.1, 0.08, 0.07), 0xe8a0a8, [0, 0.42, 0.39]), // muzzle
       ...eyes(0.04, 0.04, 0.088, 0.49, 0.28, 0xd02020),
-      ...[-1, 1].map((x) => part(box(0.1, 0.05, 0.08), WHITE, [x * 0.11, 0.56, 0.12])), // ears
+      ...[-1, 1].flatMap((x) => [
+        part(box(0.08, 0.2, 0.05).rotateZ(-x * 0.45), WHITE, [x * 0.11, 0.6, 0.1]), // ear
+        part(box(0.05, 0.15, 0.02).rotateZ(-x * 0.45), 0xe8a0a8, [x * 0.11, 0.6, 0.13]),
+        part(box(0.025, 0.2, 0.025), ANTLER, [x * 0.045, 0.62, 0.16]),
+        part(box(0.02, 0.02, 0.08), ANTLER, [x * 0.045, 0.64, 0.2]), // its tine
+      ]),
     ]),
   },
 };
@@ -742,11 +714,39 @@ KINDS.piglet = {
     ...[0.55, 0.7, 0.85].map((y) => part(box(0.62, 0.05, 1.1), 0xb89a6a, [0, y, 0])),
   ],
 };
+// King penguins: gray backs, orange beside their heads and on their chests.
+KINDS.kingPenguin = {
+  ...KINDS.penguin,
+  ring: 1.5,
+  body: [
+    ...KINDS.penguin.body,
+    part(box(0.36, 0.6, 0.03), 0x6a727a, [0, 0.45, -0.18]),
+    part(box(0.29, 0.12, 0.12), ORANGE, [0, 0.9, -0.03]),
+    part(box(0.2, 0.1, 0.06), 0xf0b040, [0, 0.68, 0.18]),
+  ],
+};
+Object.assign(KINDS, MORE_KINDS);
 // Each kind's parts with their strides, and where its tucked legs' feet are (foot, y; 0 if none).
 for (const kind of Object.values(KINDS)) {
   const tucked = kind.body.filter((g) => Math.abs(g.userData.stride?.[0]) === 3);
   kind.foot = Math.min(0, ...tucked.map((g) => (g.computeBoundingBox(), g.boundingBox.min.y)));
   kind.body = mergeGeometries(kind.body.map(strode));
+  // How far it reaches from its middle, and up, its head too.
+  const shapes = [[kind.body, [0, 0, 0]]];
+  if (kind.swing) shapes.push([kind.swing.geometry, kind.swing.pivot]);
+  kind.tall = Math.max(
+    ...shapes.map(([g, [, py]]) => (g.computeBoundingBox(), py + g.boundingBox.max.y)),
+  );
+  kind.reach = Math.max(
+    ...shapes.flatMap(
+      ([
+        {
+          boundingBox: { min, max },
+        },
+        [px, , pz],
+      ]) => [-px - min.x, px + max.x, -pz - min.z, pz + max.z],
+    ),
+  );
 }
 // Legs swing up to SWING radians, by SPEED times a body's speed (its sizes a second); their gait
 // goes on STEP radians per size gone, eased to its swing EASE times a second. Tails wag TAIL
@@ -757,8 +757,10 @@ export { STEP, SWING }; // as a swan's legs swing (src/swimmers.js)
 const [TAIL, WAG, FAST] = [0.3, 2, 10];
 // Flying, wings beat FLAP radians either way, BEAT radians a second, drawn out SPAN times.
 const [FLAP, BEAT, SPAN] = [0.5, 12, 3];
+const SHOVE = 1.5;
 
-// Meters round each kind (before BIG and its size), kept clear of trees and of traffic as it flees.
+// Meters round a kind (before BIG and its size) kept clear of trees and of traffic as it flees,
+// where not as far as it reaches.
 const REACH = {
   giraffe: 1.6,
   elephant: 2.2,
@@ -793,13 +795,22 @@ const REACH = {
   egret: 0.35,
   cormorant: 0.3,
   cormorantDrying: 1.2, // its wings spread
-  whiteRoe: 0.7,
+  albinoRoe: 0.7,
 };
+const reachOf = (name) => REACH[name] ?? KINDS[name].reach;
 
 // Each group: its animals as [kind, x, z (meters from its place, facing along its heading, before
 // BIG), radians turned from it (on a ring: where on it), size].
 const ring = (kind, count, big) =>
   [...Array(count)].map((_, k) => [kind, 0, 0, (-k * 2 * Math.PI) / count, k ? 1 : big]);
+// Animals [kind, size] scattered round their place, about gap meters apart.
+const herd = (gap, ...animals) =>
+  animals.map(([kind, size], k) => {
+    const r = gap * Math.sqrt(k);
+    return [kind, r * Math.sin(2.4 * k - 0.8), r * Math.cos(2.4 * k - 0.8), (1.7 * k) % 6, size];
+  });
+// Those of one kind, by their sizes.
+const alike = (kind, gap, ...sizes) => herd(gap, ...sizes.map((size) => [kind, size]));
 const GROUPS = {
   giraffes: [
     ["giraffe", 0, 0, 0, 1],
@@ -856,7 +867,7 @@ const GROUPS = {
     ["piglet", 0.6, -1.2, 0.3, 0.45],
     ["piglet", -0.4, -1.4, -0.4, 0.4],
     ["piglet", 1.2, -1.9, 1, 0.45],
-    ["piglet", -1, -0.6, 2.4, 0.4],
+    ["piglet", -1.3, -0.6, 2.4, 0.4],
   ],
   foxes: [
     ["fox", 0, 0, 0, 1],
@@ -885,8 +896,8 @@ const GROUPS = {
     ["monkey", 0, 0, 0, 1],
     ["monkey", 0.8, 0.5, 0.8, 0.9],
     ["monkey", -0.7, 0.6, -0.7, 1],
-    ["monkey", 0.4, -0.8, 2.6, 0.95],
-    ["monkey", -0.6, -0.7, -2.4, 0.7],
+    ["monkey", 0.5, -1.2, 2.6, 0.95],
+    ["monkey", -0.8, -1, -2.4, 0.7],
     ["monkey", 1.3, -0.3, 1.6, 1],
     ["monkey", -1.3, -0.1, -1.4, 0.85],
   ],
@@ -941,36 +952,147 @@ const GROUPS = {
     ["cormorant", -0.9, 0.7, -0.5, 1],
     ["cormorant", 0.3, -0.9, 2.6, 1],
   ],
-  "white roe deer": [["whiteRoe", 0, 0, 0, 1]],
+  "albino roe deer": [["albinoRoe", 0, 0, 0, 1]],
+  "wild dogs": alike("wildDog", 0.9, 1, 0.95, 1, 0.6),
+  "sable antelopes": herd(
+    1.5,
+    ["sable", 1.05],
+    ["sableCow", 1],
+    ["sableCow", 0.95],
+    ["sableCow", 0.6],
+  ),
+  bison: alike("bison", 2.2, 1.1, 1, 0.45),
+  meerkats: alike("meerkat", 0.5, 1, 1, 0.9, 1, 0.6),
+  porcupines: alike("porcupine", 0.8, 1, 0.9),
+  cheetahs: alike("cheetah", 1.4, 1, 0.95, 0.5, 0.5),
+  chickens: herd(0.6, ["rooster", 1.1], ["hen", 1], ["hen", 0.95], ["hen", 1], ["hen", 0.9]),
+  macaques: alike("macaque", 1, 1.1, 1, 1, 0.6, 1),
+  kangaroos: alike("kangaroo", 1.5, 1.1, 1, 0.9, 0.5),
+  "lesser kudus": herd(1.2, ["kudu", 1], ["kuduCow", 1], ["kuduCow", 0.95], ["kuduCow", 0.6]),
+  llamas: alike("llama", 1.2, 1, 0.95, 1.05, 0.6),
+  lions: herd(
+    1.6,
+    ["lion", 1],
+    ["lioness", 1],
+    ["lioness", 0.95],
+    ["lioness", 0.45],
+    ["lioness", 0.45],
+  ),
+  minipigs: alike("minipig", 0.8, 1, 0.9, 0.5, 0.5),
+  mouflons: alike("mouflon", 1.1, 1.05, 1, 0.6),
+  muntjacs: alike("muntjac", 0.8, 1, 0.9),
+  otters: alike("otter", 0.9, 1, 0.95, 0.8),
+  nutrias: alike("nutria", 0.8, 1, 0.9, 1, 0.5),
+  okapis: alike("okapi", 1.6, 1, 0.65),
+  pelicans: ring("pelican", 6, 1.1),
+  peacocks: alike("peacock", 2.1, 1, 0.95),
+  "peacock goats": alike("peacockGoat", 1, 1, 0.95, 1, 0.55),
+  ponies: alike("pony", 1.3, 1, 0.95, 0.6),
+  reindeer: alike("reindeer", 1.5, 1.05, 1, 0.95, 0.6),
+  "snow leopards": alike("snowLeopard", 1.4, 1, 0.9),
+  storks: alike("stork", 1, 1.3, 1.25, 1.3, 1.2),
+  "squirrel monkeys": alike("squirrelMonkey", 0.7, 0.8, 0.75, 0.8, 0.7, 0.8),
+  ursons: alike("urson", 0.8, 1, 0.9),
+  "bald ibises": alike("ibis", 0.7, 0.9, 0.85, 0.9, 0.85, 0.9),
+  ostriches: alike("ostrich", 1.3, 1.05, 1, 0.95),
+  "wild asses": alike("wildAss", 1.3, 1, 0.95, 1, 0.6),
+  "pygmy hippos": alike("pygmyHippo", 1.4, 1, 0.9),
+  zebus: alike("zebu", 1.3, 1, 0.6),
+  "heath sheep": alike("heath", 1, 1, 0.95, 1, 0.55),
+  "ground hornbills": alike("hornbill", 1, 1, 0.95),
+  gorillas: herd(
+    1.1,
+    ["gorilla", 1.15],
+    ["gorillaCow", 0.85],
+    ["gorillaCow", 0.85],
+    ["gorillaCow", 0.45],
+  ),
+  "orang-utans": alike("orangutan", 1, 1, 0.8, 0.45),
+  chimpanzees: alike("chimpanzee", 0.9, 0.85, 0.8, 0.75, 0.4),
+  "woolly monkeys": alike("woollyMonkey", 0.9, 1, 0.95, 0.6),
+  "ring-tailed lemurs": alike("ringTailedLemur", 0.7, 1, 1, 0.6),
+  "ruffed lemurs": alike("ruffedLemur", 1, 1, 0.95, 1),
+  keas: alike("kea", 0.6, 1, 0.95, 1),
+  "king penguins": ring("kingPenguin", 6, 1.15),
+  "striped goats": alike("stripedGoat", 1, 1, 0.95, 1, 0.55),
+  pheasants: alike("pheasant", 1, 1, 0.9, 1),
+  jays: alike("jay", 0.5, 1, 1),
+  rabbits: alike("rabbit", 0.5, 1, 0.95, 1, 0.5),
+  "eagle owl": [["owl", 0, 0, 0, 1]],
+  "woolly pigs": alike("woollyPig", 1.3, 1, 0.95, 0.4, 0.4),
+  "guinea pigs": alike("guineaPig", 0.4, 1, 0.9, 1, 0.6),
+  frogs: alike("frog", 0.4, 1, 0.9, 1),
+  lizards: alike("lizard", 0.7, 1, 0.9),
 };
 
-// The groups at their places ({ group, x, z, heading }); ground(x, z): the height there; clear(x,
-// z, r): whether no tree reaches within r meters; danger: what they flee from (createFlight). Each
-// animal stands at the nearest spot clear of trees (a ring's middle so the whole ring is); returns
-// { meshes, update(seconds, dt) }: per place, per body and per neck geometry one mesh, its
+// One roaming: meters to where it goes next, within an edge; meters a second, walking and, one way
+// in SPRINTS, running; radians a second it turns, and off its way within which it goes; seconds it
+// grazes there.
+const [FAR, STROLL, SPRINT, SPRINTS, TURN, STRAIGHT] = [[15, 70], 1.6, 6, 6, 2.5, 0.4];
+const GRAZE = [6, 25];
+// So it never gets stuck: it starts CLEAR meters clear of trees; after TRIES ways in vain it goes
+// through trees, after twice as many through walls; AWAY seconds off its way fleeing, it stays there.
+const [CLEAR, TRIES, AWAY] = [15, 120, 60];
+const random = ([a, b]) => a + Math.random() * (b - a);
+// Whether x, z lies within an edge of [x, z].
+const within = (edge, x, z) =>
+  edge.reduce((inside, [ax, az], i) => {
+    const [bx, bz] = edge.at(i - 1);
+    return az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax) ? !inside : inside;
+  }, false);
+
+// The groups at their places ({ group, x, z, heading, scale, roam: the edge, if any, its animals roam
+// within }); ground(x, z): the height there; clear(x,
+// z, r): whether no tree reaches within r meters; danger: what they flee from (createFlight); open(x,
+// y, z, tx, tz): whether one may walk straight there; roofed(x, z): whether a house is there. Each
+// animal stands at the nearest spot clear of trees (a ring's middle so the whole ring is), one moved
+// for them also clear of its herd; returns
+// { meshes, roamers (a roaming place → where its first is), update(seconds, dt) }: per place, per body and per neck geometry one mesh, its
 // instances the animals with it, in one draw call. Fleeing, one stands on its legs (those in the
 // water put them down), its head up, its legs swinging as it goes; its tail wags all the while.
-export function createZoo(places, ground, clear, danger) {
-  const free = (x, z, r) => {
+export function createZoo(places, ground, clear, danger, open, roofed) {
+  const free = (x, z, r, wide = 0, mates = []) => {
     for (let d = 0; d <= 40; d += 2)
       for (let k = 0; k < (d ? 8 : 1); k++) {
         const [fx, fz] = [x + d * Math.sin((k * Math.PI) / 4), z + d * Math.cos((k * Math.PI) / 4)];
-        if (clear(fx, fz, r)) return [fx, fz];
+        const apart = ([mx, mz, , more]) => Math.hypot(mx - fx, mz - fz) >= wide + more;
+        if (clear(fx, fz, r) && (!d || mates.every(apart))) return [fx, fz];
       }
     return [x, z];
   };
+  // Anywhere within an edge, clear of trees and houses, else x, z.
+  const anywhere = (edge, x, z) => {
+    const [xs, zs] = [0, 1].map((k) => edge.map((p) => p[k]));
+    for (let tries = 0; tries < 100; tries++) {
+      const [ax, az] = [xs, zs].map((v) => random([Math.min(...v), Math.max(...v)]));
+      if (within(edge, ax, az) && clear(ax, az, CLEAR) && !roofed(ax, az)) return [ax, az];
+    }
+    return [x, z];
+  };
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  const animals = places.flatMap(({ group, x, z, heading }, herd) =>
-    GROUPS[group].map(([name, dx, dz, turn, size], k) => {
+  const animals = places.flatMap(({ group, x, z, heading, roam, museum, scale = 1 }, herd) => {
+    const big = BIG * scale;
+    const roams = roam && !museum;
+    const [sin, cos] = [big * Math.sin(heading), big * Math.cos(heading)];
+    // Each one's spot and reach, round it and with its head, its own once placed.
+    const spots = GROUPS[group].map(([name, dx, dz, , size]) => [
+      x + dx * cos + dz * sin,
+      z - dx * sin + dz * cos,
+      big * size * reachOf(name),
+      big * size * KINDS[name].reach,
+    ]);
+    return GROUPS[group].map(([name, , , turn, size], k) => {
       const kind = KINDS[name];
       const mesh = new THREE.Object3D(); // placed here, drawn as an instance of its body's mesh
-      mesh.scale.setScalar(BIG * size);
-      const [sin, cos] = [BIG * Math.sin(heading), BIG * Math.cos(heading)];
-      const reach = BIG * size * REACH[name];
-      const [ax, az] = kind.ring
-        ? free(x, z, BIG * (kind.ring + REACH[name])) // the same for all on it
-        : free(x + dx * cos + dz * sin, z - dx * sin + dz * cos, reach);
-      const lift = BIG * size * (kind.lift ?? 0);
+      mesh.scale.setScalar(big * size);
+      const [, , reach, wide] = spots[k];
+      const [ax, az] = roams
+        ? anywhere(roam, x, z)
+        : kind.ring
+          ? free(x, z, big * (kind.ring + reachOf(name))) // the same for all on it
+          : free(...spots[k], spots.toSpliced(k, 1));
+      spots[k] = [ax, az, reach, wide];
+      const lift = big * size * (kind.lift ?? 0);
       mesh.position.set(ax, ground(ax, az) + lift, az);
       mesh.rotation.y = heading + turn;
       let neck = null;
@@ -983,8 +1105,8 @@ export function createZoo(places, ground, clear, danger) {
       const facing = heading + turn;
       // Its legs' phase and swing, how far out, its tail's phase; where it was, how far off its
       // place (createFlight's, null if at it); seconds on its ring.
-      const gait = { phase: 0, swing: 0, out: 0, wag: k, x: ax, z: az, off: null, round: 0 };
-      const foot = BIG * size * kind.foot;
+      const gait = { phase: 0, swing: 0, out: 0, up: 0, wag: k, x: ax, z: az, off: null, round: 0 };
+      const foot = big * size * kind.foot;
       return {
         herd,
         mesh,
@@ -994,14 +1116,62 @@ export function createZoo(places, ground, clear, danger) {
         k,
         lift,
         foot,
-        scale: BIG * size,
+        scale: big * size,
+        big,
         center,
         facing,
         reach,
         gait,
+        roam: roams ? roam : null,
+        to: null, // where it goes, roaming
+        speed: 0, // meters a second there
+        rest: 0, // seconds it still grazes
+        tries: 0, // ways sought in vain
+        away: 0, // seconds off its way, fleeing
       };
-    }),
-  );
+    });
+  });
+  // A roaming one dt seconds on, unless it flees; whether it walks.
+  const wander = (animal, dt) => {
+    const { center, roam, reach, gait, mesh, to } = animal;
+    if (gait.off) {
+      const { x, z } = mesh.position;
+      if ((animal.away += dt) < AWAY || !within(roam, x, z)) return false;
+      Object.assign(center, { x, y: ground(x, z), z });
+      Object.assign(animal, { facing: gait.off[2], to: null, away: 0 });
+      gait.off.fill(0);
+      return false;
+    }
+    animal.away = 0;
+    if ((animal.rest -= dt) > 0) return false;
+    if (!to) {
+      animal.tries++;
+      const [a, d] = [2 * Math.PI * Math.random(), random(FAR)];
+      const [sin, cos] = [Math.sin(a), Math.cos(a)];
+      for (let m = 2; m < d + 2; m += 2) {
+        const [x, z] = [center.x + m * sin, center.z + m * cos];
+        if (!within(roam, x, z) || (animal.tries < TRIES && !clear(x, z, reach))) return false;
+      }
+      const [x, z] = [center.x + d * sin, center.z + d * cos];
+      if (animal.tries < 2 * TRIES && !open(center.x, center.y, center.z, x, z)) return false;
+      animal.to = [x, z];
+      animal.tries = 0;
+      animal.speed = Math.random() < 1 / SPRINTS ? SPRINT : STROLL;
+      return false;
+    }
+    const [dx, dz] = [to[0] - center.x, to[1] - center.z];
+    const left = Math.hypot(dx, dz);
+    const off = Math.atan2(dx, dz) - animal.facing;
+    const turn = off - 2 * Math.PI * Math.round(off / (2 * Math.PI));
+    animal.facing += Math.sign(turn) * Math.min(Math.abs(turn), TURN * dt);
+    if (Math.abs(turn) > STRAIGHT) return true;
+    const step = Math.min(left, animal.speed * dt);
+    if (step === left) [animal.to, animal.rest] = [null, random(GRAZE)];
+    center.x += left && (dx / left) * step;
+    center.z += left && (dz / left) * step;
+    center.y = ground(center.x, center.z);
+    return true;
+  };
   const flee = createFlight(animals.length, danger);
   const herds = [...Map.groupBy(animals, ({ herd }) => herd).values()]; // those of a place
   // One fleeing pushed by px, pz, off its place, and where it goes with it; whether one is fleeing
@@ -1054,6 +1224,19 @@ export function createZoo(places, ground, clear, danger) {
         }`,
       );
   };
+  // Round each herd, wherever its animals are.
+  const spheres = places.map(() => new THREE.Sphere());
+  const bound = () =>
+    herds.forEach((herd, i) => {
+      const { center } = spheres[i];
+      center.copy(herd[0].mesh.position);
+      spheres[i].radius = Math.max(
+        ...herd.map(
+          ({ mesh, kind, scale }) =>
+            center.distanceTo(mesh.position) + scale * (kind.reach + kind.tall),
+        ),
+      );
+    });
   const gaits = places.map(() => new Map()); // per place, per body its instances' gait
   const meshes = shown.map((map, herd) =>
     [...map].map(([geometry, objects]) => {
@@ -1061,7 +1244,7 @@ export function createZoo(places, ground, clear, danger) {
       const own = new THREE.BufferGeometry().setIndex(geometry.index); // its gait its own
       for (const [name, a] of Object.entries(geometry.attributes)) own.setAttribute(name, a);
       const mesh = new THREE.InstancedMesh(own, body ? legged : material, objects.length);
-      mesh.frustumCulled = false; // they flee
+      mesh.boundingSphere = spheres[herd];
       if (body) {
         const gait = new THREE.InstancedBufferAttribute(new Float32Array(4 * objects.length), 4);
         own.setAttribute("gait", gait.setUsage(THREE.DynamicDrawUsage));
@@ -1073,6 +1256,7 @@ export function createZoo(places, ground, clear, danger) {
   // Their instances where the animals are now.
   const write = () => {
     for (const { mesh } of animals) mesh.updateMatrixWorld(true);
+    bound();
     for (const [mesh, objects] of meshes.flat()) {
       objects.forEach((object, i) => mesh.setMatrixAt(i, object.matrixWorld));
       mesh.instanceMatrix.needsUpdate = true;
@@ -1081,54 +1265,56 @@ export function createZoo(places, ground, clear, danger) {
   write();
   return {
     meshes: meshes.map((list) => list.map(([mesh]) => mesh)),
+    roamers: new Map(
+      herds.filter(([{ roam }]) => roam).map(([{ herd, mesh }]) => [places[herd], mesh.position]),
+    ),
     // Off its place while it flees, on the ground there, facing its way.
     update(seconds, dt) {
-      animals.forEach(
-        (
-          { herd, mesh, neck, kind, turn, k, lift, foot, scale, center, facing, reach, gait },
-          i,
-        ) => {
-          const { swing, pace, swims } = kind;
-          let [x, z, heading] = [center.x, center.z, facing];
-          // On its ring, which waits while it is off it.
-          if (kind.ring) {
-            if (!gait.off) gait.round += dt;
-            const ring = BIG * kind.ring;
-            const a = turn + (BIG * pace * gait.round) / ring;
-            [x, z] = [center.x + ring * Math.sin(a), center.z + ring * Math.cos(a)];
-            heading = Math.atan2(Math.cos(a), -Math.sin(a)); // ahead on the ring
-            if (!swims) mesh.rotation.z = 0.2 * Math.sin(6 * seconds + k);
-          }
-          const off = flee(i, x, center.y, z, dt, reach);
-          if (off) [x, z, heading] = [x + off[0], z + off[1], off[2]];
-          gait.off = off;
-          if (dt) gait.out += ((off ? 1 : 0) - gait.out) * Math.min(1, EASE * dt);
-          // Raised (or lowered) as placed, out on its feet.
-          const on = off || (kind.ring && !swims) ? ground(x, z) : center.y;
-          let y = on + lift + (-foot - lift) * gait.out;
-          if (kind.flies) y += scale * kind.flies * gait.out;
-          if (kind.hop) y += scale * kind.hop * Math.abs(Math.sin(Math.PI * 2 * seconds + k));
-          if (swims) y += 0.1 * Math.sin(2 * seconds + k) * (1 - gait.out);
-          mesh.position.set(x, y, z);
-          mesh.rotation.y = heading;
-          if (neck)
-            neck.rotation[swing.axis ?? "x"] =
-              ((swing.rest ?? 0) + swing.amount * Math.sin(swing.speed * seconds + k)) *
-              (1 - gait.out);
-          if (!dt) return;
-          const gone = Math.hypot(x - gait.x, z - gait.z) / scale;
-          gait.phase += kind.flies ? BEAT * dt : STEP * gone;
-          const most = Math.min(SWING, (SPEED * gone) / dt) * (kind.flies ? 1 - gait.out : 1);
-          gait.swing += (most - gait.swing) * Math.min(1, EASE * dt);
-          gait.wag += (WAG + (FAST * gait.swing) / SWING) * dt;
-          [gait.x, gait.z] = [x, z];
-          gaits[herd]
-            .get(kind.body)
-            .array.set([gait.phase, gait.swing, gait.out, gait.wag], 4 * gait.slot);
-        },
-      );
+      animals.forEach((animal, i) => {
+        const walking = !!animal.roam && dt > 0 && wander(animal, dt);
+        const { herd, mesh, neck, kind, turn, k, lift, foot, scale, center, reach, gait } = animal;
+        const { swing, pace, swims } = kind;
+        let [x, z, heading] = [center.x, center.z, animal.facing];
+        // On its ring, which waits while it is off it.
+        if (kind.ring) {
+          if (!gait.off) gait.round += dt;
+          const ring = animal.big * kind.ring;
+          const a = turn + (animal.big * pace * gait.round) / ring;
+          [x, z] = [center.x + ring * Math.sin(a), center.z + ring * Math.cos(a)];
+          heading = Math.atan2(Math.cos(a), -Math.sin(a)); // ahead on the ring
+          if (!swims) mesh.rotation.z = 0.2 * Math.sin(6 * seconds + k);
+        }
+        const off = flee(i, x, center.y, z, dt, reach);
+        if (off) [x, z, heading] = [x + off[0], z + off[1], off[2]];
+        gait.off = off;
+        const ease = Math.min(1, EASE * dt);
+        gait.out += ((off ? 1 : 0) - gait.out) * ease;
+        gait.up += ((off || walking ? 1 : 0) - gait.up) * ease;
+        // Raised (or lowered) as placed, out on its feet.
+        const on = off || (kind.ring && !swims) ? ground(x, z) : center.y;
+        let y = on + lift + (-foot - lift) * gait.out;
+        if (kind.flies) y += scale * kind.flies * gait.out;
+        if (kind.hop) y += scale * kind.hop * Math.abs(Math.sin(Math.PI * 2 * seconds + k));
+        if (swims) y += 0.1 * Math.sin(2 * seconds + k) * (1 - gait.out);
+        mesh.position.set(x, y, z);
+        mesh.rotation.y = heading;
+        if (neck)
+          neck.rotation[swing.axis ?? "x"] =
+            ((swing.rest ?? 0) + swing.amount * Math.sin(swing.speed * seconds + k)) *
+            (1 - gait.up);
+        if (!dt) return;
+        const gone = Math.hypot(x - gait.x, z - gait.z) / scale;
+        gait.phase += kind.flies ? BEAT * dt : STEP * gone;
+        const most = Math.min(SWING, (SPEED * gone) / dt) * (kind.flies ? 1 - gait.out : 1);
+        gait.swing += (most - gait.swing) * Math.min(1, EASE * dt);
+        gait.wag += (WAG + (FAST * gait.swing) / SWING) * dt;
+        [gait.x, gait.z] = [x, z];
+        gaits[herd]
+          .get(kind.body)
+          .array.set([gait.phase, gait.swing, gait.out, gait.wag], 4 * gait.slot);
+      });
       // Of a herd, two fleeing clear of their places pushed apart where they come within each
-      // other's reach (near their places they may, as some stand so).
+      // other's reach (near their places they may, as some stand so), SHOVE meters a second.
       for (const herd of herds)
         for (let n = 0; n < herd.length; n++)
           for (let m = n + 1; m < herd.length; m++) {
@@ -1142,8 +1328,9 @@ export function createZoo(places, ground, clear, danger) {
             const overlap = a.reach + b.reach - d;
             if (overlap <= 0) continue;
             const [ux, uz] = d ? [dx / d, dz / d] : [1, 0];
-            push(a, (-ux * overlap) / 2, (-uz * overlap) / 2);
-            push(b, (ux * overlap) / 2, (uz * overlap) / 2);
+            const by = Math.min(overlap / 2, SHOVE * dt);
+            push(a, -ux * by, -uz * by);
+            push(b, ux * by, uz * by);
           }
       for (const map of gaits) for (const instances of map.values()) instances.needsUpdate = true;
       write();

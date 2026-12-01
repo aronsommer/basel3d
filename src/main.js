@@ -62,7 +62,6 @@ import {
 } from "./graffiti.js";
 import { createSprayer } from "./sprayer.js";
 import { createPlacer } from "./placer.js";
-import PLACEMENTS from "./placement-data.js";
 import { createSplash } from "./splash.js";
 import { createDev } from "./dev.js";
 import HOUSE_NUMBERS from "./houses-data.js";
@@ -81,6 +80,7 @@ import { createTargets } from "./targets.js";
 import { lampTime, shine } from "./lamps.js";
 import { CELL, CELLS, WARN, carCell, createMovers } from "./movers.js";
 import { createFlight } from "./aircraft.js";
+import { figureOf } from "./placed.js";
 import { createTrees } from "./trees.js";
 import {
   SCREEN,
@@ -146,9 +146,9 @@ const scene = new THREE.Scene();
 // (src/placer.js) moves, placed as src/placement-data.js says.
 const figures = [];
 function build(id, city) {
-  const { name, places, make } = CATALOG[id];
+  const { name, places, make, fixed, ground, sized } = CATALOG[id];
   const placed = places.filter(({ x }) => x !== undefined); // the others only in the museum
-  const all = [...placed, ...exhibitsOf(id, name, places)];
+  const all = [...placed, ...exhibitsOf(id, name, places, { fixed, ground, sized })];
   const built = make(all, city);
   const { objects } = built;
   if (objects.length !== all.length)
@@ -166,8 +166,8 @@ function build(id, city) {
     const [x, z] = place?.x === undefined ? [middle.x, middle.z] : [place.x, place.z];
     const y = Number.isFinite(box.min.y) ? Math.max(heightAt(x, z), box.min.y) : heightAt(x, z);
     const heading = place?.heading ?? 0;
-    const from = place?.x === undefined ? undefined : toWGS84(place.x, place.z);
-    const key = { figure: id, ...(from && { from: from.map((v) => +v.toFixed(6)) }) };
+    const { from, moved, size, number = id } = place ? figureOf(place) : { size: 1 };
+    const key = { figure: id, ...(from && { from }) };
     const group = new THREE.Group();
     group.rotation.order = "YXZ";
     group.position.set(x, y, z);
@@ -177,16 +177,14 @@ function build(id, city) {
     inner.rotation.y = -heading;
     inner.position.set(-x, -y, -z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -heading);
     inner.add(...objects);
-    const moved = PLACEMENTS.find((e) => e.figure === id && e.to && `${e.from}` === `${key.from}`);
     if (moved) {
       const [lat, lon, altitude] = moved.to;
       const [mx, mz] = fromWGS84(lat, lon);
       group.position.set(mx, altitude, mz);
       group.rotation.set(moved.x ?? 0, moved.heading, moved.z ?? 0);
     }
-    // One size per kind, city and museum.
-    const sized = PLACEMENTS.find((e) => e.figure === id && !e.to);
-    if (sized) group.scale.setScalar(sized.size);
+    // One size per plate, city and museum.
+    if (!sized) group.scale.setScalar(size);
     scene.add(group);
     const { position, quaternion, scale } = group;
     const made = {
@@ -203,7 +201,18 @@ function build(id, city) {
       tag = `${plate(order.indexOf(variants[k]))}${same.length > 1 ? `.${n}` : ""} city`;
     }
     const vehicle = built.vehicles?.[k];
-    figures.push({ key, object: group, inner, anchor: new THREE.Vector3(), made, tag, vehicle });
+    figures.push({
+      key,
+      number,
+      place,
+      object: group,
+      inner,
+      anchor: new THREE.Vector3(),
+      made,
+      size: sized ? size : 1, // it is made in
+      tag,
+      vehicle,
+    });
   }
   return built;
 }
@@ -1059,7 +1068,8 @@ build("S2", { parked, towel, TOWEL });
 build("S3", { parked });
 build("S4", { parked });
 // The animals of the Zoo Basel, the Merian Gärten and the Lange Erlen (src/catalog.js).
-const animals = build("A1", { heightAt, clear: tree.clear, danger });
+const roofed = (x, z) => roof(x, z) > heightAt(x, z) + 0.5;
+const animals = build("A1", { heightAt, clear: tree.clear, danger, open, roofed });
 // The old man feeding swans on the Rhine's bank (src/catalog.js).
 const feeding = build("S1", { heightAt, towel, TOWEL, danger });
 // Pedestrians (src/walkers.js) in the inner city, men and women of all looks, and dogs. They stand
@@ -1220,7 +1230,7 @@ function house(name, at) {
   const number = HOUSES[name];
   if (number === undefined) throw new Error(`No building named ${name} in tools/houses.mjs`);
   if (destroyed.has(number)) return undefined;
-  return at ? { number, x: at.x, y: structures.top(at.x, at.z, Infinity), z: at.z } : { number };
+  return at ? { number, x: at.x, y: roof(at.x, at.z), z: at.z } : { number };
 }
 // The heading nearest to near along the walls of the building with this number: its level edges'
 // headings folded onto a quarter turn (times 4) and averaged, weighted by their lengths.
@@ -3598,11 +3608,12 @@ function pointerRay({ clientX, clientY }) {
   raycaster.setFromCamera(at, camera);
 }
 // A click or tap on a label with a city pins its places there, the label's letters in
-// MAGENTA as the pins (style.css), each on the roof, water or ground there; another unpins them.
+// MAGENTA as the pins (style.css), each on the roof, water or ground where its figure is, or on what
+// roams, with a line round where; another unpins them.
 // The label for all pins unpins all if any are pinned, else pins all, in MAGENTA while any
 // are; the label "Museum" (home) shows its overview. The mouse over such a label gets the hand
 // cursor (updateHover).
-const pins = new Map(); // label → its pins, { point, mark }
+const pins = new Map(); // label → its pins, { point, mark, place, figure, roamer, edge: its line, if any }
 function labelAt(clientX, clientY) {
   if (!museumLabels) return null;
   pointerRay({ clientX, clientY });
@@ -3626,10 +3637,16 @@ function press(label) {
   labels.find((l) => l.userData.all).material.color.set(pins.size ? MAGENTA : 0xffffff);
 }
 function toggle(label) {
-  const pinned = pins.get(label);
-  label.material.color.set(pinned ? 0xffffff : MAGENTA);
-  if (pinned) {
-    pinned.forEach(({ mark }) => mark.remove());
+  const list = pins.get(label);
+  label.material.color.set(list ? 0xffffff : MAGENTA);
+  if (list) {
+    for (const { mark, edge } of list) {
+      mark.remove();
+      if (!edge) continue;
+      overlay.remove(edge);
+      edge.geometry.dispose();
+      edge.material.dispose();
+    }
     pins.delete(label);
     return;
   }
@@ -3637,16 +3654,34 @@ function toggle(label) {
     badgeLayer.appendChild(Object.assign(document.createElement("div"), { className: "mark pin" }));
   pins.set(
     label,
-    label.userData.city.map(({ x, z }) => ({
-      point: new THREE.Vector3(x, Math.max(labelGround(x, z), structures.top(x, z, Infinity)), z),
-      mark: mark(),
-    })),
+    label.userData.city.map((place) => {
+      const edge = place.roam && groundLines([place.roam], null);
+      if (edge) overlay.add(edge);
+      return {
+        point: new THREE.Vector3(NaN, 0, 0),
+        mark: mark(),
+        place,
+        figure: figures.find((figure) => figure.place === place),
+        roamer: animals.roamers.get(place),
+        edge,
+      };
+    }),
   );
 }
 // Moves the pins to their points, after the camera's updateMatrixWorld.
+const pinned = new THREE.Vector3();
 function updatePins() {
   for (const list of pins.values())
-    for (const { point, mark } of list) moveMark(mark, onScreen(point));
+    for (const { point, mark, place, figure, roamer } of list) {
+      if (roamer) figure.inner.localToWorld(pinned.copy(roamer));
+      else if (figure) figure.object.localToWorld(pinned.copy(figure.anchor));
+      else pinned.set(place.x, 0, place.z); // its building destroyed
+      const { x, y, z } = pinned;
+      if (roamer) point.set(x, y, z);
+      else if (x !== point.x || z !== point.z)
+        point.set(x, Math.max(labelGround(x, z), structures.top(x, z, Infinity)), z);
+      moveMark(mark, onScreen(point));
+    }
 }
 renderer.setAnimationLoop((time) => {
   // The first frame's time can be before last.
