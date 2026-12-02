@@ -117,9 +117,10 @@ const [MET, SPARE, MOST, DRIFT] = [40, 30, 4, 1];
 // A party of each kind (PARTIES), standing side by side, apart meters, facing south, for the showroom.
 export function createParties({ people, dogs }, apart) {
   const group = new THREE.Group();
+  let next = 0; // each person a look of its own, in turn
   const members = Object.values(PARTIES).flatMap((party, n) =>
     party.map(({ look: k = 0, wear, body, at = [0, 0], up = 0, size = 1, poses }) => {
-      const look = k === "dog" ? dogs[n % dogs.length] : people[(n + k) % people.length];
+      const look = k === "dog" ? dogs[n % dogs.length] : people[next++ % people.length];
       body ??= k === "dog" ? "dog" : look.body;
       // Facing south its right is west.
       const place = [n * apart - at[0], up, at[1]];

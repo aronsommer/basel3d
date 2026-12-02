@@ -2502,8 +2502,8 @@ function craneLoads(on) {
 const NEARER = 0.12; // times as far apart
 const COPIES = {
   // One beside the other, their places too far apart.
-  men: (figure) => inRow(figure, 10, 1.4, 30),
-  women: (figure) => inRow(figure, 8, 1.4, 30),
+  men: (figure) => inRow(figure, 10, 1.4),
+  women: (figure) => inRow(figure, 8, 1.4),
   // Flying round its place, NEARER together.
   birds({ inner, place }) {
     const { x, z } = place;
@@ -2573,14 +2573,15 @@ const COPIES = {
   ferries: ({ inner }) => moving(inner.children[0]),
 };
 const placeOf = ({ position: { x, y, z }, rotation }) => ({ x, y, z, heading: rotation.y });
-function inRow({ object, place }, perRow, apart, far) {
+// Those of a figure in rows (lineup); Show sees all of them where they stand, on a narrow screen
+// too.
+function inRow({ object }, perRow, apart) {
   const row = madeOnce(object, () => lineup(object, perRow, apart));
-  const look = {
-    x: place.x,
-    y: Math.max(heightAt(place.x, place.z), object.position.y),
-    z: place.z,
-  };
-  return { object: row, x: 0, y: 0, z: 0, look: { ...look, far } };
+  const all = new THREE.Box3().setFromObject(object);
+  const { x, y, z } = all.getCenter(new THREE.Vector3());
+  const half = all.getSize(new THREE.Vector3()).length() / 2;
+  const seen = Math.sin(THREE.MathUtils.degToRad(FOV / 2)) * Math.min(1, innerWidth / innerHeight);
+  return { object: row, x: 0, y: 0, z: 0, look: { x, y, z, far: half / seen } };
 }
 // The copies of a figure as it stands.
 function copyOf(kind, figure) {
