@@ -1,9 +1,9 @@
-// The catalog: all that is placed in the city (INVENTORY.md), by number (CATALOG, at the end); first
-// the kinds it is made of (KINDS): each its places in the city and make(places, city), which builds
-// it there and returns { objects: for the scene, one per place (an object or an array of them), …
-// what else others need of it }; city: what the maker takes from src/main.js. src/main.js builds
-// each number at its places (build); those without a kind it builds itself. fixed, ground, sized: how
-// the Transform tool's changes apply (src/placed.js).
+// The catalog: all that is placed in the city (INVENTORY.md), by number (CATALOG, at the end);
+// first the kinds it is made of (KINDS): each its places in the city and make(places, city), which
+// builds it there and returns { objects: for the scene, one per place (an object or an array of
+// them), … what else others need of it }; city: what the maker takes from src/main.js. src/main.js
+// builds each number at its places (build); those without a kind it builds itself. fixed, ground,
+// sized: how the Transform tool's changes apply (src/placed.js).
 import * as THREE from "three";
 import { AIRLINERS, createHelicopter, createPlanes } from "./aircraft.js";
 import { createAmbulances } from "./ambulance.js";
@@ -259,7 +259,8 @@ const MEN_LOOKS = mix(
   },
   MEN.length,
 );
-// Sex workers in a lane in Kleinbasel (P05), from the top down, facing up it, each in other clothes.
+// Sex workers in a lane in Kleinbasel (P05), from the top down, facing up it, each in other
+// clothes.
 const WOMEN = [
   [2611561.3, 1267979.2],
   [2611556.8, 1267977.7],
@@ -324,10 +325,10 @@ function standing(points, looks, toward) {
 }
 
 // Four women dressed as the park's friends (FRIENDS) dancing 2 m round the middle of each Roche
-// tower's roof (P07, P08), each looking out another way (north-east, south-east, south-west, north-west);
-// house(name, at): its tower's building (tools/houses.mjs) and the point on its roof there (none if
-// the tower is destroyed); fleeing there round their places, staying on it. With them their tower's
-// building number (roofs), so they go with it.
+// tower's roof (P07, P08), each looking out another way (north-east, south-east, south-west,
+// north-west); house(name, at): its tower's building (tools/houses.mjs) and the point on its roof
+// there (none if the tower is destroyed); fleeing there round their places, staying on it. With
+// them their tower's building number (roofs), so they go with it.
 const TOWERS = [
   { house: "rocheTowerWest", point: [2612702, 1267635] }, // Bau 2, the taller
   { house: "rocheTowerEast", point: [2612756, 1267585] }, // Bau 1
@@ -426,9 +427,10 @@ const ROAMS = {
   ].map(([lat, lon]) => fromWGS84(lat, lon)),
 };
 // The animals (src/zoo.js) at LV95 points, each group with its heading: in their enclosures in the
-// Zoo Basel and the Lange Erlen, a crocodile in the Merian Gärten; those without a point only in the
-// showroom (src/main.js, stray), those in ROAMS wherever they roam. clear(x, z, r): whether no tree
-// reaches within r meters there. Each group a number of its own, named after it, in this order.
+// Zoo Basel and the Lange Erlen, a crocodile in the Merian Gärten; those without a point only in
+// the showroom (src/main.js, stray), those in ROAMS wherever they roam. clear(x, z, r): whether no
+// tree reaches within r meters there. Each group a number of its own, named after it, in this
+// order.
 const ANIMALS = [
   ["elephants", 2610407.7, 1266282, 4.7],
   ["rhinos", 2610463.7, 1266054.5, 0],
@@ -907,8 +909,8 @@ const KINDS = {
 };
 // What is in the city, by number: L landmarks, P people, A animals, V vehicles, each numbered from
 // 01 in this order: [its letter, name, its kind (above, what makes it; else one src/main.js makes),
-// which of the kind's places are its copies]. A number with more copies in the city numbers them too, in
-// the order of their places (copy).
+// which of the kind's places are its copies]. A number with more copies in the city numbers them
+// too, in the order of their places (copy).
 const ALL = () => true;
 const ZOO = [...new Set(KINDS.zoo.places.map(({ group }) => group))];
 const NUMBERED = [

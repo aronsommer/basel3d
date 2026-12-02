@@ -1041,16 +1041,16 @@ const within = (edge, x, z) =>
     return az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax) ? !inside : inside;
   }, false);
 
-// The groups at their places ({ group, x, z, heading, scale, roam: the edge, if any, its animals roam
-// within }); ground(x, z): the height there; clear(x,
-// z, r): whether no tree reaches within r meters; danger: what they flee from (createFlight); open(x,
-// y, z, tx, tz): whether one may walk straight there; roofed(x, z): whether a house is there. Each
-// animal stands at the nearest spot clear of trees (a ring's middle so the whole ring is), one moved
-// for them also clear of its herd; returns
-// { meshes, roamers (a roaming place → where its first is), rings (a place with a ring → its middle
-// x, z and the meters round it), update(seconds, dt) }: per place, per body and per neck geometry one mesh, its
-// instances the animals with it, in one draw call. Fleeing, one stands on its legs (those in the
-// water put them down), its head up, its legs swinging as it goes; its tail wags all the while.
+// The groups at their places ({ group, x, z, heading, scale, roam: the edge, if any, its animals
+// roam within }); ground(x, z): the height there; clear(x, z, r): whether no tree reaches within r
+// meters; danger: what they flee from (createFlight); open(x, y, z, tx, tz): whether one may walk
+// straight there; roofed(x, z): whether a house is there. Each animal stands at the nearest spot
+// clear of trees (a ring's middle so the whole ring is), one moved for them also clear of its herd;
+// returns { meshes, roamers (a roaming place → where its first is), rings (a place with a ring →
+// its middle x, z and the meters round it), update(seconds, dt) }: per place, per body and per neck
+// geometry one mesh, its instances the animals with it, in one draw call. Fleeing, one stands on
+// its legs (those in the water put them down), its head up, its legs swinging as it goes; its tail
+// wags all the while.
 export function createZoo(places, ground, clear, danger, open, roofed) {
   const free = (x, z, r, wide = 0, mates = []) => {
     for (let d = 0; d <= 40; d += 2)

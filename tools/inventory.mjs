@@ -1,6 +1,6 @@
-// Checks INVENTORY.md against the numbers in src/catalog.js: each in "Every number" and in the lists
-// above it, and nothing there that is not one; and that each is in one of the showroom's zones
-// (src/sections.js). `npm run inventory`.
+// Checks INVENTORY.md against the numbers in src/catalog.js: each in "Every number" and in the
+// lists above it, and nothing there that is not one; and that each is in one of the showroom's
+// zones (src/sections.js). `npm run inventory`.
 import { readFileSync } from "node:fs";
 
 // A document whose every part takes any call and gives itself, for the canvases drawn on loading.

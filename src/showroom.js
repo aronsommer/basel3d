@@ -34,19 +34,18 @@ const [FOV, TILT] = [55, 0.9]; // degrees; radians from straight down over all
 
 // It opens as it was left, at first over all, as big as fits. The view moves, turns and zooms
 // freely as over the city; a tap on one's place chooses it, seen from the same side, a tap beside
-// goes back over all. element: lies over the scene and takes the pointer; leave: the button to close
-// it; bar: the chosen one's number, name and buttons (index.html); sun, hemisphere: the city's.
-// zones(): when it opens, [title, exhibits] (by the letter of their numbers, src/sections.js), an
-// exhibit { number, name, copies: those in the city (none: missing), one shown at a time, act:
-// { label, on(), toggle() }, a button of its own, group: those of one stay together in a row }, a
-// copy { object; x, y, z, heading: its origin and its turn from south, or frame(out): both, as a
-// Matrix4, for one that moves; slope: meters the ground rises there per meter east and south, taken
-// out here; around: x, z and the meters round there it moves in; room: meters its moving takes it
-// beyond its own place; grounded: whether it stands on its lowest point; look: { x, y, z, far } to
-// see it from in the city, if it stands otherwise here }.
+// goes back over all. element: lies over the scene and takes the pointer; leave: the button to
+// close it; bar: the chosen one's number, name and buttons (index.html); sun, hemisphere: the
+// city's. zones(): when it opens, [title, exhibits] (by the letter of their numbers,
+// src/sections.js), an exhibit { number, name, copies: those in the city (none: missing), one shown
+// at a time, act: { label, on(), toggle() }, a button of its own, group: those of one stay together
+// in a row }, a copy { object; x, y, z, heading: its origin and its turn from south, or frame(out):
+// both, as a Matrix4, for one that moves; slope: meters the ground rises there per meter east and
+// south, taken out here; around: x, z and the meters round there it moves in; room: meters its
+// moving takes it beyond its own place; grounded: whether it stands on its lowest point;
+// look: { x, y, z, far } to see it from in the city, if it stands otherwise here }.
 // changed(open) as it does or closes; pins: { count, has, toggle (of a number), any, all (on, or
-// off if any) };
-// go({ position, target }): shows the city from there.
+// off if any) }; go({ position, target }): shows the city from there.
 export function createShowroom(options) {
   const { renderer, sun, hemisphere, element, leave, bar, zones, changed, pins, go } = options;
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 5000);
@@ -142,8 +141,8 @@ export function createShowroom(options) {
     own.expandByVector(point.set(room, 0, room)); // where it moves to
     return { stand: stand.premultiply(set), set, own };
   }
-  // Takes the copy of an exhibit by after the one shown (number → which, kept), or the next one there,
-  // some may be gone with their building; null if all are.
+  // Takes the copy of an exhibit by after the one shown (number → which, kept), or the next one
+  // there, some may be gone with their building; null if all are.
   const picked = new Map();
   function take(exhibit, by = 0) {
     const { number, copies } = exhibit;
@@ -279,12 +278,12 @@ export function createShowroom(options) {
     texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
     labels.material.map = texture;
   }
-  // Where all stands, kept, so it is the same each time, however they have moved meanwhile: { titles
-  // (signs), places: number → its { at, width, slot (its label's too), depth }, grounds: the zones'
-  // fields (quads), all: the box of all, radius }.
+  // Where all stands, kept, so it is the same each time, however they have moved meanwhile:
+  // { titles (signs), places: number → its { at, width, slot (its label's too), depth }, grounds:
+  // the zones' fields (quads), all: the box of all, radius }.
   let layout = null;
-  // The zones from west to east, their exhibits in rows (lay), their fields all as deep, their fronts
-  // and names below them in line; each as wide as brings all closest together, near RATIO.
+  // The zones from west to east, their exhibits in rows (lay), their fields all as deep, their
+  // fronts and names below them in line; each as wide as brings all closest together, near RATIO.
   function arrange(zoned) {
     const tried = zoned.map(([, list]) => {
       const area = list.reduce((sum, e) => sum + (e.slot + GAP) * (e.depth + LABEL + GAP), 0);
@@ -484,7 +483,8 @@ export function createShowroom(options) {
     }
     let view = goal ?? copyView();
     if (!onChosen(view.target)) view = facing(chosen);
-    // Towards the screen's middle, not the view's (resize: half the bar lower), as the city has no bar.
+    // Towards the screen's middle, not the view's (resize: half the bar lower), as the city has no
+    // bar.
     const way = view.target.clone().sub(view.position);
     const far = way.length();
     const lift = new THREE.Vector3().crossVectors(way, camera.up).cross(way).normalize();
@@ -568,7 +568,8 @@ export function createShowroom(options) {
   element.addEventListener("wheel", () => (goal = null), { passive: true });
   leave.addEventListener("click", () => show(false));
   // No key goes further while it is open; Esc goes back over all, then closes it; →, ↑, D or W
-  // chooses the next by number (with none chosen the first), ←, ↓, A or S the one before, all round.
+  // chooses the next by number (with none chosen the first), ←, ↓, A or S the one before, all
+  // round.
   const STEPS = {
     ...{ ArrowRight: 1, ArrowUp: 1, KeyD: 1, KeyW: 1 },
     ...{ ArrowLeft: -1, ArrowDown: -1, KeyA: -1, KeyS: -1 },

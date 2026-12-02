@@ -1,5 +1,5 @@
-// Copies for the showroom (src/main.js) of what is drawn in one mesh all over the city: its geometry
-// and material are shared, only where its instances stand is their own.
+// Copies for the showroom (src/main.js) of what is drawn in one mesh all over the city: its
+// geometry and material are shared, only where its instances stand is their own.
 import * as THREE from "three";
 
 const GONE = -500; // scene y, below it one is hidden
@@ -35,7 +35,8 @@ export function lineup(object, perRow, apart) {
   return group;
 }
 
-// A flock (its mesh, round center) as it flies, drawn together: near meters of it for one out there.
+// A flock (its mesh, round center) as it flies, drawn together: near meters of it for one out
+// there.
 export function flock(mesh, center, near, low) {
   const own = new THREE.InstancedMesh(mesh.geometry, mesh.material, mesh.count);
   own.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

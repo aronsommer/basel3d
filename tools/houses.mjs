@@ -117,8 +117,8 @@ set({ name: "munster" }, "ID_A2683D37-9FFB-450E-8117-637EC6016F6B");
 set({ name: "elisabethen" }, "ID_DEE9D00F-5C58-42FF-8E70-CFC98B7B4E11");
 // The Käppelijoch, on the Mittlere Brücke: it falls with the bridge.
 set({ name: "joch" }, "ID_1CE42FD2-4F5F-433D-AAE9-F8513D7AA724");
-// The Universitätsspital, the Rega's helipads on its roof (src/catalog.js, V21 and V22); the BIZ tower, the
-// fighter jet on its roof (V25).
+// The Universitätsspital, the Rega's helipads on its roof (src/catalog.js, V21 and V22); the BIZ
+// tower, the fighter jet on its roof (V25).
 set({ name: "rega" }, "ID_5EEBEA27-69B4-4078-8DCE-21FD1902A9CC");
 set({ name: "biz" }, "ID_A7DE6D5C-97E1-404E-8AD0-7D3EF42E5972");
 // The Novartis Pavillon: its text field closes with it (src/pavilion.js).

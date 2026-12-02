@@ -125,10 +125,10 @@ function looks(lists, count, swimwear, caps = false) {
 }
 
 // loop: [x, z] points round, in the water where the ground is at most SHALLOW over water;
-// ground(x, z): the height there; ferries: src/ferries.js's (their line from a along r for length, mesh).
-// space: src/space.js's, where they are and keep room on land; danger: what the swans flee from
-// (src/people.js, createFlight).
-// { meshes, update(dt), swans: their meshes, people: each with x, z, heading, speed and whether gone (in the water) }.
+// ground(x, z): the height there; ferries: src/ferries.js's (their line from a along r for length,
+// mesh); space: src/space.js's, where they are and keep room on land; danger: what the swans flee
+// from (src/people.js, createFlight). { meshes, update(dt), swans: their meshes, people: each with
+// x, z, heading, speed and whether gone (in the water) }.
 export function createSwimmers(loop, ground, water, ferries, space, danger) {
   // Per point its height and whether it is in the water; the distances along the loop.
   const points = loop.map(([x, z]) => ({ x, z, y: ground(x, z) }));

@@ -758,12 +758,11 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     },
     coat,
     painted,
-    // The first vehicle of each model and length (of a model the shortest first) by itself, straight
-    // along z from 0 back, in its real size, sharing geometry and material, its mesh's
-    // userData.hidden(k, car): whether its corner k is not drawn on that car (as the shader has it):
-    // { object, side (as below),
-    // wears(c): whether its car c may wear graffiti, coat(material, c, s): a whole car's side on it
-    // (s: 1 right of its way, -1 left) }.
+    // The first vehicle of each model and length (of a model the shortest first) by itself,
+    // straight along z from 0 back, in its real size, sharing geometry and material, its mesh's
+    // userData.hidden(k, car): whether its corner k is not drawn on that car (as the shader has
+    // it): { object, side (as below), wears(c): whether its car c may wear graffiti,
+    // coat(material, c, s): a whole car's side on it (s: 1 right of its way, -1 left) }.
     samples() {
       const firsts = new Map();
       for (const vehicle of vehicles) {

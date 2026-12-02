@@ -1410,8 +1410,8 @@ load(
     mesh.material.dispose();
     mesh.material = material;
   };
-  // While on(), each of parts ({ test: { kind, j, s }, length, height, mesh, material }) takes the next
-  // of its kind's texts every TEST seconds.
+  // While on(), each of parts ({ test: { kind, j, s }, length, height, mesh, material }) takes the
+  // next of its kind's texts every TEST seconds.
   async function rounds(parts, on) {
     for (let round = 0; on(); round++) {
       for (const part of parts) {
@@ -2449,8 +2449,8 @@ const TURNED = new Set(["serpent", "fountains"]); // no heading of their places,
 const ON_SLOPE = new Set(["zoo", "feeder", "park"]); // each on the ground under it
 const once = new Map(); // what is made for the showroom, by key
 const madeOnce = (key, make) => once.get(key) ?? once.set(key, make()).get(key);
-// The ground under a figure's people or animals: its slope and y at the figure's place, so that none
-// is below it.
+// The ground under a figure's people or animals: its slope and y at the figure's place, so that
+// none is below it.
 function groundOf(object) {
   const at = [];
   const matrix = new THREE.Matrix4();
@@ -2608,7 +2608,8 @@ function copyOf(kind, figure) {
 const TRAFFIC = { cars: "car", trams: "tram", trains: "train", buses: "bus" };
 const samples = (kind, key = kind) =>
   madeOnce(key, () => movers[MOVER_KINDS.indexOf(TRAFFIC[kind])].samples());
-// Meters from the one with graffiti to the one without, and more round both, so their sides are seen.
+// Meters from the one with graffiti to the one without, and more round both, so their sides are
+// seen.
 const [BESIDE, SIDES] = [16, 5];
 const SHIPS = 12; // then the whales (src/ships.js)
 const MADE = {
@@ -2699,8 +2700,8 @@ function allExhibits() {
     return { number, name, copies, act: graffitiAct(kind), group: groupOf(kind, name) };
   });
 }
-// "Graffiti test" at the trams and trains, for all of them: while on, their whole cars take the next
-// texts in turn.
+// "Graffiti test" at the trams and trains, for all of them: while on, their whole cars take the
+// next texts in turn.
 const worn = new Map(); // a sample → a promise of its whole cars (graffiti.wear)
 let testing = null; // while on, a token of its own, so an earlier test stops
 function wearGraffiti(kind, sample) {
@@ -2720,7 +2721,8 @@ const graffitiAct = (kind) =>
   kind === "trams" || kind === "trains"
     ? { label: "Graffiti test", on: () => !!testing, toggle: () => testWorn(!testing) }
     : undefined;
-// Kept together in the showroom: one kind, or trams and trains, buses, those on water, those flying.
+// Kept together in the showroom: one kind, or trams and trains, buses, those on water, those
+// flying.
 const GROUPS = {
   ...Object.fromEntries(["trams", "trains"].map((kind) => [kind, "rails"])),
   ...Object.fromEntries(
@@ -2738,8 +2740,8 @@ function showPlace({ position: eye, target }) {
   const way = target.clone().sub(eye);
   const far = way.length();
   way.divideScalar(far);
-  // Turned round where the line of sight meets the ground, so the view stays as it is (updateOrbit);
-  // looking up, below what is seen.
+  // Turned round where the line of sight meets the ground, so the view stays as it is
+  // (updateOrbit); looking up, below what is seen.
   const at = new THREE.Vector3();
   const low = () => at.y <= heightAt(at.x, at.z) + CENTER;
   let d = 1;
@@ -2761,8 +2763,8 @@ function showPlace({ position: eye, target }) {
   camera.position.copy(eye);
   fling.set(0, 0, 0);
 }
-// What is shown there, seconds after the start: what is parked or flies by itself goes on, in its place
-// there; the traffic, the ships and those on foot elsewhere wait.
+// What is shown there, seconds after the start: what is parked or flies by itself goes on, in its
+// place there; the traffic, the ships and those on foot elsewhere wait.
 function still(seconds, dt) {
   for (const serpent of serpents) serpent.update(seconds);
   for (const craft of [...jets, ...basilisks, ...regas, ...helicopters])

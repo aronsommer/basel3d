@@ -114,7 +114,8 @@ const [CHAT_CHANCE, JOIN_CHANCE, LEAVE] = [0.08, 0.3, 1 / 120];
 const CHAT = [8, 20];
 const [MET, SPARE, MOST, DRIFT] = [40, 30, 4, 1];
 
-// A party of each kind (PARTIES), standing side by side, apart meters, facing south, for the showroom.
+// A party of each kind (PARTIES), standing side by side, apart meters, facing south, for the
+// showroom.
 export function createParties({ people, dogs }, apart) {
   const group = new THREE.Group();
   let next = 0; // each person a look of its own, in turn
