@@ -10,7 +10,11 @@
       }
       gtag("js", new Date());
     </script>
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- maximum-scale: on iOS only the map zooms, not the page (Safari: src/main.js). -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+    />
     <title>Basel 3D</title>
     <meta
       name="description"

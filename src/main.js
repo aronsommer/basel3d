@@ -77,6 +77,9 @@ import {
 // The UI's font (style.css, fonts/Inter.woff2) asked for now, while the city loads, so it is there
 // when the UI shows after the loading bar (no text before needs it).
 document.fonts.load('12px "Inter"');
+// Safari on iOS zooms the page with two fingers despite maximum-scale (index.html); only the map
+// zooms.
+addEventListener("gesturestart", (e) => e.preventDefault());
 
 const FLING_FRICTION = 3; // per second: how fast the view stops gliding after a drag
 const CENTER = 1; // meters the view's center (turned round, zoomed to) is above the terrain
