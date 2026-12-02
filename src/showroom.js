@@ -34,9 +34,9 @@ const [FOV, TILT] = [55, 0.9]; // degrees; radians from straight down over all
 
 // It opens as it was left, at first over all, as big as fits. The view moves, turns and zooms
 // freely as over the city; a tap on one's place chooses it, seen from the same side, a tap beside
-// goes back over all. element: lies over the scene and takes the pointer; leave: the button to
-// close it; bar: the chosen one's number, name and buttons (index.html); sun, hemisphere: the
-// city's. zones(): when it opens, [title, exhibits] (by the letter of their numbers,
+// chooses none, the view staying. element: lies over the scene and takes the pointer; leave: the
+// button to close it; bar: the chosen one's number, name and buttons (index.html); sun, hemisphere:
+// the city's. zones(): when it opens, [title, exhibits] (by the letter of their numbers,
 // src/sections.js), an exhibit { number, name, copies: those in the city (none: missing), one shown
 // at a time, act: { label, on(), toggle() }, a button of its own, group: those of one stay together
 // in a row }, a copy { object; x, y, z, heading: its origin and its turn from south, or frame(out):
@@ -420,8 +420,8 @@ export function createShowroom(options) {
     color.needsUpdate = true;
     frame.visible = !!chosen && pins.has(chosen.number);
   }
-  // Chooses one, or none (null), and goes there, or back to all.
-  function choose(exhibit) {
+  // Chooses one, or none (null), and goes there, or with back over all.
+  function choose(exhibit, back = false) {
     const left = chosen;
     chosen = exhibit;
     glide.set(0, 0, 0);
@@ -429,7 +429,7 @@ export function createShowroom(options) {
     refresh();
     resize();
     if (chosen) fly(facing(chosen));
-    else if (left) fly(home());
+    else if (left && back) fly(home());
   }
   // The frame round the chosen one, shown if it is pinned (refresh).
   function mark() {
@@ -581,7 +581,7 @@ export function createShowroom(options) {
         if (!open) return;
         e.stopImmediatePropagation();
         if (type === "keyup" || e.metaKey || e.ctrlKey || e.altKey) return;
-        if (e.code === "Escape") return chosen ? choose(null) : show(false);
+        if (e.code === "Escape") return chosen ? choose(null, true) : show(false);
         const by = STEPS[e.code];
         if (!by) return;
         const n = exhibits.length;
