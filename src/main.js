@@ -24,6 +24,7 @@ import { cluster, flock, inPlace, lineup } from "./lineups.js";
 import { ZONES } from "./sections.js";
 import { createShowroom } from "./showroom.js";
 import { createControls, zoomSpeed } from "./controls.js";
+import { keep, keepOn, recall, recallOn } from "./stored.js";
 import { createStation } from "./station.js";
 import { createFireStation } from "./firestation.js";
 import { createPride, dress, prideShader } from "./pride.js";
@@ -499,14 +500,13 @@ const explosions = createExplosions(scene, structures, heightAt, camera, joch);
 // What is blown up stays so in this browser until "Rebuild Basel", as long as the models are the
 // same (by their hashes, public/size.json), since the numbers belong to them. Rebuild forgets it
 // and loads the page again. destroyed holds only what was really removed, so the counter is exact.
-const DESTROYED_KEY = "basel3d.destroyed"; // { models, numbers }
 const { total } = structures;
 const MODELS = `${files[CITY].hash} ${files["bridges.glb"].hash}`;
 let saved = [];
 try {
-  const stored = JSON.parse(localStorage.getItem(DESTROYED_KEY));
+  const stored = JSON.parse(recall("destroyed"));
   if (stored?.models === MODELS && Array.isArray(stored.numbers)) saved = stored.numbers;
-} catch {} // storage blocked or not JSON
+} catch {} // not JSON
 saved = saved.filter(Number.isInteger);
 // The decks of all destroyed bridges, taken before they are hidden; cut into the ways and rails
 // once these exist.
@@ -515,9 +515,7 @@ const graffitiHomes = homesOf(structures); // before any is hidden
 const destroyed = new Set(explosions.ruin(saved));
 const resetButton = document.getElementById("reset");
 resetButton.addEventListener("click", () => {
-  try {
-    localStorage.removeItem(DESTROYED_KEY);
-  } catch {} // storage blocked
+  keep("destroyed", null);
   location.reload();
 });
 // Top left, how many buildings and bridges are still standing, counting down as they are destroyed.
@@ -613,12 +611,7 @@ function destroy(number) {
 }
 // Stores these numbers as the ones destroyed; whether it could.
 function save(numbers) {
-  try {
-    localStorage.setItem(DESTROYED_KEY, JSON.stringify({ models: MODELS, numbers }));
-    return true;
-  } catch {
-    return false; // storage blocked
-  }
+  return keep("destroyed", JSON.stringify({ models: MODELS, numbers }));
 }
 // The basilisk's fire shot sound.
 const fireSound = load(["fireball.mp3"], () => {}).then(([bytes]) => bytes);
@@ -880,28 +873,14 @@ function updateBadges() {
 // come within APART px of one shown before it (updateNames).
 const [LANDMARK_RANGE, BASILISK_RANGE] = [3000, 1000]; // meters
 // Shown as last chosen in this browser, else not.
-const NAMES_KEY = "basel3d.names"; // "1" (on) or "0"
 const namesBox = document.getElementById("names-box");
-try {
-  namesBox.checked = localStorage.getItem(NAMES_KEY) === "1";
-} catch {} // storage blocked
-namesBox.addEventListener("change", () => {
-  try {
-    localStorage.setItem(NAMES_KEY, namesBox.checked ? "1" : "0");
-  } catch {} // storage blocked
-});
+namesBox.checked = recallOn("names");
+namesBox.addEventListener("change", () => keepOn("names", namesBox.checked));
 // "Mouse aim" in the menu (only where there is a mouse): what fires aims at what is under the
 // mouse (mouseRay), not ahead. As last chosen in this browser, else not.
-const AIM_KEY = "basel3d.aim"; // "1" (on) or "0"
 const aimBox = document.getElementById("aim-box");
-try {
-  aimBox.checked = localStorage.getItem(AIM_KEY) === "1";
-} catch {} // storage blocked
-aimBox.addEventListener("change", () => {
-  try {
-    localStorage.setItem(AIM_KEY, aimBox.checked ? "1" : "0");
-  } catch {} // storage blocked
-});
+aimBox.checked = recallOn("aim");
+aimBox.addEventListener("change", () => keepOn("aim", aimBox.checked));
 
 // Fullscreen, also left with Esc. iPhone has no Fullscreen API.
 const fullscreenBox = document.getElementById("fullscreen-box");
@@ -3480,7 +3459,6 @@ addEventListener("resize", () => {
 // a move keeps it, and not when the view did not move, so it does not creep by rounding; read at
 // the start and when the URL changes.
 const VIEW_EVERY = 500;
-const HASH_KEY = "basel3d.lastHash"; // the hash writeView last wrote
 // Camera distance (meters) <-> web map zoom at a latitude, for the window's height.
 const EARTH = 40075016.686; // meters around the equator
 const perZoom = (lat) =>
@@ -3524,17 +3502,13 @@ function writeView(time) {
   const hash = `#map=${zoom.toFixed(2)}/${lat.toFixed(6)}/${lon.toFixed(6)}/${bearing}/${pitch}`;
   [viewShown, viewWritten] = [shown, time];
   if (hash !== location.hash) history.replaceState(null, "", hash);
-  try {
-    localStorage.setItem(HASH_KEY, hash);
-  } catch {} // storage blocked
+  keep("lastHash", hash);
 }
 addEventListener("hashchange", readView);
 
 // Start where the URL says, else at the last view in this browser (null, if none, leaves the URL
 // as it is), else above the city, looking at the Münster.
-try {
-  if (!location.hash) history.replaceState(null, "", localStorage.getItem(HASH_KEY));
-} catch {} // storage blocked
+if (!location.hash) history.replaceState(null, "", recall("lastHash"));
 if (!readView()) {
   orbit.target.set(537, heightAt(537, 99) + CENTER, 99);
   camera.position.copy(orbit.target).add(new THREE.Vector3(-1500, 1400, 2200));
@@ -3781,11 +3755,8 @@ addEventListener("keydown", (e) => {
 
 // Day or night (src/daylight.js) by "Night" in the menu, as last chosen in this browser, else day;
 // the mown lawn darkening with the light, as no light shines on it.
-const NIGHT_KEY = "basel3d.night"; // "1" (on) or "0"
 const nightBox = document.getElementById("night-box");
-try {
-  nightBox.checked = localStorage.getItem(NIGHT_KEY) === "1";
-} catch {} // storage blocked
+nightBox.checked = recallOn("night");
 const daylight = createDaylight({
   sun,
   hemisphere,
@@ -3796,9 +3767,7 @@ const daylight = createDaylight({
 });
 nightBox.addEventListener("change", () => {
   daylight.set(nightBox.checked);
-  try {
-    localStorage.setItem(NIGHT_KEY, nightBox.checked ? "1" : "0");
-  } catch {} // storage blocked
+  keepOn("night", nightBox.checked);
 });
 
 // The button "Street map" (#streetmap): the street map of src/streetmap.js on the terrain, built on
@@ -3806,13 +3775,13 @@ nightBox.addEventListener("change", () => {
 // the ground (updateNames); of the rest only the sky and the lights (all on layer STREET_MAP). As
 // last chosen in this browser, else not.
 const STREET_MAP = 2;
-const STREET_MAP_KEY = "basel3d.streetmap"; // "1" (on) or "0"
 const streetMapButton = document.getElementById("streetmap");
-let streetMapWanted = false; // the last choice, kept while the street map loads
+let streetMapWanted = false; // the last choice, kept while the street map loads and in this browser
 for (const o of [hemisphere, sun, sky]) o.layers.enable(STREET_MAP);
 let [streetMap, treeDots] = [null, null];
 async function showStreetMap(on) {
   streetMapWanted = on;
+  keepOn("streetmap", on);
   if (on && !streetMap) {
     const { x0, z0, chunk, columns, rows } = terrainInfo;
     const area = [x0, z0, columns * chunk, rows * chunk];
@@ -3847,15 +3816,8 @@ async function showStreetMap(on) {
   document.body.toggleAttribute("data-streetmap", shown); // no button to walk (style.css)
   camera.layers.set((shownLayer = shown ? STREET_MAP : 0));
 }
-try {
-  if (localStorage.getItem(STREET_MAP_KEY) === "1") showStreetMap(true);
-} catch {} // storage blocked
-streetMapButton.addEventListener("click", () => {
-  showStreetMap(!streetMapWanted);
-  try {
-    localStorage.setItem(STREET_MAP_KEY, streetMapWanted ? "1" : "0");
-  } catch {} // storage blocked
-});
+if (recallOn("streetmap")) showStreetMap(true);
+streetMapButton.addEventListener("click", () => showStreetMap(!streetMapWanted));
 
 let last = performance.now();
 let afloat = 0; // seconds the ferries and ships have moved
