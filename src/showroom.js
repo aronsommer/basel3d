@@ -70,7 +70,7 @@ export function createShowroom(options) {
 
   // How an exhibit stands here: turned to the south, on level ground, its origin at 0; and its box.
   const [matrix, point] = [new THREE.Matrix4(), new THREE.Vector3()];
-  const [middle, extent] = [new THREE.Vector3(), new THREE.Vector3()];
+  const extent = new THREE.Vector3();
   const [from, to] = [new THREE.Vector3(), new THREE.Vector3()]; // a side's ends
   function stood(copy) {
     const { object, x, y, z, heading = 0, slope: [a, b] = [0, 0], around, room = 0 } = copy;
@@ -449,7 +449,8 @@ export function createShowroom(options) {
   // The view of one as big as fits, from the same side.
   const facing = ({ own }) => fit(own, new THREE.Vector3(...VIEW).normalize(), FILL, NEAREST);
   // The view of a box filling fill of the screen above the bar, looking along -way, at least least
-  // meters off it.
+  // meters off it; its middle in the middle above the bar, the view turned down that much, no view
+  // offset, so the city's camera sees just the same (Show).
   const [right, up] = [new THREE.Vector3(), new THREE.Vector3()];
   function fit(box, way, fill, least) {
     const target = box.getCenter(new THREE.Vector3());
@@ -463,17 +464,19 @@ export function createShowroom(options) {
       const out = Math.max(Math.abs(corner.dot(right)) / across, Math.abs(corner.dot(up)) / along);
       far = Math.max(far, corner.dot(way) + out);
     }
-    return { target, position: target.clone().addScaledVector(way, far) };
+    const position = target.clone().addScaledVector(way, far);
+    const k = (low / size.y) * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    target
+      .sub(position)
+      .addScaledVector(up, -k * far)
+      .setLength(far)
+      .add(position);
+    return { target, position };
   }
   const corners = ({ min, max }) =>
     [min.x, max.x].flatMap((x) =>
       [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new THREE.Vector3(x, y, z))),
     );
-  // Whether a view's target is at the chosen one.
-  function onChosen(target) {
-    const { own } = chosen;
-    return target.distanceTo(own.getCenter(middle)) < 0.25 * own.getSize(extent).length();
-  }
   shower.addEventListener("click", () => {
     const { look } = chosen;
     if (look) {
@@ -482,21 +485,13 @@ export function createShowroom(options) {
       show(false);
       return go({ position, target });
     }
-    let view = goal ?? copyView();
-    if (!onChosen(view.target)) view = facing(chosen);
-    // Towards the screen's middle, not the view's (resize: half the bar lower), as the city has no
-    // bar.
-    const way = view.target.clone().sub(view.position);
-    const far = way.length();
-    const lift = new THREE.Vector3().crossVectors(way, camera.up).cross(way).normalize();
-    const k = (low / size.y) * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-    way.divideScalar(far).addScaledVector(lift, -k).setLength(far);
-    matrix.copy(chosen.stand).invert(); // in the city
-    const [position, target] = [view.position, way.add(view.position)].map((v) =>
-      v.clone().applyMatrix4(matrix),
-    );
+    // The view as it is or goes, if the chosen one is in sight (render's frustum), else one of it,
+    // in the city.
+    const view = goal ?? (frustum.intersectsSphere(chosen.sphere) ? copyView() : facing(chosen));
+    matrix.copy(chosen.stand).invert();
+    const [eye, aim] = [view.position, view.target].map((v) => v.clone().applyMatrix4(matrix));
     show(false);
-    go({ position, target });
+    go({ position: eye, target: aim });
   });
   for (const [button, by] of [
     [before, -1],
@@ -608,7 +603,8 @@ export function createShowroom(options) {
     if (first) {
       controls = new MapControls(camera, element);
       Object.assign(controls, { enableDamping: true, dampingFactor: 0.25 });
-      Object.assign(controls, { maxPolarAngle: 1.5, minDistance: 1, zoomToCursor: true });
+      // No flatter than the city's (src/main.js), so Show sees the same.
+      Object.assign(controls, { maxPolarAngle: 1.45, minDistance: 1, zoomToCursor: true });
       twist(controls, element);
     }
     controls.maxTargetRadius = layout.radius;
@@ -625,7 +621,7 @@ export function createShowroom(options) {
     camera.position.copy(position);
     controls.update();
   }
-  // Fits the camera to the screen, the view's middle to what the bar leaves free.
+  // Fits the camera to the screen, and the view to what the bar leaves free (fit).
   function resize() {
     if (size.x === innerWidth && size.y === innerHeight) return;
     const turned = size.x && size.x !== innerWidth;
@@ -633,7 +629,6 @@ export function createShowroom(options) {
     low = Math.max(0, size.y - bar.getBoundingClientRect().top); // px
     camera.aspect = size.x / size.y;
     controls.maxDistance = 1.5 * home().position.length();
-    camera.setViewOffset(size.x, size.y, 0, low / 2, size.x, size.y);
     if (turned) fly(chosen ? facing(chosen) : home());
   }
   const [frustum, seen] = [new THREE.Frustum(), new THREE.Matrix4()];
