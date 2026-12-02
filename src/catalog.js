@@ -910,7 +910,9 @@ const KINDS = {
 // What is in the city, by number: L landmarks, P people, A animals, V vehicles, each numbered from
 // 01 in this order: [its letter, name, its kind (above, what makes it; else one src/main.js makes),
 // which of the kind's places are its copies]. A number with more copies in the city numbers them
-// too, in the order of their places (copy).
+// too, in the order of their places (copy). The order is the showroom's, front left to back right:
+// of a letter the shallow first, the deep and tall last, what belongs together side by side; a new
+// one goes where its size puts it, the numbers after it moving on (INVENTORY.md with them).
 const ALL = () => true;
 const ZOO = [...new Set(KINDS.zoo.places.map(({ group }) => group))];
 const NUMBERED = [

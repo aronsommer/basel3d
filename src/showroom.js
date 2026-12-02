@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { copyNumber } from "./catalog.js";
 import { BLUE, MAGENTA } from "./lines.js";
+import { twist } from "./twist.js";
 
 const [GAP, LEAST] = [4, 6]; // meters between exhibits' places, and one's place is wide at least
 const [SPACE, LABEL] = [1.5, 3.5]; // meters from an exhibit's place to its label, kept for both
@@ -608,6 +609,7 @@ export function createShowroom(options) {
       controls = new MapControls(camera, element);
       Object.assign(controls, { enableDamping: true, dampingFactor: 0.25 });
       Object.assign(controls, { maxPolarAngle: 1.5, minDistance: 1, zoomToCursor: true });
+      twist(controls, element);
     }
     controls.maxTargetRadius = layout.radius;
     const { number } = chosen ?? {};

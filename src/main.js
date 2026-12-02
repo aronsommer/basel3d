@@ -24,6 +24,7 @@ import { CATALOG, GOALS, copyNumber } from "./catalog.js";
 import { cluster, flock, inPlace, lineup } from "./lineups.js";
 import { ZONES } from "./sections.js";
 import { createShowroom } from "./showroom.js";
+import { twist } from "./twist.js";
 import { createStation } from "./station.js";
 import { createFireStation } from "./firestation.js";
 import { createPride, dress, prideShader } from "./pride.js";
@@ -221,6 +222,7 @@ const orbit = new MapControls(camera, renderer.domElement);
 orbit.enableDamping = true;
 orbit.maxPolarAngle = 1.45;
 orbit.minDistance = 0.5;
+twist(orbit, renderer.domElement);
 // Fits the camera to the window: the farthest zoom shows the whole area from above, with a margin,
 // and the camera sees from there to the area's far corner.
 function fitCamera() {
