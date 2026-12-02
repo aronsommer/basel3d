@@ -1,4 +1,4 @@
-// The showroom, "Showroom" in the menu: exhibits side by side in their real sizes, over all else.
+// The showroom, opened by its button: exhibits side by side in their real sizes, over all else.
 // None is built again: each stays where it is in the city and is drawn by a camera moved and turned
 // as if it stood at its place here, all into one picture.
 import * as THREE from "three";

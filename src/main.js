@@ -2564,7 +2564,7 @@ function checkMuseum() {
     if (!objects.some(({ position: { x, z } }) => atMuseum(x, z)))
       console.warn("Not in the museum (src/museum.js):", objects[0]);
 }
-// The showroom (src/showroom.js), "Showroom" in the menu: all of the catalog by number, in the zones of
+// The showroom (src/showroom.js), by its button: all of the catalog by number, in the zones of
 // src/sections.js; of what has places in the city each of them, else one. Meanwhile the city waits.
 // Meters the sea serpent's sway takes it to either side.
 const SERPENT_SWAY = 25;
@@ -2905,7 +2905,6 @@ function still(seconds, dt) {
   animals.update(seconds, dt);
   once.get("strays")?.update(seconds, dt);
 }
-const showroomBox = document.getElementById("showroom-box");
 const showroom = createShowroom({
   ...{ renderer, sky, sun, hemisphere },
   element: document.getElementById("showroom"),
@@ -2936,7 +2935,6 @@ const showroom = createShowroom({
     if (open && riding) getOff();
     if (open) setPlacing(false);
     inShowroom = open;
-    showroomBox.checked = open;
     document.getElementById("menu").open = false;
     craneLoads(!open);
     document.getElementById("panels").inert = open;
@@ -2953,7 +2951,7 @@ const showroom = createShowroom({
     ferries.update(afloat, 0);
   },
 });
-showroomBox.addEventListener("change", () => showroom.show(showroomBox.checked));
+document.getElementById("showroom-button").addEventListener("click", () => showroom.show(true));
 const flying = () => pilot() !== undefined;
 // The tank ridden, if any (src/tank.js).
 const tankRide = drives.find(([vehicles]) => vehicles === tanks)[1];
@@ -4006,6 +4004,7 @@ async function showStreetMap(on) {
   }
   const shown = streetMapWanted;
   streetMapButton.setAttribute("aria-pressed", shown);
+  streetMapButton.title = streetMapButton.ariaLabel = shown ? "3D" : "Map"; // where it leads
   if (shown && riding) getOff();
   if (shown) setPlacing(false);
   document.body.toggleAttribute("data-streetmap", shown); // no button to walk (style.css)
