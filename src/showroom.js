@@ -2,10 +2,9 @@
 // None is built again: each stays where it is in the city and is drawn by a camera moved and turned
 // as if it stood at its place here, all into one picture.
 import * as THREE from "three";
-import { MapControls } from "three/addons/controls/MapControls.js";
 import { copyNumber } from "./catalog.js";
 import { BLUE, MAGENTA } from "./lines.js";
-import { twist } from "./twist.js";
+import { createControls, zoomSpeed } from "./controls.js";
 
 const [GAP, LEAST] = [4, 6]; // meters between exhibits' places, and one's place is wide at least
 const [SPACE, LABEL] = [1.5, 3.5]; // meters from an exhibit's place to its label, kept for both
@@ -601,11 +600,7 @@ export function createShowroom(options) {
     }
     const first = !controls;
     if (first) {
-      controls = new MapControls(camera, element);
-      Object.assign(controls, { enableDamping: true, dampingFactor: 0.25 });
-      // No flatter than the city's (src/main.js), so Show sees the same.
-      Object.assign(controls, { maxPolarAngle: 1.45, minDistance: 1, zoomToCursor: true });
-      twist(controls, element);
+      controls = createControls(camera, element); // as the city's, so Show sees the same
     }
     controls.maxTargetRadius = layout.radius;
     const { number } = chosen ?? {};
@@ -663,6 +658,7 @@ export function createShowroom(options) {
       // Closer than 1 m close up; further from far away, against flicker.
       const r = camera.position.distanceTo(controls.target);
       camera.near = Math.max(Math.min(r / 10, 1), r / 1000);
+      controls.zoomSpeed = zoomSpeed(r, pressed.size > 0);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
     },

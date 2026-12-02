@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
-import { MapControls } from "three/addons/controls/MapControls.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { createBuildings } from "./buildings.js";
@@ -24,7 +23,7 @@ import { CATALOG, GOALS, copyNumber } from "./catalog.js";
 import { cluster, flock, inPlace, lineup } from "./lineups.js";
 import { ZONES } from "./sections.js";
 import { createShowroom } from "./showroom.js";
-import { twist } from "./twist.js";
+import { createControls, zoomSpeed } from "./controls.js";
 import { createStation } from "./station.js";
 import { createFireStation } from "./firestation.js";
 import { createPride, dress, prideShader } from "./pride.js";
@@ -221,11 +220,7 @@ const FOV = 55; // degrees, top to bottom; FPV_FOV through a drone's camera, whi
 const FPV_FOV = 90;
 const AREA = 8000; // meters, the area's side (tools/area.mjs)
 const camera = new THREE.PerspectiveCamera(FOV);
-const orbit = new MapControls(camera, renderer.domElement);
-orbit.enableDamping = true;
-orbit.maxPolarAngle = 1.45;
-orbit.minDistance = 0.5;
-twist(orbit, renderer.domElement);
+const orbit = createControls(camera, renderer.domElement); // src/controls.js
 // Fits the camera to the window: the farthest zoom shows the whole area from above, with a margin,
 // and the camera sees from there to the area's far corner.
 function fitCamera() {
@@ -244,8 +239,6 @@ let stoppedGlide = false;
 renderer.domElement.addEventListener(
   "pointerdown",
   (e) => {
-    // Alt + left drag rotates (MapControls already does this for Cmd, Ctrl and Shift).
-    orbit.mouseButtons.LEFT = e.altKey ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
     pointers.add(e.pointerId);
     stoppedGlide =
       orbit.enabled && fling.length() > 0.02 * camera.position.distanceTo(orbit.target);
@@ -3469,8 +3462,7 @@ function updateOrbit(dt) {
   const r = camera.position.distanceTo(orbit.target);
   camera.near = Math.max(Math.min(r / 10, 1), r / 1000);
   camera.updateProjectionMatrix();
-  // Scrolling zooms up to twice as fast close up; dragging and touch as usual.
-  orbit.zoomSpeed = pointers.size ? 1 : 1 + 50 / (50 + r);
+  orbit.zoomSpeed = zoomSpeed(r, pointers.size > 0);
 }
 
 SCREEN.value = innerHeight; // for the street map's lines (src/streetmap.js)
