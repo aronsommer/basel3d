@@ -13,6 +13,7 @@
   --radius: 10px;
   --glass: 10, 15, 40; /* the glass's color (red, green, blue), also in the counter's shadow */
   --magenta: #ff00ff;
+  --blue: #1e90ff; /* chosen, as BLUE in src/lines.js */
 }
 html,
 body {
@@ -59,8 +60,7 @@ p {
 #where,
 #esc,
 #exhibit,
-#steer button,
-#step button {
+#steer button {
   background: rgba(var(--glass), 0.5);
   -webkit-backdrop-filter: blur(12px) saturate(200%); /* Safari before 18 */
   backdrop-filter: blur(12px) saturate(200%);
@@ -469,7 +469,7 @@ body:not([data-streetmap]) #streetmap .to-city {
 #dev .tools [aria-pressed="true"],
 #dev .tool[aria-pressed="true"],
 #points [aria-pressed="true"] {
-  background: #1e90ff;
+  background: var(--blue);
 }
 /* The Dev tools paused (src/main.js): the one in use dimmed, the graffiti editor's panel and the
    Transform tool's tag gone. */
@@ -824,8 +824,7 @@ body[data-streetmap] #names .landmark::after {
    the middle stays free and passes taps to the scene. With a mouse in the middle, laid out like the keys they show
    (W, A, S, D, Q, Space / Mouse), but only showing them: clicks go through to the scene, so
    a click anywhere fires. */
-#steer,
-#step {
+#steer {
   position: absolute;
   bottom: calc(env(safe-area-inset-bottom) + 24px);
   left: calc(env(safe-area-inset-left) + 16px);
@@ -839,16 +838,16 @@ body[data-streetmap] #names .landmark::after {
   gap: var(--gap);
   pointer-events: none;
 }
-:is(#steer, #step) [data-key="ArrowUp"] {
+#steer [data-key="ArrowUp"] {
   grid-area: ArrowUp;
 }
-:is(#steer, #step) [data-key="ArrowLeft"] {
+#steer [data-key="ArrowLeft"] {
   grid-area: ArrowLeft;
 }
-:is(#steer, #step) [data-key="ArrowDown"] {
+#steer [data-key="ArrowDown"] {
   grid-area: ArrowDown;
 }
-:is(#steer, #step) [data-key="ArrowRight"] {
+#steer [data-key="ArrowRight"] {
   grid-area: ArrowRight;
 }
 #steer [data-key="Space"] {
@@ -857,12 +856,10 @@ body[data-streetmap] #names .landmark::after {
 #steer #stop {
   grid-area: Stop;
 }
-#steer[hidden],
-#step[hidden] {
+#steer[hidden] {
   display: none;
 }
-#steer button,
-#step button {
+#steer button {
   width: 56px;
   height: 56px;
   padding: 0;
@@ -879,15 +876,13 @@ body[data-streetmap] #names .landmark::after {
   font-size: 12px;
   border-radius: 50%;
 }
-#steer kbd,
-#step kbd {
+#steer kbd {
   display: none;
   font: inherit;
   line-height: 1;
 }
 @media (pointer: fine) {
-  #steer,
-  #step {
+  #steer {
     left: 50%;
     right: auto;
     transform: translateX(-50%);
@@ -904,13 +899,10 @@ body[data-streetmap] #names .landmark::after {
       "ArrowLeft ArrowDown ArrowRight";
   }
   /* The buttons smaller, as they only show the keys. */
-  #steer button,
-  #step button {
+  #steer button {
     width: var(--button);
     height: var(--button);
     font-size: 12px;
-  }
-  #steer button {
     pointer-events: none;
   }
   #steer [data-key="Space"],
@@ -921,8 +913,7 @@ body[data-streetmap] #names .landmark::after {
     width: auto; /* as wide as the three above */
     padding: 0 12px;
   }
-  #steer kbd,
-  #step kbd {
+  #steer kbd {
     display: block;
   }
 }
@@ -976,22 +967,11 @@ body[data-mode="loading"] #counter {
 #leave {
   cursor: pointer;
 }
-/* The buttons to step, as the steering ones without the round ones, with a mouse clicked too. */
-#step {
-  grid-template-areas: "ArrowLeft ArrowRight . ArrowDown ArrowUp";
-}
-@media (pointer: fine) {
-  #step {
-    grid-template-areas:
-      ". ArrowUp ."
-      "ArrowLeft ArrowDown ArrowRight";
-  }
-}
-/* The chosen exhibit's number, name and buttons, or those of all, over the buttons to step, between
-   them where there is room; always as big. */
+/* The chosen exhibit's number, name and buttons, or those of all, at the bottom in the middle, where
+   the steering buttons are; always as big. */
 #exhibit {
   position: absolute;
-  bottom: calc(env(safe-area-inset-bottom) + 24px + 56px + var(--gap));
+  bottom: calc(env(safe-area-inset-bottom) + 24px);
   left: 50%;
   transform: translateX(-50%);
   box-sizing: border-box;
@@ -999,18 +979,6 @@ body[data-mode="loading"] #counter {
   padding: 8px;
   text-align: center;
   line-height: 16px;
-}
-@media (pointer: fine) {
-  #exhibit {
-    bottom: calc(env(safe-area-inset-bottom) + 24px + 2 * (var(--button) + var(--gap)));
-  }
-}
-@media not (pointer: fine) {
-  @media (min-width: 520px) {
-    #exhibit {
-      bottom: calc(env(safe-area-inset-bottom) + 24px);
-    }
-  }
 }
 #exhibit b,
 #exhibit > span {
@@ -1064,7 +1032,7 @@ body[data-mode="loading"] #counter {
 #exhibit[hidden],
 #exhibit [hidden],
 #leave[hidden],
-body[data-showroom] > :not(canvas, #showroom, #step, #exhibit, #leave, #panels),
+body[data-showroom] > :not(canvas, #showroom, #exhibit, #leave, #panels),
 body[data-showroom] #panels > :not(#dev) {
   display: none;
 }

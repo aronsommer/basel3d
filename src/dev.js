@@ -21,7 +21,7 @@ const SCALES = [1, 0.75, 0.5]; // of the pixel ratio
 // aerial(on): shows the aerial photo or the map again, its promise done when it does; god(on):
 // turns God mode on or off; riders(on): shows the riders on all vehicles or only on the one ridden;
 // axes(on): shows the axes or hides them; graffiti(on, box): turns the graffiti editor on or off,
-// its panel in box (an element); placer: src/placer.js's.
+// its panel in box (an element); placer: src/placer.js's. Its view() shows the View page.
 export function createDev(renderer, render, parts, aerial, god, riders, axes, graffiti, placer) {
   const box = document.getElementById("dev-box");
   try {
@@ -161,32 +161,35 @@ export function createDev(renderer, render, parts, aerial, god, riders, axes, gr
     [frames, timed, cpu, gpu, since, fresh] = [0, 0, 0, 0, performance.now(), true];
   });
 
-  return () => {
-    if (!box.checked) return render();
-    renderer.info.reset();
-    if (frames++ % SAMPLE) draw();
-    else {
-      finish(); // the frames before, so only this one is timed
-      const begin = performance.now();
-      draw();
-      const handed = performance.now();
-      finish();
-      timed++;
-      cpu += handed - begin;
-      gpu += performance.now() - handed;
-    }
-    const now = performance.now();
-    if (!fresh && now - since < 1000) return;
-    const rows = [
-      ["FPS", Math.round((frames * 1000) / (now - since))],
-      ["Draw", `${((cpu + gpu) / timed).toFixed(1)} ms`],
-      ["CPU", `${(cpu / timed).toFixed(1)} ms`],
-      ["GPU", `${(gpu / timed).toFixed(1)} ms`],
-      ["Tris", `${(renderer.info.render.triangles / 1e6).toFixed(2)} M`],
-      ["Calls", renderer.info.render.calls],
-    ];
-    stats.replaceChildren(...rows.flat().map((textContent) => element("span", { textContent })));
-    shown = rows.map((row) => row.join(" "));
-    [frames, timed, cpu, gpu, since, fresh] = [0, 0, 0, 0, now, false];
-  };
+  return Object.assign(
+    () => {
+      if (!box.checked) return render();
+      renderer.info.reset();
+      if (frames++ % SAMPLE) draw();
+      else {
+        finish(); // the frames before, so only this one is timed
+        const begin = performance.now();
+        draw();
+        const handed = performance.now();
+        finish();
+        timed++;
+        cpu += handed - begin;
+        gpu += performance.now() - handed;
+      }
+      const now = performance.now();
+      if (!fresh && now - since < 1000) return;
+      const rows = [
+        ["FPS", Math.round((frames * 1000) / (now - since))],
+        ["Draw", `${((cpu + gpu) / timed).toFixed(1)} ms`],
+        ["CPU", `${(cpu / timed).toFixed(1)} ms`],
+        ["GPU", `${(gpu / timed).toFixed(1)} ms`],
+        ["Tris", `${(renderer.info.render.triangles / 1e6).toFixed(2)} M`],
+        ["Calls", renderer.info.render.calls],
+      ];
+      stats.replaceChildren(...rows.flat().map((textContent) => element("span", { textContent })));
+      shown = rows.map((row) => row.join(" "));
+      [frames, timed, cpu, gpu, since, fresh] = [0, 0, 0, 0, now, false];
+    },
+    { view: () => show("View") },
+  );
 }

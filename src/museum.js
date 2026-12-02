@@ -146,58 +146,54 @@ const back = (k, meters) => {
 // A ferry across the Rhine south of the serpent, as src/ferries.js's LANDINGS (the left bank's
 // landing first), without a name, so not among the city's names.
 export const FERRY = [null, [47.578275, 7.583038], [47.578248, 7.585838]];
-// The catalog's (src/catalog.js), by id, a place per variant in order; any other the next free spot.
+// The catalog's (src/catalog.js), by number, its place; any other vehicle the next free spot.
 const AT = {
-  T5: [between(FERRY[1], FERRY[2])], // midway between its landings, as the city's
-  V1: [spot(0), spot(1)],
-  V2: [spot(2)],
-  V3: [spot(3)],
-  V4: [spot(4), spot(5)],
-  V5: [spot(6)],
-  V6: [spot(7)],
-  V7: [spot(8, back(8, 2))],
-  V8: [spot(9, back(9, 2))],
-  V9: [spot(11, point(47.581938, 7.581535))],
+  V31: between(FERRY[1], FERRY[2]), // midway between its landings, as the city's
+  V11: spot(0),
+  V12: spot(1),
+  V13: spot(2),
+  V16: spot(3),
+  V01: spot(4),
+  V02: spot(5),
+  V03: spot(6),
+  V06: spot(7),
+  V17: spot(8, back(8, 2)),
+  V24: spot(9, back(9, 2)),
+  A83: spot(11, point(47.581938, 7.581535)),
   // North of the parking, side by side, facing west.
-  V19: [{ ...point(47.582206, 7.581128), heading: -1.684 }],
-  V20: [{ ...point(47.582194, 7.5813), heading: -1.684 }],
-  ...(() => {
-    const at = ([lat, lon]) => [{ ...point(lat, lon), heading: UPSTREAM }];
-    return { V15: at(BOATS[0]), V16: at(BOATS[1]) };
-  })(),
-  V10: PADS.map(([x, z]) => ({ x, z, heading: VEHICLES.heading })),
-  V11: [between([47.580465, 7.581135], [47.580211, 7.581102])],
-  V12: [between([47.58032, 7.580003], [47.580766, 7.580079])],
-  V13: [between([47.579729, 7.58164], [47.579173, 7.5815])],
-  V14: [{ x: (PADS[0][0] + PADS[1][0]) / 2, z: (PADS[0][1] + PADS[1][1]) / 2, heading: 0 }],
+  A80: { ...point(47.582206, 7.581128), heading: -1.684 },
+  V04: { ...point(47.582194, 7.5813), heading: -1.684 },
+  V32: { ...point(...BOATS[0]), heading: UPSTREAM },
+  V28: { ...point(...BOATS[1]), heading: UPSTREAM },
+  V21: { x: PADS[0][0], z: PADS[0][1], heading: VEHICLES.heading },
+  V22: { x: PADS[1][0], z: PADS[1][1], heading: VEHICLES.heading },
+  V25: between([47.580465, 7.581135], [47.580211, 7.581102]),
+  V26: between([47.58032, 7.580003], [47.580766, 7.580079]),
+  V27: between([47.579729, 7.58164], [47.579173, 7.5815]),
+  V23: { x: (PADS[0][0] + PADS[1][0]) / 2, z: (PADS[0][1] + PADS[1][1]) / 2, heading: 0 },
   // The cranes side by side south of the scenes, each turning over its own half (src/catalog.js).
-  L3: [
-    { ...point(47.57713, 7.578295), heading: 0 },
-    { ...point(47.57713, 7.578894), heading: 0 },
-  ],
+  L02: { ...point(47.57713, 7.578295), heading: 0 },
+  L03: { ...point(47.57713, 7.578894), heading: 0 },
   // The sea serpent in the Rhine south of the boats, looking at the scenes; a flock of birds north
   // of the trains' round.
-  A3: (() => {
+  A85: (() => {
     const at = point(47.579101, 7.583587);
     const to = point(47.579701, 7.580487);
-    return [{ ...at, look: [to.x - at.x, to.z - at.z] }];
+    return { ...at, look: [to.x - at.x, to.z - at.z] };
   })(),
-  A4: [point(47.584734, 7.580784)],
+  A81: point(47.584734, 7.580784),
   // The basilisk west of the scenes, facing south (moved since, src/placement-data.js).
-  A5: [{ ...point(47.579001, 7.576787), heading: 0 }],
+  A82: { ...point(47.579001, 7.576787), heading: 0 },
 };
-// Kinds the museum shows where they are in the city, by id: meters ahead of each its label lies.
-const IN_PLACE = { V17: 12, L2: 70 };
-// The catalog's kinds (src/catalog.js) in the museum: where it shows the kind with this id and
-// name, placed in the city at places: one of each variant (places differing but in x, z and
-// heading; one if it keeps to no place), each marked museum (for makers laying it out otherwise
-// there), if one drives or flies it (V) at its place in AT, else on the next free spot; else on
-// the site of the scenes (SCENES; LAYOUT, the animals' groups ZOO: meters west and south of its
-// middle, its label's meters south of it; or at ZOO_AT) or, not there, in a row SCENES_ROW meters south of the
-// vehicles' site's middle, from SCENE_FROM meters west (east negative) on east, SCENE meters apart;
-// in the order asked, all facing south. Each one's label in LABELS (label): "id name", of a kind with more
-// variants "id-k name" (k from 1, in the order of its places), a group's name (animals) instead of
-// its own; its city, the variant's places, if any.
+// Those the museum shows where they are in the city, by number: meters ahead of each its label lies.
+const IN_PLACE = { V30: 12, L04: 70 };
+// The catalog's numbers (src/catalog.js) in the museum: where it shows the one with this number and
+// name, placed in the city at places: once, marked museum (for makers laying it out otherwise there),
+// a vehicle (V) at its place in AT, else on the next free spot; else on the site of the scenes
+// (SCENES; LAYOUT, the animals' groups ZOO: meters west and south of its middle, its label's meters
+// south of it; or at ZOO_AT) or, not there, in a row SCENES_ROW meters south of the vehicles' site's
+// middle, from SCENE_FROM meters west (east negative) on east, SCENE meters apart; in the order
+// asked, all facing south. Its label in LABELS (label): "number name"; its city, its places, if any.
 const SCENES = site(
   [
     [47.579973, 7.578849],
@@ -212,15 +208,16 @@ const SCENES = site(
 // football pitch (about 100 by 80 m, as in the city) in the west and the clique's loop (30 by 63 m)
 // in the east; then the animals (ZOO).
 const LAYOUT = {
-  L1: [79, -125, 4],
-  S1: [65, -125, 5],
-  S2: [49, -125, 6],
-  S3: [18, -125, 4], // 35 m wide, a row
-  S4: [-15, -125, 4], // 19 m
-  S5: [-48, -125, 5], // and the second tower's friends 18 m east of the first's
-  S6: [0, -95, 20],
-  S7: [35, -35, 45],
-  S8: [-60, -35, 37],
+  L01: [79, -125, 4],
+  P11: [65, -125, 5],
+  P09: [49, -125, 6],
+  P06: [18, -125, 4], // 35 m wide, a row
+  P05: [-15, -125, 4], // 19 m
+  P08: [-48, -125, 5],
+  P07: [-66, -125, 5], // the second tower's friends 18 m east of the first's
+  P01: [0, -95, 20],
+  P13: [35, -35, 45],
+  P10: [-60, -35, 37],
 };
 // The animals' groups in rows by size, each meters south of the middle and centered meters west of
 // it, west to east in the catalog's order (so numbered as read): per group how far it goes from its
@@ -415,61 +412,43 @@ const ahead = ({ x, z, heading = 0 }, d) => [x + Math.sin(heading) * d, z + Math
 // Meters ahead of the middle of what one drives or flies its label lies, where LABEL_AT does not
 // place it: 3 m beyond the nose of one up to 2.5 m long.
 const AHEAD = 5;
-// The plates alone of a kind of the catalog without make, which src/main.js shows in the museum
-// itself: one for each of its names (one, or a list for what takes its turn there), placed in
-// LABEL_AT, each with its places in the city as its city, if any.
-export function platesOf(id, name, places) {
-  if (!OPEN) return;
-  const names = [name].flat();
-  const city = apart(places);
-  names.forEach((n, k) =>
-    label(`${names.length > 1 ? `${id}-${k + 1}` : id} ${n}`, 0, 0, city.length ? { city } : {}),
-  );
+// The plate alone of a number of the catalog without make, which src/main.js shows in the museum
+// itself, placed in LABEL_AT.
+export function platesOf(number, name) {
+  if (OPEN) label(`${number} ${name}`, 0, 0);
 }
-// A place's variant: what it has but where it is, its plate's -number among its kind's.
-export const variantOf = ({ x, z, heading, turn, scale, ...rest }) => JSON.stringify(rest);
-export function exhibitsOf(id, name, places, how = {}) {
+export function exhibitsOf(number, name, places, how = {}) {
   if (!OPEN) return [];
-  if (id in IN_PLACE) {
-    for (const p of places) label(`${id} ${name}`, ...ahead(p, IN_PLACE[id]));
+  if (number in IN_PLACE) {
+    for (const p of places) label(`${number} ${name}`, ...ahead(p, IN_PLACE[number]));
     return [];
   }
-  const keyed = places.map((place) => {
-    const { x, z, heading, turn, scale, ...rest } = place;
-    return [variantOf(place), rest];
-  });
-  const variants = new Map(places.length ? keyed : [["{}", {}]]); // one, keeping to no place
-  return [...variants].map(([key, rest], k) => {
-    const city = apart(places.filter((_, i) => keyed[i][0] === key));
-    const more = city.length ? { city } : {}; // no pins without places
-    const number = variants.size > 1 ? `${id}-${k + 1}` : id;
-    const named = rest.group ? rest.group[0].toUpperCase() + rest.group.slice(1) : name;
-    const text = `${number} ${named}`;
-    const museum = { ...rest, museum: true };
-    const fixed = AT[id]?.[k];
-    const settled = (at) => applyMoves(id, at, number, how);
-    if (fixed || id.startsWith("V")) {
-      const at = { ...museum, ...(fixed ?? spot(SPOTS.findIndex((_, s) => !taken.has(s)))) };
-      label(text, ...ahead(at, AHEAD), more);
-      return settled(at);
-    }
-    if (rest.group in ZOO_AT) {
-      const at = { ...point(...ZOO_AT[rest.group]), heading: SCENES.heading, ...museum };
-      label(text, at.x, at.z, more); // where LABEL_AT has it
-      return settled(at);
-    }
-    const layout = LAYOUT[id] ?? ZOO[rest.group];
-    if (!layout) {
-      const at = place(SCENE_FROM + scenes++ * SCENE, SCENES_ROW, museum);
-      label(text, at.x, at.z, more);
-      return settled(at);
-    }
-    const [west, south, below] = layout;
-    const across = rest.group ? west : west - k * 18; // a kind's variants on eastwards
-    const { x, z } = SCENES.at(across, south + below);
-    label(text, x, z, more);
-    return settled({ ...SCENES.at(across, south), heading: SCENES.heading, ...museum });
-  });
+  const { x, z, heading, turn, scale, ...rest } = places[0] ?? {}; // what it is, but where
+  const city = apart(places);
+  const more = city.length ? { city } : {}; // no pins without places
+  const text = `${number} ${name}`;
+  const museum = { ...rest, museum: true };
+  const settled = (at) => [applyMoves(number, at, number, how)];
+  if (number in AT || number.startsWith("V")) {
+    const at = { ...museum, ...(AT[number] ?? spot(SPOTS.findIndex((_, s) => !taken.has(s)))) };
+    label(text, ...ahead(at, AHEAD), more);
+    return settled(at);
+  }
+  if (rest.group in ZOO_AT) {
+    const at = { ...point(...ZOO_AT[rest.group]), heading: SCENES.heading, ...museum };
+    label(text, at.x, at.z, more); // where LABEL_AT has it
+    return settled(at);
+  }
+  const layout = LAYOUT[number] ?? ZOO[rest.group];
+  if (!layout) {
+    const at = place(SCENE_FROM + scenes++ * SCENE, SCENES_ROW, museum);
+    label(text, at.x, at.z, more);
+    return settled(at);
+  }
+  const [west, south, below] = layout;
+  const { x: lx, z: lz } = SCENES.at(west, south + below);
+  label(text, lx, lz, more);
+  return settled({ ...SCENES.at(west, south), heading: SCENES.heading, ...museum });
 }
 // A course through these scene [x, z] points round, back to the first, its corners rounded:
 // arcs of radius meters (less where the sides are too short: each arc takes at most half of

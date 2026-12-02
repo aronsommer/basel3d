@@ -3,55 +3,58 @@
 // as if it stood at its place here, all into one picture.
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
-import { MAGENTA } from "./lines.js";
+import { copyNumber } from "./catalog.js";
+import { BLUE, MAGENTA } from "./lines.js";
 
-const [GAP, LEAST] = [3, 5]; // meters between exhibits, and one's place is wide at least
-const LABEL = 2.5; // meters before an exhibit kept for its label
-const ROOM = 0.1; // of its size, between a big exhibit and the next, if more than GAP
-const [WORDS, HEADING] = [5, 9]; // meters kept for a section's and a zone's title
-const TALL = 25; // meters, from which one stands behind (north of) its zone's others
-const HIGH = 15; // from which its row is behind its section's others
+const [GAP, LEAST] = [4, 6]; // meters between exhibits' places, and one's place is wide at least
+const [SPACE, LABEL] = [1.5, 3.5]; // meters from an exhibit's place to its label, kept for both
+const SUNK = 1.5; // meters under the floor from which its parts are not on its place
 const RATIO = 1.3; // of the width of all to its depth
 const WIDTHS = 8; // how many widths of a zone are tried
 const MISSING = 0xb3261e; // the place of one that cannot be shown
 const AISLE = 16; // meters between zones
-const [LINE, RULE, MARGIN] = [0xe4e8ec, 0.3, 4]; // round a zone and over a section: color, meters wide; off them
-const EDGE = 0.5; // meters round an exhibit its place is wider
-const [FLOOR, PLACE] = [0xa9b0b6, 0x7d858c];
+// Each zone a field of FIELD, MARGIN meters round its own, its name below them; on it each
+// exhibit's place of the floor's color, the chosen one's in BLUE.
+const [FIELD, MARGIN] = [0xb1b6bb, 4];
+const [RIM, EDGE] = [0.05, 0.5]; // round an exhibit its place is wider: of its longest side, at least meters
+const FLOOR = 0x9ea4aa; // all round, as far as one sees
 // A label's number's and name's letters and its margin (px), px per meter: as the museum's
-// (src/museum.js), half as big; a section's title's is TITLE, a zone's ZONE times as big. All in an image ACROSS px wide, APART
-// px from each other.
+// (src/museum.js), half as big; a zone's name ZONE times as big. All in an
+// image ACROSS px wide, APART px from each other.
 const [BIG, FINE, PAD, PER] = [32, 16, 10, 40];
-const [TITLE, ZONE, ACROSS, APART] = [2, 4, 2048, 4];
+const [ZONE, ACROSS, APART] = [10, 2048, 4];
 const FLIGHT = 0.6; // seconds the view takes to another
 const [FILL, NEAREST] = [0.42, 8]; // of the free screen a chosen exhibit fills; meters off, at least
+const ALL = 0.95; // of it all of them fill
 const SMALL = 12; // meters across, up to which an exhibit is met by its box
 const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0));
 const VIEW = [0.5, 0.4, 1]; // from where a chosen one is seen: east, up and south of it
 const FRICTION = 3; // per second: how fast it stops gliding after a drag
 const SIZE = 4000; // meters, the floor's side
-const [FOV, TILT] = [55, 0.9]; // degrees; radians from straight down at first
+const [FOV, TILT] = [55, 0.9]; // degrees; radians from straight down over all
 
-// The view moves, turns and zooms freely as over the city. One chosen is seen from the same side at
-// first; from there one steps to the one next to it on any side.
-// element: lies over the scene and takes the pointer; leave: the button to close it; bar: the chosen
-// one's number, name and buttons, steps: those to step (index.html); sky, sun, hemisphere: the city's.
-// zones(): when it opens, [title, [title, exhibits, how many of them first in one row] each section] (as src/sections.js's),
-// an exhibit { number, name, copies: those in the city (none: missing), one shown at
-// a time, act: { label, on(), toggle() }, a button of its own }, a copy { object; x, y, z, heading: its
-// origin and its turn from south, or frame(out): both, as a Matrix4, for one that moves; slope: meters
-// the ground rises there per meter east and south, taken out here; around: x, z and the meters round
-// there it moves in; room: meters more its moving takes;
-// grounded: whether it stands on its lowest point; look: { x, y, z, far } to see it from in the city, if
-// it stands otherwise here }. changed(open) as it does or closes; pins: { count, has, toggle (of a
-// number), any, all }; go({ position, target }): shows the city from there.
+// It opens as it was left, at first over all, as big as fits. The view moves, turns and zooms
+// freely as over the city; a tap on one's place chooses it, seen from the same side, a tap beside
+// goes back over all. element: lies over the scene and takes the pointer; leave: the button to close
+// it; bar: the chosen one's number, name and buttons (index.html); sun, hemisphere: the city's.
+// zones(): when it opens, [title, exhibits] (by the letter of their numbers, src/sections.js), an
+// exhibit { number, name, copies: those in the city (none: missing), one shown at a time, act:
+// { label, on(), toggle() }, a button of its own, group: those of one stay together in a row }, a
+// copy { object; x, y, z, heading: its origin and its turn from south, or frame(out): both, as a
+// Matrix4, for one that moves; slope: meters the ground rises there per meter east and south, taken
+// out here; around: x, z and the meters round there it moves in; room: meters its moving takes it
+// beyond its own place; grounded: whether it stands on its lowest point; look: { x, y, z, far } to
+// see it from in the city, if it stands otherwise here }.
+// changed(open) as it does or closes; pins: { count, has, toggle (of a number), any, all (on, or
+// off if any) };
+// go({ position, target }): shows the city from there.
 export function createShowroom(options) {
-  const { renderer, sky, sun, hemisphere, element, leave, bar, steps, zones, changed, pins, go } =
-    options;
+  const { renderer, sun, hemisphere, element, leave, bar, zones, changed, pins, go } = options;
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 5000);
   const eye = new THREE.PerspectiveCamera(); // camera as an exhibit sees it
   eye.matrixWorldAutoUpdate = false;
-  const base = new THREE.Scene(); // the sky, the floor and the labels
+  const base = new THREE.Scene(); // the fields, places and labels
+  base.background = new THREE.Color(FLOOR);
   const stage = new THREE.Scene(); // an exhibit at a time
   // Both show what is in the city's scene, placed there: they only list it.
   base.matrixWorldAutoUpdate = stage.matrixWorldAutoUpdate = false;
@@ -69,6 +72,7 @@ export function createShowroom(options) {
   // How an exhibit stands here: turned to the south, on level ground, its origin at 0; and its box.
   const [matrix, point] = [new THREE.Matrix4(), new THREE.Vector3()];
   const [middle, extent] = [new THREE.Vector3(), new THREE.Vector3()];
+  const [from, to] = [new THREE.Vector3(), new THREE.Vector3()]; // a side's ends
   function stood(copy) {
     const { object, x, y, z, heading = 0, slope: [a, b] = [0, 0], around, room = 0 } = copy;
     const stand = new THREE.Matrix4();
@@ -78,26 +82,52 @@ export function createShowroom(options) {
         .makeRotationY(-heading)
         .multiply(matrix.set(1, 0, 0, 0, -a, 1, -b, 0, 0, 0, 1, 0, 0, 0, 0, 1))
         .multiply(matrix.makeTranslation(-x, -y, -z));
-    const own = new THREE.Box3();
+    const [own, seen] = [new THREE.Box3(), new THREE.Box3()]; // all of it, what is above SUNK
     let radius = 0; // meters it reaches from its origin
     let foot = Infinity; // its lowest point, but people's, whose limbs are bent only when drawn
     object.updateWorldMatrix(true, true, true); // the ships' are not seen as changed
     object.traverseVisible((o) => {
       if (!o.isMesh || o.material.transparent) return;
-      const { position, piece } = o.geometry.attributes;
+      const { index, attributes } = o.geometry;
+      const { position, piece } = attributes;
+      const { hidden } = o.userData; // corners not drawn on an instance, if any
       for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
         if (o.isInstancedMesh) o.getMatrixAt(i, matrix).premultiply(o.matrixWorld);
         else matrix.copy(o.matrixWorld);
         matrix.premultiply(stand);
+        let sunk = false; // whether any of it is
         for (let k = 0; k < position.count; k++) {
+          if (hidden?.(k, i)) continue;
           point.fromBufferAttribute(position, k).applyMatrix4(matrix);
           own.expandByPoint(point);
+          if (point.y > -SUNK) seen.expandByPoint(point);
+          else sunk = true;
           if (!piece) foot = Math.min(foot, point.y);
           radius = Math.max(radius, Math.hypot(point.x, point.z));
         }
+        // Where a side of a triangle crosses -SUNK, it is on its place too.
+        const at = (k, out) =>
+          out.fromBufferAttribute(position, index ? index.getX(k) : k).applyMatrix4(matrix);
+        for (let t = 0; sunk && t + 2 < (index ?? position).count; t += 3)
+          for (const [m, n] of [
+            [t, t + 1],
+            [t + 1, t + 2],
+            [t + 2, t],
+          ]) {
+            const [a, b] = [at(m, from), at(n, to)];
+            if (a.y > -SUNK === b.y > -SUNK) continue;
+            seen.expandByPoint(point.lerpVectors(a, b, (-SUNK - a.y) / (b.y - a.y)));
+          }
       }
     });
     if (own.isEmpty() || !Number.isFinite(radius)) return null; // gone with its building, or broken
+    if (!copy.grounded && !seen.isEmpty())
+      [own.min.x, own.min.z, own.max.x, own.max.z] = [
+        seen.min.x,
+        seen.min.z,
+        seen.max.x,
+        seen.max.z,
+      ];
     const set = new THREE.Matrix4(); // from its frame to here
     if (copy.grounded) {
       const up = -(foot < Infinity ? foot : own.min.y);
@@ -110,7 +140,7 @@ export function createShowroom(options) {
       point.set(around[0], y, around[1]).applyMatrix4(stand);
       round(point.x, point.z, around[2]);
     }
-    own.expandByVector(point.set(room, 0, room));
+    own.expandByVector(point.set(room, 0, room)); // where it moves to
     return { stand: stand.premultiply(set), set, own };
   }
   // Takes the copy of an exhibit by after the one shown (number → which, kept), or the next one there,
@@ -128,28 +158,30 @@ export function createShowroom(options) {
     }
     return null;
   }
-  // Those of a section in rows within width from x, z on, east and south, in their order, their fronts
-  // in line, those with a high one first; the z after them.
-  function lay(list, width, from, z) {
+  // Those of a zone by number in rows within width from left on, each from the west, a group from a
+  // new row if the row has no room for it: from the front (z = 0 its labels' front) back. How deep
+  // they are.
+  function lay(list, width, left) {
     const rows = [];
     let x = Infinity;
-    for (const e of list) {
-      if (x + e.slot > from + width) {
-        x = from;
-        rows.push([]);
-      }
+    list.forEach((e, k) => {
+      const run = list.slice(k).findIndex((o) => o.group !== e.group);
+      const long = list
+        .slice(k, run < 0 ? undefined : k + run)
+        .reduce((sum, o) => sum + o.slot + GAP, -GAP);
+      const apart = list[k - 1]?.group !== e.group && x + long > left + width;
+      if (apart || x + e.slot > left + width) [x, rows[rows.length]] = [left, []];
       e.at = [x + e.slot / 2, 0];
-      x += e.slot + e.gap;
+      x += e.slot + GAP;
       rows.at(-1).push(e);
-    }
-    const high = (row) => row.some((e) => e.tall > HIGH);
-    rows.sort((one, other) => high(other) - high(one));
+    });
+    let z = 0;
     for (const row of rows) {
-      z += Math.max(...row.map((e) => e.depth));
-      for (const e of row) e.at[1] = z - e.depth / 2;
-      z += LABEL + GAP;
+      const deep = Math.max(...row.map((e) => e.depth));
+      for (const e of row) e.at[1] = z - LABEL - e.depth / 2;
+      z -= LABEL + deep + GAP;
     }
-    return z;
+    return -z;
   }
   // Flat quads [x, z, width, depth, color], drawn in their order.
   function quads(list) {
@@ -167,7 +199,8 @@ export function createShowroom(options) {
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     return geometry;
   }
-  // Both in one plane, so without depth, which deep adds after, hiding what is below the floor.
+  // The fields, places and labels in one plane, so without depth, which deep adds after, hiding
+  // what is below the floor.
   const flat = { transparent: true, depthWrite: false };
   const floor = new THREE.Mesh(
     undefined,
@@ -185,12 +218,12 @@ export function createShowroom(options) {
       ...{ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 },
     }),
   );
-  // Round the chosen one's place.
+  // Round the chosen one's place if it is pinned.
   const frame = new THREE.Mesh(
     undefined,
-    new THREE.MeshBasicMaterial({ ...flat, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ ...flat, color: MAGENTA, toneMapped: false }),
   );
-  [frame.renderOrder, labels.renderOrder, deep.renderOrder] = [1, 2, 3];
+  [labels.renderOrder, frame.renderOrder, deep.renderOrder] = [1, 2, 3];
   // A label's lines (number and name, or a title), size times as big: its px.
   const brush = document.createElement("canvas").getContext("2d");
   const fonts = (size) => [
@@ -248,64 +281,21 @@ export function createShowroom(options) {
     labels.material.map = texture;
   }
   // Where all stands, kept, so it is the same each time, however they have moved meanwhile: { titles
-  // (signs), places: number → its { at, width, slot (its
-  // label's too), depth }, rules: the lines (quads), radius }.
+  // (signs), places: number → its { at, width, slot (its label's too), depth }, grounds: the zones'
+  // fields (quads), all: the box of all, radius }.
   let layout = null;
-  // The zones from west to east, in each the tall ones in the north (by number), so they
-  // hide none, the others south of them, section below section in rows from the west; as wide each as
-  // brings all closest together.
-  function arrange(measured) {
-    const tried = measured.map(([, sections]) => {
-      const tall = sections.flatMap(([, list]) => list.filter((e) => e.tall > TALL));
-      const rest = sections
-        .map(([title, list, row]) => [title, list.filter((e) => e.tall <= TALL), row])
-        .filter(([, list]) => list.length);
-      const area = rest
-        .flatMap(([, list]) => list)
-        .reduce((sum, e) => sum + (e.slot + e.gap) * (e.depth + LABEL + GAP), 0);
-      const least = Math.max(
-        30,
-        ...tall.map((e) => e.slot + e.gap),
-        ...rest.flatMap(([, list]) => list.map((e) => e.slot + 2 * GAP)),
-        // Its first in one row.
-        ...rest.map(([, list, row]) =>
-          list.slice(0, row).reduce((sum, e) => sum + e.slot + e.gap, 0),
-        ),
-      );
-      const ways = Array.from({ length: WIDTHS }, (_, k) => {
+  // The zones from west to east, their exhibits in rows (lay), their fields all as deep, their fronts
+  // and names below them in line; each as wide as brings all closest together, near RATIO.
+  function arrange(zoned) {
+    const tried = zoned.map(([, list]) => {
+      const area = list.reduce((sum, e) => sum + (e.slot + GAP) * (e.depth + LABEL + GAP), 0);
+      const least = Math.max(30, ...list.map((e) => e.slot));
+      return Array.from({ length: WIDTHS }, (_, k) => {
         const width = Math.max(least, Math.sqrt(area) * (0.5 + 0.3 * k));
-        return { width, put: (x) => place(tall, rest, width, x) };
+        return { width, depth: lay(list, width, 0) };
       });
-      return ways.map((way) => ({ ...way, ...way.put(0) }));
     });
-    // A zone's tall ones from z = 0 north, the others from there south; { north, south, titles }.
-    function place(tall, rest, width, left) {
-      const lines = [[]];
-      let x = 0;
-      for (const e of tall) {
-        const wide = e.slot + e.gap;
-        if (x && x + wide > width) [x, lines[lines.length]] = [0, []];
-        e.at = [left + x + e.slot / 2, 0];
-        x += wide;
-        lines.at(-1).push(e);
-      }
-      let north = 0;
-      for (const line of lines.toReversed()) {
-        if (!line.length) continue;
-        north += LABEL + GAP;
-        for (const e of line) e.at[1] = -north - e.depth / 2;
-        north += Math.max(...line.map((e) => e.depth)) + GAP;
-      }
-      let z = HEADING;
-      const rules = []; // quads
-      const titles = rest.map(([title, list]) => {
-        const sign = { lines: [title], size: TITLE, x: left, z };
-        rules.push([left + width / 2, z - 1, width, RULE, LINE]);
-        z = lay(list, width, left, z + WORDS) + GAP;
-        return sign;
-      });
-      return { north, south: z, titles, rules };
-    }
+    const named = measure(["Zone"], ZONE)[1] / PER; // meters a zone's name is high
     let best = { size: Infinity };
     const sets = tried.reduce(
       (list, ways) => list.flatMap((set) => ways.map((way) => [...set, way])),
@@ -313,35 +303,33 @@ export function createShowroom(options) {
     );
     for (const set of sets) {
       const width = set.reduce((sum, way) => sum + way.width, 0) + AISLE * (set.length - 1);
-      const north = Math.max(...set.map((way) => way.north));
-      const depth = north + Math.max(...set.map((way) => way.south));
+      const depth = Math.max(...set.map((way) => way.depth)) + 2 * MARGIN + named;
       const size = Math.max(width / RATIO, depth);
-      if (size < best.size) best = { size, set, width, north, depth };
+      if (size < best.size) best = { size, set, width, depth };
     }
-    const { set, width, north, depth } = best;
-    const titles = [];
-    const rules = [];
+    const { set, width, depth } = best;
+    const [titles, grounds] = [[], []];
+    const front = depth / 2 - named - MARGIN; // z of the fields' fronts, all in the middle
     let x = -width / 2;
-    const down = north - depth / 2;
     set.forEach((way, k) => {
-      const done = way.put(x);
-      titles.push({ lines: [measured[k][0]], size: ZONE, x, z: 0 }, ...done.titles);
-      const [w, n, d] = [way.width + 2 * MARGIN, -north - MARGIN, depth + 2 * MARGIN];
-      const middle = x + way.width / 2;
-      rules.push(
-        ...done.rules,
-        ...[n, n + d].map((z) => [middle, z, w, RULE, LINE]),
-        ...[-w / 2, w / 2].map((off) => [middle + off, n + d / 2, RULE, d, LINE]),
-      );
+      const [title, list] = zoned[k];
+      lay(list, way.width, x);
+      for (const e of list) e.at[1] += front - MARGIN;
+      const deep = depth - named; // all as deep as the deepest
+      grounds.push([x + way.width / 2, front - deep / 2, way.width + 2 * MARGIN, deep, FIELD]);
+      titles.push({ lines: [title], size: ZONE, x: x - MARGIN, z: front + 1 });
       x += way.width + AISLE;
     });
-    for (const sign of titles) sign.z += down;
-    for (const rule of rules) rule[1] += down;
-    for (const e of exhibits) e.at[1] += down;
     const places = exhibits.map(({ number, at, width, slot, depth }) => [
       ...[number, { at, width, slot, depth }],
     ]);
-    layout = { titles, rules, places: new Map(places), radius: Math.hypot(width, depth) / 2 };
+    const all = new THREE.Box3(); // the fields and their names
+    for (const [gx, gz, w, d] of grounds)
+      all
+        .expandByPoint(point.set(gx - w / 2, 0, gz - d / 2))
+        .expandByPoint(point.set(gx + w / 2, 0, gz + d / 2 + named + 1));
+    const radius = Math.hypot(width, depth) / 2;
+    layout = { titles, grounds, places: new Map(places), all, radius };
   }
   // Puts one, as taken, on its place.
   function seat(e) {
@@ -355,47 +343,45 @@ export function createShowroom(options) {
     e.sphere.radius = 1.3 * e.sphere.radius + 1; // it moves a little
     e.turn = new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, e.heading ?? 0);
   }
+  // The quads of a line t meters wide round a place at x, z, w by d meters, outside it.
+  const round = ([x, z], w, d, t) => [
+    ...[-1, 1].map((s) => [x, z + (s * (d + t)) / 2, w + 2 * t, t]),
+    ...[-1, 1].map((s) => [x + (s * (w + t)) / 2, z, t, d]),
+  ];
   // One that cannot be shown has an empty place.
   function empty(exhibit) {
     const own = new THREE.Box3(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 0.1, 2));
     const [stand, set] = [new THREE.Matrix4(), new THREE.Matrix4()];
-    return Object.assign(exhibit, { own, stand, set, object: null, color: MISSING });
+    return Object.assign(exhibit, { own, stand, set, object: null });
   }
   function build() {
-    const measured = zones().map(([title, list]) => [
+    const zoned = zones().map(([title, list]) => [
       title,
-      list.map(([name, all, row]) => [
-        name,
-        all.map((exhibit) => {
-          const e = take(Object.assign(exhibit, { color: PLACE })) ?? empty(exhibit);
-          const big = e.own.getSize(new THREE.Vector3());
-          e.gap = Math.max(GAP, ROOM * Math.max(big.x, big.y, big.z));
-          e.width = Math.max(big.x, LEAST);
-          e.slot = Math.max(e.width, measure([e.number, e.name])[0] / PER);
-          return Object.assign(e, { depth: big.z, tall: big.y });
-        }),
-        row,
-      ]),
+      list.map((exhibit) => {
+        const e = take(exhibit) ?? empty(exhibit);
+        const big = e.own.getSize(new THREE.Vector3());
+        const rim = 2 * Math.max(EDGE, RIM * Math.max(big.x, big.z));
+        e.width = Math.max(big.x + rim, LEAST);
+        e.slot = Math.max(e.width, measure([e.number, e.name])[0] / PER);
+        return Object.assign(e, { depth: big.z + rim });
+      }),
     ]);
-    exhibits = measured.flatMap(([, list]) => list.flatMap(([, all]) => all));
+    exhibits = zoned.flatMap(([, list]) => list);
     const same = layout?.places.size === exhibits.length;
-    if (!same || exhibits.some((e) => !layout.places.has(e.number))) arrange(measured);
+    if (!same || exhibits.some((e) => !layout.places.has(e.number))) arrange(zoned);
     for (const e of exhibits) Object.assign(e, layout.places.get(e.number));
     const signs = [...layout.titles];
     for (const e of exhibits) {
       seat(e);
       const [x, z] = e.at;
-      signs.push({ lines: [e.number, e.name], x, z: z + e.depth / 2 + EDGE + 0.2 });
+      signs.push({ lines: [e.number, e.name], x, z: z + e.depth / 2 + SPACE });
     }
     floor.geometry = quads([
-      [0, 0, SIZE, SIZE, FLOOR],
-      ...exhibits.map(({ at: [x, z], width: w, depth: d, color }) => [
-        ...[x, z, w + 2 * EDGE, d + 2 * EDGE, color],
-      ]),
-      ...layout.rules,
+      ...layout.grounds,
+      ...exhibits.map(({ at: [x, z], width, depth }) => [x, z, width, depth]),
     ]);
     write(signs);
-    base.children = [sky, floor, frame, labels, deep];
+    base.children = [floor, frame, labels, deep];
   }
   // Frees all it made.
   function free() {
@@ -404,34 +390,37 @@ export function createShowroom(options) {
     exhibits = [];
   }
 
-  // The bar as what is chosen and pinned, the places of those pinned in MAGENTA.
+  // The bar as what is chosen and pinned, the places of those pinned in MAGENTA, the chosen one's
+  // in BLUE (framed in MAGENTA if pinned).
   const [number, title, shower, before, which, after, pinner, all, act] =
     bar.querySelectorAll("b, button, span");
   const tint = new THREE.Color();
   function refresh() {
     const places = chosen ? pins.count(chosen.number) : 0;
-    number.textContent = chosen?.number ?? "Showroom";
+    const n = chosen?.copies.length ?? 0;
+    const k = (picked.get(chosen?.number) ?? 0) + 1;
+    number.textContent = chosen ? copyNumber(chosen.number, k, n) : "Showroom";
     const there = exhibits.filter((e) => e.object).length;
     const count = there < exhibits.length ? `${there} of ${exhibits.length}` : there;
     title.textContent = chosen?.name ?? `${count} exhibits`;
     which.parentElement.hidden = !chosen || !!chosen.act;
     all.hidden = !!chosen;
+    all.textContent = pins.any() ? "Hide all pins in city" : "Show all pins in city";
     act.hidden = !chosen?.act;
     act.textContent = chosen?.act?.label ?? "";
     act.ariaPressed = !!chosen?.act?.on();
-    const n = chosen?.copies.length ?? 0;
     before.disabled = after.disabled = n < 2;
-    which.textContent = n ? `${(picked.get(chosen.number) ?? 0) + 1} / ${n}` : "0";
+    which.textContent = n ? `${k} / ${n}` : "0";
     shower.disabled = pinner.disabled = !places;
     pinner.ariaPressed = !!chosen && pins.has(chosen.number);
-    all.ariaPressed = pins.any();
     const { color } = floor.geometry.attributes;
     exhibits.forEach((e, n) => {
-      const k = n + 1; // the floor first
-      tint.set(pins.has(e.number) ? MAGENTA : e.color);
+      const k = n + layout.grounds.length; // the fields' first
+      tint.set(e === chosen ? BLUE : pins.has(e.number) ? MAGENTA : e.object ? FLOOR : MISSING);
       for (let i = 4 * k; i < 4 * (k + 1); i++) color.setXYZ(i, tint.r, tint.g, tint.b);
     });
     color.needsUpdate = true;
+    frame.visible = !!chosen && pins.has(chosen.number);
   }
   // Chooses one, or none (null), and goes there, or back to all.
   function choose(exhibit) {
@@ -444,42 +433,33 @@ export function createShowroom(options) {
     if (chosen) fly(facing(chosen));
     else if (left) fly(home());
   }
-  // The frame round the chosen one.
+  // The frame round the chosen one, shown if it is pinned (refresh).
   function mark() {
-    frame.visible = !!chosen;
     if (chosen) {
       const { width, depth } = chosen;
       const [x, z] = chosen.at;
-      const t = Math.max(0.25, 0.015 * Math.max(width, depth));
-      const [w, d] = [width + 2 * EDGE, depth + 2 * EDGE];
+      const t = THREE.MathUtils.clamp(0.03 * Math.max(width, depth), 0.6, 1.2); // less than SPACE
       frame.geometry.dispose();
-      frame.geometry = quads([
-        ...[-1, 1].map((s) => [x, z + (s * (d + t)) / 2, w + 2 * t, t]),
-        ...[-1, 1].map((s) => [x + (s * (w + t)) / 2, z, t, d]),
-      ]);
+      frame.geometry = quads(round([x, z], width, depth, t));
     }
   }
   const fly = (to) => (goal = { ...to, from: copyView(), t: 0 });
   const copyView = () => ({ target: controls.target.clone(), position: camera.position.clone() });
-  // The view of all, at first and back from one.
-  function home() {
-    const { radius } = layout;
-    const aspect = Math.min(1, innerWidth / innerHeight);
-    const far = radius / Math.tan(THREE.MathUtils.degToRad(FOV / 2)) / aspect;
-    const position = new THREE.Vector3(0, far * Math.cos(TILT), far * Math.sin(TILT));
-    return { target: new THREE.Vector3(), position };
-  }
-  // The view of one as big as fits.
+  // The view over all, as big as fits, from the south.
+  const home = () => fit(layout.all, new THREE.Vector3(0, Math.cos(TILT), Math.sin(TILT)), ALL, 0);
+  // The view of one as big as fits, from the same side.
+  const facing = ({ own }) => fit(own, new THREE.Vector3(...VIEW).normalize(), FILL, NEAREST);
+  // The view of a box filling fill of the screen above the bar, looking along -way, at least least
+  // meters off it.
   const [right, up] = [new THREE.Vector3(), new THREE.Vector3()];
-  function facing({ own }) {
-    const target = own.getCenter(new THREE.Vector3());
-    const way = new THREE.Vector3(...VIEW).normalize();
+  function fit(box, way, fill, least) {
+    const target = box.getCenter(new THREE.Vector3());
     right.crossVectors(THREE.Object3D.DEFAULT_UP, way).normalize();
     up.crossVectors(way, right);
-    const tall = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * FILL;
+    const tall = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * fill;
     const [across, along] = [tall * camera.aspect, tall * (1 - low / size.y)];
-    let far = NEAREST;
-    for (const corner of corners(own)) {
+    let far = least;
+    for (const corner of corners(box)) {
       corner.sub(target);
       const out = Math.max(Math.abs(corner.dot(right)) / across, Math.abs(corner.dot(up)) / along);
       far = Math.max(far, corner.dot(way) + out);
@@ -490,37 +470,6 @@ export function createShowroom(options) {
     [min.x, max.x].flatMap((x) =>
       [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new THREE.Vector3(x, y, z))),
     );
-  // Chooses the one next to the chosen one along x (axis 0) or z (1), way 1 (east, south) or -1: the
-  // nearest beside it, less so the further off its line; past the last the furthest the other way; if
-  // none is chosen, the one nearest to the view's middle.
-  const nearest = (list, off) => choose(list.reduce((best, e) => (off(e) < off(best) ? e : best)));
-  const half = ({ width, depth }, axis) => (axis ? depth : width) / 2;
-  function step(axis, way) {
-    const { x, z } = controls.target;
-    if (!chosen) return nearest(exhibits, ({ at }) => Math.hypot(at[0] - x, at[1] - z));
-    const apart = (e, k) => e.at[k] - chosen.at[k];
-    const ahead = (e) => way * apart(e, axis) - half(e, axis) - half(chosen, axis);
-    const off = (e) => {
-      const across = Math.abs(apart(e, 1 - axis));
-      const beside = Math.max(0, across - half(e, 1 - axis) - half(chosen, 1 - axis));
-      return ahead(e) + 3 * beside + 0.1 * across;
-    };
-    const others = exhibits.filter((e) => e !== chosen);
-    const there = others.filter((e) => ahead(e) > 0);
-    nearest(there.length ? there : others, off);
-  }
-  const STEPS = {
-    ArrowLeft: [0, -1],
-    ArrowRight: [0, 1],
-    ArrowUp: [1, -1],
-    ArrowDown: [1, 1],
-  };
-  Object.assign(STEPS, {
-    ...{ KeyA: STEPS.ArrowLeft, KeyD: STEPS.ArrowRight },
-    ...{ KeyW: STEPS.ArrowUp, KeyS: STEPS.ArrowDown },
-  });
-  for (const button of steps.children)
-    button.addEventListener("click", () => step(...STEPS[button.dataset.key]));
   // Whether a view's target is at the chosen one.
   function onChosen(target) {
     const { own } = chosen;
@@ -536,8 +485,14 @@ export function createShowroom(options) {
     }
     let view = goal ?? copyView();
     if (!onChosen(view.target)) view = facing(chosen);
+    // Towards the screen's middle, not the view's (resize: half the bar lower), as the city has no bar.
+    const way = view.target.clone().sub(view.position);
+    const far = way.length();
+    const lift = new THREE.Vector3().crossVectors(way, camera.up).cross(way).normalize();
+    const k = (low / size.y) * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    way.divideScalar(far).addScaledVector(lift, -k).setLength(far);
     matrix.copy(chosen.stand).invert(); // in the city
-    const [position, target] = [view.position, view.target].map((v) =>
+    const [position, target] = [view.position, way.add(view.position)].map((v) =>
       v.clone().applyMatrix4(matrix),
     );
     show(false);
@@ -565,8 +520,8 @@ export function createShowroom(options) {
     refresh();
   });
 
-  // A click or tap on an exhibit, its place or its label chooses it, the nearest there; beside, none. A small one is
-  // met by its box, a big one, its box mostly air, only by itself.
+  // A click or tap on an exhibit or its place chooses it, the nearest there; beside all, none. A
+  // small one is met by its box, a big one, its box mostly air, only by itself.
   const ray = new THREE.Raycaster();
   function meters({ object, own, stand }) {
     if (!object) return Infinity;
@@ -587,10 +542,8 @@ export function createShowroom(options) {
     const at = new THREE.Vector2((clientX / innerWidth) * 2 - 1, 1 - (clientY / innerHeight) * 2);
     ray.setFromCamera(at, camera);
     const ground = ray.ray.intersectPlane(GROUND, new THREE.Vector3());
-    const onPlace = ({ at: [x, z], slot, depth }) =>
-      ground &&
-      Math.abs(ground.x - x) < slot / 2 + EDGE &&
-      Math.abs(ground.z - z - LABEL / 2) < (depth + LABEL) / 2 + EDGE;
+    const onPlace = ({ at: [x, z], width, depth }) =>
+      ground && Math.abs(ground.x - x) < width / 2 && Math.abs(ground.z - z) < depth / 2;
     let [found, nearest] = [null, Infinity];
     for (const exhibit of exhibits) {
       let far = meters(exhibit);
@@ -615,20 +568,25 @@ export function createShowroom(options) {
     element.addEventListener(type, (e) => pressed.delete(e.pointerId));
   element.addEventListener("wheel", () => (goal = null), { passive: true });
   leave.addEventListener("click", () => show(false));
-  // No key goes further while it is open; the arrows or A, D, W and S
-  // step, Esc goes back to all, then closes it.
+  // No key goes further while it is open; Esc goes back over all, then closes it; →, ↑, D or W
+  // chooses the next by number (with none chosen the first), ←, ↓, A or S the one before, all round.
+  const STEPS = {
+    ...{ ArrowRight: 1, ArrowUp: 1, KeyD: 1, KeyW: 1 },
+    ...{ ArrowLeft: -1, ArrowDown: -1, KeyA: -1, KeyS: -1 },
+  };
   for (const type of ["keydown", "keyup"])
     addEventListener(
       type,
       (e) => {
         if (!open) return;
         e.stopImmediatePropagation();
-        if (type === "keyup") return;
-        const to = STEPS[e.code];
-        if (to && !e.metaKey && !e.ctrlKey && !e.altKey) step(...to);
-        if (e.code !== "Escape") return;
-        if (chosen) choose(null);
-        else show(false);
+        if (type === "keyup" || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.code === "Escape") return chosen ? choose(null) : show(false);
+        const by = STEPS[e.code];
+        if (!by) return;
+        const n = exhibits.length;
+        const k = chosen ? exhibits.indexOf(chosen) : by > 0 ? -1 : n;
+        choose(exhibits[(k + by + n) % n]);
       },
       { capture: true },
     );
@@ -637,7 +595,7 @@ export function createShowroom(options) {
     if (on === open) return;
     open = on;
     changed(open); // first, as it sets the sizes measured
-    for (const part of [element, leave, bar, steps]) part.hidden = !open;
+    for (const part of [element, leave, bar]) part.hidden = !open;
     if (!open) return free();
     try {
       build();
@@ -645,20 +603,25 @@ export function createShowroom(options) {
       show(false);
       throw error;
     }
-    if (!controls) {
+    const first = !controls;
+    if (first) {
       controls = new MapControls(camera, element);
-      const { position } = home();
       Object.assign(controls, { enableDamping: true, dampingFactor: 0.25 });
       Object.assign(controls, { maxPolarAngle: 1.5, minDistance: 1, zoomToCursor: true });
-      controls.maxTargetRadius = layout.radius;
-      camera.position.copy(position);
     }
+    controls.maxTargetRadius = layout.radius;
     const { number } = chosen ?? {};
-    chosen = exhibits.find((e) => e.number === number) ?? null;
+    chosen = exhibits.find((e) => e.number === number) ?? null; // as it was left
     glide.set(0, 0, 0);
     pressed.clear();
     mark();
     refresh();
+    resize();
+    if (!first) return;
+    const { target, position } = home();
+    controls.target.copy(target);
+    camera.position.copy(position);
+    controls.update();
   }
   // Fits the camera to the screen, the view's middle to what the bar leaves free.
   function resize() {
@@ -669,7 +632,7 @@ export function createShowroom(options) {
     camera.aspect = size.x / size.y;
     controls.maxDistance = 1.5 * home().position.length();
     camera.setViewOffset(size.x, size.y, 0, low / 2, size.x, size.y);
-    if (turned && chosen) fly(facing(chosen));
+    if (turned) fly(chosen ? facing(chosen) : home());
   }
   const [frustum, seen] = [new THREE.Frustum(), new THREE.Matrix4()];
   const way = new THREE.Vector3(); // to the sun

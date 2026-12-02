@@ -808,8 +808,10 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     },
     coat,
     painted,
-    // The first vehicle of each model and length (of a model the longest first) by itself, straight
-    // along z from 0 back, in its real size, sharing geometry and material: { object, side (as below),
+    // The first vehicle of each model and length (of a model the shortest first) by itself, straight
+    // along z from 0 back, in its real size, sharing geometry and material, its mesh's
+    // userData.hidden(k, car): whether its corner k is not drawn on that car (as the shader has it):
+    // { object, side (as below),
     // wears(c): whether its car c may wear graffiti, coat(material, c, s): a whole car's side on it
     // (s: 1 right of its way, -1 left) }.
     samples() {
@@ -818,7 +820,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
         const key = `${vehicle.model} ${vehicle.lengths}`;
         if (vehicle.line.ref !== "Museum" && !firsts.has(key)) firsts.set(key, vehicle);
       }
-      const order = (a, b) => a.model - b.model || b.total - a.total;
+      const order = (a, b) => a.model - b.model || a.total - b.total;
       return [...firsts.values()].sort(order).map((vehicle) => {
         const { model, lengths, starts, height, colors, engine, sign, line } = vehicle;
         const { geometry, material } = meshes[model];
@@ -829,6 +831,17 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
         own.setAttribute("signal", each(0));
         if (NUMBERED) own.setAttribute("lineSign", each(signOf(sign ?? line.parts[0].ref)));
         const sample = new THREE.InstancedMesh(own, material, CARS);
+        const { only } = geometry.attributes;
+        sample.userData.hidden = (k, car) => {
+          const o = only.getX(k);
+          const part = Math.round(o) - (o > 2.5 ? 2 : 0);
+          const [first, last] = [car === 0, car === CARS - 1];
+          if ((part === 1 && !first) || (part === 2 && !last)) return true;
+          if (o > 7.5 && o < 9.5 && first) return true;
+          if (o > 8.5 && o < 9.5 && last) return true;
+          if (!NUMBERED || o < 9.5) return false;
+          return car !== (Math.round(o) - SIGN < STROKES ? 0 : CARS - 1); // a stroke of its number
+        };
         lengths.forEach((length, c) => {
           car.makeScale(length && 1, length && height, length);
           sample.setMatrixAt(c, car.setPosition(0, 0, -starts[c] - length / 2));
