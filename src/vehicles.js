@@ -513,9 +513,8 @@ function freightCar({ length: [engine, wagon], height }) {
     ...pantograph(),
   ]);
 }
-// The trains: their cars' lengths (0: left out), short: on the museum's track, which has no room
-// for more; their height in meters and their shape; engine: the first car is one, the others in
-// colors in turn.
+// The trains: their cars' lengths (0: left out), their height in meters and their shape; engine:
+// the first car is one, the others in colors in turn.
 export const TRAINS = [
   // An S-Bahn train of four cars.
   {
@@ -526,7 +525,6 @@ export const TRAINS = [
   // A freight train.
   {
     lengths: [15.4, 18, 18, 18, 18],
-    short: [15.4, 0, 18, 18, 18],
     height: 3.6,
     engine: true,
     colors: [0x2f4f7f, 0x9a4a2f, 0x7d838a, 0xb8862d, 0x3f6b4a],

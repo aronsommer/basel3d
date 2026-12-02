@@ -24,15 +24,13 @@ export const AIRLINERS = [0, Math.PI].map((a) => ({
 }));
 
 // An airliner at each of places: circling the oval from there ({ x, z } on it), every second one
-// higher and the other way round; parked if given y ({ x, y, z, heading }: its wheels on y), its
-// gear out only there.
+// higher and the other way round.
 // 1.5 times life size (and more far away, see boost), white with dark windows and a red tail
-// with a Swiss cross, no airline. Each is a craft to fly (createFlight), back on its oval or
-// place at once when let go.
+// with a Swiss cross, no airline. Each is a craft to fly (createFlight), back on its oval at once
+// when let go.
 export function createPlanes(boost, flight, places) {
   const SPEED = 80; // meters per second
   const SCALE = 1.5;
-  const LIFT = 60; // meters
   // Along +z, in meters: fuselage, nose, wings, tailplane, fin, engines.
   const WHITE = 0xf2f2f0;
   const GLASS = 0x111418;
@@ -69,27 +67,7 @@ export function createPlanes(boost, flight, places) {
     new THREE.Float32BufferAttribute(band.flat(), 3),
   );
   const tailCone = new THREE.ConeGeometry(2, 6, 8).rotateX(-Math.PI / 2);
-  // A leg of its gear at x, z: a strut from top down to an axle with two black wheels of radius
-  // r, apart meters between their middles, with gray hubs, their bottoms FLOOR meters below its
-  // middle.
-  const FLOOR = 3.6;
-  const leg = (x, z, r, apart, top) => {
-    const y = r - FLOOR; // the axle's
-    const disc = (radius, width, color, dx) =>
-      part(new THREE.CylinderGeometry(radius, radius, width, 12).rotateZ(Math.PI / 2), color, [
-        x + dx,
-        y,
-        z,
-      ]);
-    return [
-      part(new THREE.BoxGeometry(0.25, top - y, 0.25), 0x9aa0a6, [x, (top + y) / 2, z]),
-      part(new THREE.BoxGeometry(apart, 0.15, 0.15), 0x9aa0a6, [x, y, z]),
-      ...[-1, 1].flatMap((s) => [
-        disc(r, 0.35, 0x1d1d1d, (s * apart) / 2),
-        disc(r / 2, 0.37, 0xb8bec4, (s * apart) / 2),
-      ]),
-    ];
-  };
+  const FLOOR = 3.6; // meters below its middle it touches the ground (low)
   // A swept wing on side (±1), from its root at x 0 out to span, [leading, trailing] edge z at
   // root and tip, rising a little outwards.
   const wing = (side, span, [rootLead, rootTrail], [tipLead, tipTrail], thick) =>
@@ -147,11 +125,6 @@ export function createPlanes(boost, flight, places) {
     ]),
   ]).scale(SCALE, SCALE, SCALE);
   lightWindows(geometry, GLASS);
-  // Its gear, a mesh of its own, shown only while it stands on the ground.
-  const wheels = mergeGeometries([
-    ...[-1, 1].flatMap((side) => leg(side * 3, -1.5, 0.6, 0.8, -0.6)), // into the wing
-    ...leg(0, 11, 0.45, 0.55, -1.5), // into the nose
-  ]).scale(SCALE, SCALE, SCALE);
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   // Its lights (src/lamps.js): on the wing tips, at the tail, beacons on top and below, strobes.
   const lightsOf = createFlightLights(
@@ -168,28 +141,21 @@ export function createPlanes(boost, flight, places) {
     { height: 700, direction: 1 },
     { height: 950, direction: -1 },
   ];
-  let circling = 0;
   const flights = places
-    .map((place) =>
-      place.y === undefined
-        ? {
-            ...OVALS[circling++ % 2],
-            start: Math.atan2((place.z - CENTER[1]) / RADII[1], (place.x - CENTER[0]) / RADII[0]),
-          }
-        : { place },
-    )
+    .map((place, k) => ({
+      ...OVALS[k % 2],
+      start: Math.atan2((place.z - CENTER[1]) / RADII[1], (place.x - CENTER[0]) / RADII[0]),
+    }))
     .map((flight) => {
       // Its own material, highlighted under the mouse.
       const mesh = new THREE.Mesh(geometry, material.clone());
       mesh.material.onBeforeCompile = windowShader;
       mesh.rotation.order = "YXZ"; // heading, then pitch and bank in the plane's frame
-      const gear = new THREE.Mesh(wheels, mesh.material);
-      mesh.add(gear);
       const lights = lightsOf();
       mesh.add(...lights.objects);
       // Riding along: from behind and above.
       const ride = riders([{ object: mesh, eye: [0, 12, -70], ahead: [0, 0, 60] }]);
-      // Its wheels low below its middle; a plane does not hover.
+      // Where it touches the ground: low below its middle; a plane does not hover.
       const craft = {
         group: mesh,
         ride,
@@ -199,27 +165,17 @@ export function createPlanes(boost, flight, places) {
         nose: 30, // meters from its middle to its nose
         unarmed: true,
         plane: true,
-        // Parked on the ground, it first rises straight up this far when boarded, as the jet does
-        // (else flying on level it meets the ground ahead at once), clear of what is round it.
-        lift: flight.place ? LIFT : 0,
       };
-      return { ...flight, mesh, gear, lights, craft };
+      return { ...flight, mesh, lights, craft };
     });
-  // Each placed by flown (createFlight) while it is the one flown (flier), else on its oval or
-  // place; its gear out only there.
+  // Each placed by flown (createFlight) while it is the one flown (flier), else on its oval.
   const update = (seconds, flier, flown) => {
-    for (const { mesh, gear, lights, height, direction, start, craft, place } of flights) {
+    for (const { mesh, lights, height, direction, start, craft } of flights) {
       lights.update(seconds);
       mesh.scale.setScalar(boost(mesh.position));
-      gear.visible = !!place && craft !== flier;
       if (craft === flier) {
         mesh.position.set(flown.x, flown.y, flown.z);
         mesh.rotation.set(flown.nose - flight.LEVEL, flown.heading, -0.6 * flown.turn);
-        continue;
-      }
-      if (place) {
-        mesh.position.set(place.x, place.y + craft.low, place.z);
-        mesh.rotation.set(0, place.heading, 0);
         continue;
       }
       const a = start + (direction * seconds * SPEED) / ((RADII[0] + RADII[1]) / 2);

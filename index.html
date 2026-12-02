@@ -10,7 +10,11 @@
       }
       gtag("js", new Date());
     </script>
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- maximum-scale: on iOS only the map zooms, not the page (Safari: src/main.js). -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+    />
     <title>Basel 3D</title>
     <meta
       name="description"
@@ -28,14 +32,14 @@
     <button id="off" aria-label="Get off" title="Get off (Esc)">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg>
     </button>
-    <button id="walk" aria-label="Walk" aria-pressed="false" title="Walk: then click where">
+    <button id="walk" aria-label="Walk" aria-pressed="false" title="Walk">
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <circle cx="8" cy="2.5" r="1.5" />
         <path d="M8 6v4.5l-2.5 4M8 10.5l2.5 4M4 8l4-2 4 2" />
       </svg>
     </button>
     <!-- The map and the cube from Material Symbols (Apache License 2.0). -->
-    <button id="streetmap" aria-label="Street map" aria-pressed="false" title="Street map">
+    <button id="streetmap" aria-label="Map" aria-pressed="false" title="Map">
       <svg class="to-map" viewBox="120 -840 720 720" aria-hidden="true">
         <path
           d="m600-120-240-84-186 72q-20 8-37-4.5T120-170v-560q0-13 7.5-23t20.5-15l212-72 240 84 186-72q20-8 37 4.5t17 33.5v560q0 13-7.5 23T812-192l-212 72Zm-40-98v-468l-160-56v468l160 56Zm80 0 120-40v-474l-120 46v468Zm-440-10 120-46v-468l-120 40v474Zm440-458v468-468Zm-320-56v468-468Z"
@@ -47,12 +51,20 @@
         />
       </svg>
     </button>
-    <button id="north" aria-label="North up" title="Look straight down, north up">
+    <button id="north" aria-label="North" title="North">
       <svg viewBox="5.5 0.5 5 15" aria-hidden="true">
         <path d="M8 0.5V8H5.5Z" fill="#f44336" />
         <path d="M8 0.5V8h2.5Z" fill="#c62828" />
         <path d="M8 15.5V8H5.5Z" fill="#fff" />
         <path d="M8 15.5V8h2.5Z" fill="#bdbdbd" />
+      </svg>
+    </button>
+    <!-- Its shapes ("category") from Material Symbols (Apache License 2.0). -->
+    <button id="showroom-button" aria-label="Showroom" title="Showroom">
+      <svg viewBox="100 -880 800 800" aria-hidden="true">
+        <path
+          d="m260-520 220-360 220 360H260ZM700-80q-75 0-127.5-52.5T520-260q0-75 52.5-127.5T700-440q75 0 127.5 52.5T880-260q0 75-52.5 127.5T700-80Zm-580-20v-320h320v320H120Zm580-60q42 0 71-29t29-71q0-42-29-71t-71-29q-42 0-71 29t-29 71q0 42 29 71t71 29Zm-500-20h160v-160H200v160Zm202-420h156l-78-126-78 126Zm78 0ZM360-340Zm340 80Z"
+        />
       </svg>
     </button>
     <div id="counter">
@@ -86,7 +98,7 @@
       <button id="stop">Stop<kbd>Q</kbd></button>
     </div>
     <details id="menu">
-      <summary aria-label="Menu">
+      <summary aria-label="Menu" title="Menu">
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M1 3h14M1 8h14M1 13h14" />
           <path d="M3 3l10 10M13 3 3 13" />
@@ -149,6 +161,24 @@
         </div>
       </div>
     </details>
+    <!-- The showroom (src/showroom.js). -->
+    <div id="showroom" hidden></div>
+    <div id="exhibit" hidden>
+      <b></b>
+      <span></span>
+      <div>
+        <button title="Show it in the city">Show</button>
+        <button aria-label="The one before" title="The one before in the city">‹</button>
+        <span></span>
+        <button aria-label="The next one" title="The next one in the city">›</button>
+        <button title="Pin its places in the city">Pin</button>
+      </div>
+      <button title="All places in the city pinned, or none">Show all pins in city</button>
+      <button></button>
+    </div>
+    <button id="leave" aria-label="Close showroom" title="Close showroom (Esc)" hidden>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg>
+    </button>
     <script type="importmap">
       {
         "imports": {

@@ -15,9 +15,8 @@
 // it ("Release to copy" while a finger is held), until the next press.
 import { copy } from "./copy.js";
 import { checkLines } from "./lines.js";
+import { keep, keepOn, recall, recallOn } from "./stored.js";
 
-const PANEL_KEY = "basel3d.pointsPanel"; // "1" (on) or "0"
-const POINTS_KEY = "basel3d.points"; // the marks' lines, as Copy points copies them
 export const TIP = 11 * Math.SQRT2; // px from a mark's middle down to its tip, on its point (style.css)
 const HIT = 16; // px from a mark's middle a click picks it within
 
@@ -103,14 +102,9 @@ export function createPoints(pointAt, toText, fromText, onScreen, show, overlay,
       else unpin(); // not allowed: nothing to show
     });
   };
-  try {
-    box.checked = localStorage.getItem(PANEL_KEY) === "1";
-    (localStorage.getItem(POINTS_KEY) ?? "")
-      .split("\n")
-      .map(fromText)
-      .filter(Boolean)
-      .forEach(place);
-  } catch {} // storage blocked
+  box.checked = recallOn("pointsPanel");
+  // The marks' lines, as Copy points copies them.
+  (recall("points") ?? "").split("\n").map(fromText).filter(Boolean).forEach(place);
   // After each change: the panel while ticked (editing ended while not); its buttons: Add, Edit
   // points or Done (pressed); Delete last while editing, else Paste points; Delete last, Copy and
   // Clear points disabled without marks; the marks hidden while unticked (update shows them),
@@ -144,10 +138,8 @@ export function createPoints(pointAt, toText, fromText, onScreen, show, overlay,
     paste.hidden = on;
     deleteLast.disabled = copyAll.disabled = clearAll.disabled = !points.length;
     if (!store) return;
-    try {
-      localStorage.setItem(PANEL_KEY, box.checked ? "1" : "0");
-      localStorage.setItem(POINTS_KEY, lines());
-    } catch {} // storage blocked
+    keepOn("pointsPanel", box.checked);
+    keep("points", lines());
   };
   sync(false); // nothing stored before a change
 

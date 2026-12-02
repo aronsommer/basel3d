@@ -1041,15 +1041,16 @@ const within = (edge, x, z) =>
     return az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax) ? !inside : inside;
   }, false);
 
-// The groups at their places ({ group, x, z, heading, scale, roam: the edge, if any, its animals roam
-// within }); ground(x, z): the height there; clear(x,
-// z, r): whether no tree reaches within r meters; danger: what they flee from (createFlight); open(x,
-// y, z, tx, tz): whether one may walk straight there; roofed(x, z): whether a house is there. Each
-// animal stands at the nearest spot clear of trees (a ring's middle so the whole ring is), one moved
-// for them also clear of its herd; returns
-// { meshes, roamers (a roaming place → where its first is), update(seconds, dt) }: per place, per body and per neck geometry one mesh, its
-// instances the animals with it, in one draw call. Fleeing, one stands on its legs (those in the
-// water put them down), its head up, its legs swinging as it goes; its tail wags all the while.
+// The groups at their places ({ group, x, z, heading, scale, roam: the edge, if any, its animals
+// roam within }); ground(x, z): the height there; clear(x, z, r): whether no tree reaches within r
+// meters; danger: what they flee from (createFlight); open(x, y, z, tx, tz): whether one may walk
+// straight there; roofed(x, z): whether a house is there. Each animal stands at the nearest spot
+// clear of trees (a ring's middle so the whole ring is), one moved for them also clear of its herd;
+// returns { meshes, roamers (a roaming place → where its first is), rings (a place with a ring →
+// its middle x, z and the meters round it), update(seconds, dt) }: per place, per body and per neck
+// geometry one mesh, its instances the animals with it, in one draw call. Fleeing, one stands on
+// its legs (those in the water put them down), its head up, its legs swinging as it goes; its tail
+// wags all the while.
 export function createZoo(places, ground, clear, danger, open, roofed) {
   const free = (x, z, r, wide = 0, mates = []) => {
     for (let d = 0; d <= 40; d += 2)
@@ -1070,9 +1071,8 @@ export function createZoo(places, ground, clear, danger, open, roofed) {
     return [x, z];
   };
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  const animals = places.flatMap(({ group, x, z, heading, roam, museum, scale = 1 }, herd) => {
+  const animals = places.flatMap(({ group, x, z, heading, roam, scale = 1 }, herd) => {
     const big = BIG * scale;
-    const roams = roam && !museum;
     const [sin, cos] = [big * Math.sin(heading), big * Math.cos(heading)];
     // Each one's spot and reach, round it and with its head, its own once placed.
     const spots = GROUPS[group].map(([name, dx, dz, , size]) => [
@@ -1086,7 +1086,7 @@ export function createZoo(places, ground, clear, danger, open, roofed) {
       const mesh = new THREE.Object3D(); // placed here, drawn as an instance of its body's mesh
       mesh.scale.setScalar(big * size);
       const [, , reach, wide] = spots[k];
-      const [ax, az] = roams
+      const [ax, az] = roam
         ? anywhere(roam, x, z)
         : kind.ring
           ? free(x, z, big * (kind.ring + reachOf(name))) // the same for all on it
@@ -1122,7 +1122,7 @@ export function createZoo(places, ground, clear, danger, open, roofed) {
         facing,
         reach,
         gait,
-        roam: roams ? roam : null,
+        roam: roam ?? null,
         to: null, // where it goes, roaming
         speed: 0, // meters a second there
         rest: 0, // seconds it still grazes
@@ -1267,6 +1267,14 @@ export function createZoo(places, ground, clear, danger, open, roofed) {
     meshes: meshes.map((list) => list.map(([mesh]) => mesh)),
     roamers: new Map(
       herds.filter(([{ roam }]) => roam).map(([{ herd, mesh }]) => [places[herd], mesh.position]),
+    ),
+    rings: new Map(
+      animals
+        .filter(({ kind }) => kind.ring)
+        .map(({ herd, kind, big, center, reach }) => [
+          places[herd],
+          [center.x, center.z, big * kind.ring + reach],
+        ]),
     ),
     // Off its place while it flees, on the ground there, facing its way.
     update(seconds, dt) {

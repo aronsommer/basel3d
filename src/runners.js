@@ -266,10 +266,9 @@ function move(m, wanted, dt, ground, space, reach) {
 
 // The cyclists and e-scooter riders there and back along these paths (each [x, z] points); ground(x, z):
 // the height there; danger(x, y, z, reach): null if no traffic is there, else the shortest way out
-// of it ([x, z]) within reach meters (src/main.js); space: src/space.js's; counts: how many of a
-// kind ({ bike, scooter }, each even), if not as in RIDES. { meshes, loops: their loops' points,
-// update(dt, people) }: people as for among.
-export function createRunners(paths, ground, danger, space, counts = {}) {
+// of it ([x, z]) within reach meters (src/main.js); space: src/space.js's. { meshes, frames, loops:
+// their loops' points, update(dt, people) }: people as for among.
+export function createRunners(paths, ground, danger, space) {
   const loops = paths.map(loopOf);
   const stretches = loops.map(stretchOf);
   const total = stretches.reduce((sum, { length }) => sum + length, 0);
@@ -290,9 +289,8 @@ export function createRunners(paths, ground, danger, space, counts = {}) {
   // bikes their wheels in another and their cranks in a third.
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const color = new THREE.Color();
-  const kinds = Object.entries(RIDES).map(([name, ride]) => {
-    const { speed, lane, frame, colors, pose, lamps } = ride;
-    const count = counts[name] ?? ride.count;
+  const kinds = Object.values(RIDES).map((ride) => {
+    const { speed, lane, frame, colors, pose, lamps, count } = ride;
     const frames = new THREE.InstancedMesh(frame, material, count);
     const crowds = { man: createCrowd("man", count / 2, false) };
     crowds.woman = createCrowd("woman", count / 2, false);
@@ -358,6 +356,7 @@ export function createRunners(paths, ground, danger, space, counts = {}) {
   const key = (x, z) => Math.floor(x / NEAR) * 65536 + Math.floor(z / NEAR);
   const around = [];
   return {
+    frames: kinds.map(({ frames }) => frames), // by kind (RIDES)
     meshes,
     loops,
     update(dt, people) {

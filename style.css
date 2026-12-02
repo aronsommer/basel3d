@@ -13,6 +13,7 @@
   --radius: 10px;
   --glass: 10, 15, 40; /* the glass's color (red, green, blue), also in the counter's shadow */
   --magenta: #ff00ff;
+  --blue: #1e90ff; /* chosen, as BLUE in src/lines.js */
 }
 html,
 body {
@@ -46,9 +47,11 @@ p {
 /* Glass: dark, translucent, blurring the scene behind it, rounded by RADIUS; how all of it looks
    is here, nowhere else. */
 #off,
+#leave,
 #walk,
 #streetmap,
 #north,
+#showroom-button,
 #menu,
 #dev,
 #points,
@@ -56,6 +59,7 @@ p {
 #badges .mark span,
 #where,
 #esc,
+#exhibit,
 #steer button {
   background: rgba(var(--glass), 0.5);
   -webkit-backdrop-filter: blur(12px) saturate(200%); /* Safari before 18 */
@@ -91,9 +95,11 @@ p {
 /* The buttons and the menu look alike: 36px tall (8px + 20px + 8px) like the
    steering buttons on desktop. */
 #off,
+#leave,
 #walk,
 #streetmap,
 #north,
+#showroom-button,
 #menu,
 #dev,
 #points,
@@ -108,14 +114,16 @@ p {
   border: 0;
 }
 /* Right: the closed menu; below it, riding, the button to get off; else the one to switch the
-   street map on and off, below it the one to look straight down, north up, and below that, but
-   on the street map, the one to walk; each only an icon in a square, as the steering buttons;
+   street map on and off, below it the one to look straight down, north up, below that the one to
+   open the showroom and below that, but on the street map, the one to walk; each only an icon in a square, as the steering buttons;
    the open menu covers them. Left: the counter. All out of the notch and the rounded corners
    (viewport-fit=cover in index.html). */
 #off,
+#leave,
 #walk,
 #streetmap,
 #north,
+#showroom-button,
 #menu,
 #counter,
 #panels {
@@ -123,33 +131,40 @@ p {
   width: 100px;
 }
 #off,
+#leave,
 #walk,
 #streetmap,
 #north,
+#showroom-button,
 #menu {
   width: var(--button);
 }
 #off,
+#leave,
 #walk,
 #streetmap,
-#north {
-  padding-inline: 10px;
+#north,
+#showroom-button {
+  padding-inline: 8px; /* 20px for the icon, its widest */
 }
 /* Three lines for the menu, a cross to get off; 20px tall with their margins, as a line of
-   text. Open, the menu shows the same cross instead, to close it. */
+   text; the filled icons 20px themselves, lines looking bigger than shapes. Open, the menu shows
+   the same cross instead, to close it. */
 #menu:not([open]) summary path:last-child,
 #menu[open] summary path:first-child {
   display: none;
 }
 #off svg,
+#leave svg,
 #walk svg,
 #streetmap svg,
 #north svg,
+#showroom-button svg,
 #menu summary svg {
   display: block;
-  width: 16px;
-  height: 16px;
-  margin: 2px auto;
+  width: 18px;
+  height: 18px;
+  margin: 1px auto;
   fill: none;
   stroke: currentColor;
   stroke-width: 2px;
@@ -160,9 +175,11 @@ p {
   fill: currentColor;
 }
 #off,
+#leave,
 #walk,
 #streetmap,
 #north,
+#showroom-button,
 #menu {
   right: calc(env(safe-area-inset-right) + var(--edge));
 }
@@ -170,6 +187,7 @@ p {
 #panels {
   left: calc(env(safe-area-inset-left) + var(--edge));
 }
+#leave,
 #menu {
   top: calc(env(safe-area-inset-top) + var(--edge));
 }
@@ -182,9 +200,13 @@ p {
   top: calc(env(safe-area-inset-top) + var(--edge) + var(--button) + var(--gap));
   cursor: pointer;
 }
-/* The map's and the cube's icons filled, as drawn; each where it leads: the map in the city, the
-   cube on the street map. */
-#streetmap svg {
+/* The map's, the cube's and the showroom's icons filled, as drawn; each where it leads: the map
+   in the city, the cube on the street map. */
+#streetmap svg,
+#showroom-button svg {
+  width: 20px;
+  height: 20px;
+  margin: 0 auto;
   fill: currentColor;
   stroke: none;
 }
@@ -202,8 +224,13 @@ body:not([data-streetmap]) #streetmap .to-city {
   cursor: pointer;
 }
 /* Below the button to look north. */
-#walk {
+#showroom-button {
   top: calc(env(safe-area-inset-top) + var(--edge) + 3 * (var(--button) + var(--gap)));
+  cursor: pointer;
+}
+/* Below the button for the showroom. */
+#walk {
+  top: calc(env(safe-area-inset-top) + var(--edge) + 4 * (var(--button) + var(--gap)));
   cursor: pointer;
 }
 /* A compass needle (red north, white south, each half light and dark), turned to the north. */
@@ -442,7 +469,7 @@ body:not([data-streetmap]) #streetmap .to-city {
 #dev .tools [aria-pressed="true"],
 #dev .tool[aria-pressed="true"],
 #points [aria-pressed="true"] {
-  background: #1e90ff;
+  background: var(--blue);
 }
 /* The Dev tools paused (src/main.js): the one in use dimmed, the graffiti editor's panel and the
    Transform tool's tag gone. */
@@ -471,7 +498,7 @@ body[data-paused] #tag {
   display: block;
   box-sizing: border-box;
   margin: -8px -14px;
-  padding: 8px 10px;
+  padding: 8px; /* as the buttons */
   text-align: center;
   cursor: pointer;
 }
@@ -689,7 +716,7 @@ body[data-streetmap] #names .landmark::after {
   transform: rotate(-45deg);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
-/* The museum's pins (src/main.js): marks without a number, in magenta; so the Points panel's
+/* The pins (src/main.js): marks without a number, in magenta; so the Points panel's
    pick (src/points.js). */
 #badges .pin::before,
 #badges .picked::before {
@@ -927,7 +954,86 @@ body:not([data-mode="orbit"]) #walk,
 body[data-streetmap] #walk,
 body:not([data-mode="orbit"]) #streetmap,
 body:not([data-mode="orbit"]) #north,
+body:not([data-mode="orbit"]) #showroom-button,
 body[data-mode="loading"] #counter {
+  display: none;
+}
+/* The showroom (src/showroom.js): it takes the pointer; but for its button, only the Dev panel still
+   shows. */
+#showroom {
+  position: fixed;
+  inset: 0;
+}
+#leave {
+  cursor: pointer;
+}
+/* The chosen exhibit's number, name and buttons, or those of all, at the bottom in the middle, where
+   the steering buttons are; always as big. */
+#exhibit {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 24px);
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: 232px;
+  padding: 8px;
+  text-align: center;
+  line-height: 16px;
+}
+#exhibit b,
+#exhibit > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#exhibit b {
+  font-weight: 600;
+}
+#exhibit > span {
+  margin-bottom: 8px;
+  opacity: 0.8;
+}
+#exhibit div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#exhibit div span {
+  width: 44px;
+  font-variant-numeric: tabular-nums;
+}
+#exhibit button {
+  flex: 1;
+  height: 32px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.2);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: manipulation; /* quick taps step, not zoom */
+}
+#exhibit [aria-label] {
+  flex: none;
+  width: 32px;
+}
+#exhibit > button {
+  width: 100%;
+}
+#exhibit button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#exhibit [aria-pressed="true"] {
+  background: var(--magenta);
+}
+#exhibit[hidden],
+#exhibit [hidden],
+#leave[hidden],
+body[data-showroom] > :not(canvas, #showroom, #exhibit, #leave, #panels),
+body[data-showroom] #panels > :not(#dev) {
   display: none;
 }
 /* The Pavillon's text field takes the keys unseen; its plate in the scene shows it

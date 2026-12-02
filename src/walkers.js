@@ -1,6 +1,5 @@
 // Pedestrians on the loops of public/walks.bin (tools/walks.mjs), around the blocks and along the
-// footways of the inner city (or other loops as given): COUNT of them (unless given) within RADIUS
-// (unless given) of the view's center, spread by length
+// footways of the inner city: COUNT of them within RADIUS of the view's center, spread by length
 // (BUSY times as many on busy loops), none appearing within APART (QUIET on quiet loops) of another; each at its own
 // pace, its party all a little right of the loop, so those meeting pass each other; some in twos
 // or threes, with a child beside or on the shoulders, a pram, a buggy or a dog, in a wheelchair
@@ -115,24 +114,39 @@ const [CHAT_CHANCE, JOIN_CHANCE, LEAVE] = [0.08, 0.3, 1 / 120];
 const CHAT = [8, 20];
 const [MET, SPARE, MOST, DRIFT] = [40, 30, 4, 1];
 
+// A party of each kind (PARTIES), standing side by side, apart meters, facing south, for the
+// showroom.
+export function createParties({ people, dogs }, apart) {
+  const group = new THREE.Group();
+  let next = 0; // each person a look of its own, in turn
+  const members = Object.values(PARTIES).flatMap((party, n) =>
+    party.map(({ look: k = 0, wear, body, at = [0, 0], up = 0, size = 1, poses }) => {
+      const look = k === "dog" ? dogs[n % dogs.length] : people[next++ % people.length];
+      body ??= k === "dog" ? "dog" : look.body;
+      // Facing south its right is west.
+      const place = [n * apart - at[0], up, at[1]];
+      return { body, look: { ...look, ...wear }, pose: poses?.[1] ?? "stand", place, size };
+    }),
+  );
+  for (const [body, list] of Map.groupBy(members, (m) => m.body)) {
+    const crowd = createCrowd(body, list.length, false);
+    list.forEach(({ look, pose, place, size }, i) => {
+      crowd.dress(i, look, pose);
+      crowd.place(i, ...place, 0, i, size);
+    });
+    crowd.mesh.frustumCulled = false; // limbs move beyond it
+    group.add(crowd.mesh);
+  }
+  return group;
+}
+
 // buffer: walks.bin; x0, z0: the scene point of the area's north-west corner; people: looks in
 // turn (bodies "man" and "woman"), the children's too; dogs: theirs in turn; ground(x, z, y): the
 // height walked on there, from near y, the highest there for y = Infinity, where one appears;
 // zones: lists of those kept off, each back x, z, way x, z (unit), length and half width;
 // obstacles(near): [x, z, radius] of the round ones standing where near(x, z) (trees, fountains);
-// space: src/space.js's, where they are and keep room; count, radius: instead of COUNT and RADIUS;
-// every: whether the parties are of each kind in turn (PARTIES), not by their SHARES.
-export function createWalkers(
-  buffer,
-  x0,
-  z0,
-  { people, dogs },
-  ground,
-  zones,
-  obstacles,
-  space,
-  { count = COUNT, radius = RADIUS, every = false } = {},
-) {
+// space: src/space.js's, where they are and keep room.
+export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, obstacles, space) {
   // Each loop's points as x, z, and the offset of each point to the right of the loop's way, so
   // that, scaled, the lines between them stay that far right of the loop's (mitred).
   const data = new Uint16Array(buffer);
@@ -198,13 +212,10 @@ export function createWalkers(
   // The walkers, each with its party (PARTIES), the first leading: per member its look, figure
   // [crowd body, index], [right, ahead], size, stride, poses and its phase beyond the walker's.
   const counts = new Map();
-  const kinds = Object.keys(PARTIES);
-  const walkers = Array.from({ length: count + SPARE }, (_, i) => {
-    if (i >= count) return shape({ party: [], slow: 1 }); // spare, for those leaving a party
+  const walkers = Array.from({ length: COUNT + SPARE }, (_, i) => {
+    if (i >= COUNT) return shape({ party: [], slow: 1 }); // spare, for those leaving a party
     let r = Math.random();
-    const kind = every
-      ? kinds[i % kinds.length]
-      : (Object.keys(SHARES).find((k) => (r -= SHARES[k]) < 0) ?? "alone");
+    const kind = Object.keys(SHARES).find((k) => (r -= SHARES[k]) < 0) ?? "alone";
     const party = PARTIES[kind].map(
       ({
         look: k = 0,
@@ -461,12 +472,12 @@ export function createWalkers(
     }
     return speed;
   }
-  // Puts a walker on a loop near (cx, cz), from `from` to radius away and not within APART of
+  // Puts a walker on a loop near (cx, cz), from `from` to RADIUS away and not within APART of
   // another; false if no such place was found.
   function appear(w, cx, cz, from) {
     for (let tries = 0; tries < 20; tries++) {
       const angle = random(0, 2 * Math.PI);
-      const r = radius * Math.sqrt(random(from, 1));
+      const r = RADIUS * Math.sqrt(random(from, 1));
       const near = grid.get(key(cx + r * Math.cos(angle), cz + r * Math.sin(angle)));
       if (!near) continue;
       const [l, i] = near[Math.floor(Math.random() * near.length)];
@@ -523,9 +534,9 @@ export function createWalkers(
       walkers.forEach((w) => {
         if (!w.party.length) return; // spare
         const away = Math.hypot(w.x - center.x, w.z - center.z);
-        if (!w.loop || away > radius) {
+        if (!w.loop || away > RADIUS) {
           if (!w.loop && clock < w.retry) return; // found no place a moment ago
-          const from = w.loop && away < 2 * radius ? 0.8 : 0; // near the edge, unless it jumped
+          const from = w.loop && away < 2 * RADIUS ? 0.8 : 0; // near the edge, unless it jumped
           if (!appear(w, center.x, center.z, from)) {
             w.loop = null;
             w.retry = clock + RETRY;

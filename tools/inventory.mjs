@@ -1,9 +1,8 @@
-// Checks INVENTORY.md against the museum's plates as src/museum.js and src/catalog.js make them:
-// each plate's number once, in "Every number" and its kind's id in the lists above it, and nothing
-// listed there without a plate. `npm run inventory`.
+// Checks INVENTORY.md against the numbers in src/catalog.js: each in "Every number" and in the
+// lists above it, and nothing there that is not one; and that each is in one of the showroom's
+// zones (src/sections.js). `npm run inventory`.
 import { readFileSync } from "node:fs";
 
-globalThis.localStorage = { getItem: () => "1" }; // the museum open (src/museum.js)
 // A document whose every part takes any call and gives itself, for the canvases drawn on loading.
 const anything = new Proxy(() => {}, {
   get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : anything),
@@ -11,28 +10,43 @@ const anything = new Proxy(() => {}, {
   construct: () => anything,
 });
 globalThis.document = anything;
-const { LABELS, exhibitsOf, platesOf } = await import("../src/museum.js");
 const { CATALOG } = await import("../src/catalog.js");
-for (const [id, { name, places, make }] of Object.entries(CATALOG))
-  (make ? exhibitsOf : platesOf)(id, name, places);
+const { ZONES } = await import("../src/sections.js");
 
-const plates = LABELS.map(({ text }) => text.split(" ")[0]).filter((n) => /^[A-Z]\d/.test(n));
-const kinds = new Set(plates.map((n) => n.split("-")[0]));
-// The ids at the start of the table rows in this part of INVENTORY.md.
-const ids = (part) => new Set(part.match(/^\| [A-Z]\d+(-\d+)? /gm)?.map((s) => s.slice(2, -1)));
+const all = Object.keys(CATALOG);
+// The numbers at the start of the table rows in this part of INVENTORY.md: one, a list of them
+// (L03, L04) or a range (A01–A79).
+const numbersIn = (part) =>
+  new Set(
+    [...part.matchAll(/^\| ([A-Z]\d+[^|]*?) +\|/gm)].flatMap(([, cell]) =>
+      cell.split(", ").flatMap((one) => {
+        const [from, to = from] = one.split("–");
+        const [letter, first, last] = [from[0], +from.slice(1), +to.slice(1)];
+        return Array.from(
+          { length: last - first + 1 },
+          (_, k) => `${letter}${String(first + k).padStart(from.length - 1, "0")}`,
+        );
+      }),
+    ),
+  );
 const [lists, numbers] = readFileSync(new URL("../INVENTORY.md", import.meta.url), "utf8").split(
   "## Every number",
 );
-const [listed, numbered] = [ids(lists), ids(numbers)];
+const [listed, numbered] = [numbersIn(lists), numbersIn(numbers)];
+const inZones = (n) => ZONES.filter(([, own]) => own.test(n)).length;
 const problems = [
-  ...plates.filter((n, k) => plates.indexOf(n) !== k).map((n) => `${n}: more than one plate`),
-  ...[...new Set(plates)].filter((n) => !numbered.has(n)).map((n) => `${n}: not in Every number`),
-  ...[...numbered].filter((n) => !plates.includes(n)).map((n) => `${n}: in Every number, no plate`),
-  ...[...kinds].filter((id) => !listed.has(id)).map((id) => `${id}: in no list above`),
-  ...[...listed].filter((id) => !kinds.has(id)).map((id) => `${id}: listed, no plate`),
+  ...all
+    .filter((n) => inZones(n) !== 1)
+    .map((n) => `${n}: in ${inZones(n)} of the showroom's zones (src/sections.js)`),
+  ...all.filter((n) => !numbered.has(n)).map((n) => `${n}: not in Every number`),
+  ...[...numbered]
+    .filter((n) => !all.includes(n))
+    .map((n) => `${n}: in Every number, not a number`),
+  ...all.filter((n) => !listed.has(n)).map((n) => `${n}: in no list above`),
+  ...[...listed].filter((n) => !all.includes(n)).map((n) => `${n}: listed, not a number`),
 ];
 if (problems.length) {
-  console.error(`INVENTORY.md differs from the museum:\n${problems.join("\n")}`);
+  console.error(`INVENTORY.md differs from the catalog:\n${problems.join("\n")}`);
   process.exit(1);
 }
-console.log(`INVENTORY.md matches the museum's ${plates.length} plates.`);
+console.log(`INVENTORY.md matches the catalog's ${all.length} numbers.`);
