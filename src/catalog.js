@@ -26,7 +26,6 @@ import { LV95, fromWGS84 } from "./geo.js";
 import { createJet } from "./jet.js";
 import { createM41s } from "./m41.js";
 import { createMotorcycles } from "./motorcycle.js";
-import { FERRY } from "./museum.js";
 import { TOSS, TOSS_HAND, createCrowd, createPeople, mix } from "./people.js";
 import { applyMoves } from "./placed.js";
 import { createPolice } from "./police.js";
@@ -300,10 +299,9 @@ const WOMEN_LOOKS = [
 ].map(([skin, hair, top, bottom, shoes]) => ({ body: "night", skin, hair, top, bottom, shoes }));
 // People standing at LV95 points (S3, S4), with these looks in turn, each facing its own point (a
 // third entry), else toward a point (turned up to SPREAD radians away, each a little otherwise) or
-// else the others within NEAR meters, or alone k radians from south; in the museum, spread over
-// too long a way, in a row across its place, ROW meters apart, facing as it (its heading). A kind
-// of the catalog, its place their middle.
-const [SPREAD, NEAR, ROW] = [0.5, 10, 1.2];
+// else the others within NEAR meters, or alone k radians from south. A kind of the catalog, its
+// place their middle.
+const [SPREAD, NEAR] = [0.5, 10];
 function standing(points, looks, toward) {
   const city = points.map(lv95);
   const facing = (p, { x, z }) => Math.atan2(x - p.x, z - p.z);
@@ -320,20 +318,7 @@ function standing(points, looks, toward) {
     places: [{ ...middle }],
     ground: true,
     make: (places, { parked }) => ({
-      objects: places.map((place) =>
-        createPeople(
-          parked(
-            place.museum
-              ? city.map((_, k) => {
-                  const along = (k - (city.length - 1) / 2) * ROW; // eastwards, across it
-                  const [c, s] = [Math.cos(place.heading), Math.sin(place.heading)];
-                  return { x: place.x + along * c, z: place.z - along * s, heading: place.heading };
-                })
-              : moved(headed, middle, place),
-          ),
-          looks,
-        ),
-      ),
+      objects: places.map((place) => createPeople(parked(moved(headed, middle, place)), looks)),
     }),
   };
 }
@@ -342,18 +327,15 @@ function standing(points, looks, toward) {
 // tower's roof (P07, P08), each looking out another way (north-east, south-east, south-west, north-west);
 // house(name, at): its tower's building (tools/houses.mjs) and the point on its roof there (none if
 // the tower is destroyed); fleeing there round their places, staying on it. With them their tower's
-// building number (roofs), so they go with it; in the museum on the ground, fleeing as all.
+// building number (roofs), so they go with it.
 const TOWERS = [
   { house: "rocheTowerWest", point: [2612702, 1267635] }, // Bau 2, the taller
   { house: "rocheTowerEast", point: [2612756, 1267585] }, // Bau 1
 ];
-function dancing(places, { house, heightAt }) {
+function dancing(places, { house }) {
   const [objects, roofs] = [[], []];
   for (const place of places) {
-    const { x, z } = place;
-    const roof = place.museum
-      ? { x, y: heightAt(x, z), z }
-      : house(TOWERS[place.tower].house, place);
+    const roof = house(TOWERS[place.tower].house, place);
     if (!roof) {
       objects.push([]); // one entry per place
       continue;
@@ -365,10 +347,10 @@ function dancing(places, { house, heightAt }) {
         return { x: roof.x + 2 * hx, y: roof.y, z: roof.z + 2 * hz, heading, pose: "dance" };
       }),
       FRIENDS.slice(2 * place.tower),
-      place.museum || "roof",
+      "roof",
     );
     objects.push(meshes);
-    if (!place.museum) roofs.push([roof.number, meshes]);
+    roofs.push([roof.number, meshes]);
   }
   return { objects, roofs };
 }
@@ -443,10 +425,10 @@ const ROAMS = {
     [47.576436, 7.612014],
   ].map(([lat, lon]) => fromWGS84(lat, lon)),
 };
-// The animals (A1, src/zoo.js) at LV95 points, each group with its heading: in their enclosures in
-// the Zoo Basel and the Lange Erlen, a crocodile in the Merian Gärten; those without a point only
-// in the museum, those in ROAMS wherever they roam. clear(x, z, r): whether no tree reaches within r meters there. In the museum one
-// of each group, named after it and numbered in this order (src/museum.js, ZOO).
+// The animals (src/zoo.js) at LV95 points, each group with its heading: in their enclosures in the
+// Zoo Basel and the Lange Erlen, a crocodile in the Merian Gärten; those without a point only in the
+// showroom (src/main.js, stray), those in ROAMS wherever they roam. clear(x, z, r): whether no tree
+// reaches within r meters there. Each group a number of its own, named after it, in this order.
 const ANIMALS = [
   ["elephants", 2610407.7, 1266282, 4.7],
   ["rhinos", 2610463.7, 1266054.5, 0],
@@ -580,12 +562,6 @@ const afloat =
     };
   };
 
-// Where the museum's cranes put their loads down (src/cranes-data.js).
-const MUSEUM_SITES = [
-  [0.5, 20],
-  [1.5, 14],
-  [2.6, 22],
-];
 const KINDS = {
   fountains: {
     places: FOUNTAINS.map(([lat, lon]) => at(lat, lon)),
@@ -600,28 +576,18 @@ const KINDS = {
   },
   tripoint: {
     // The tetrahedron over the tip of the Hafen Kleinhüningen, its base 1 m under the Rhine's
-    // surface (water); heading towards the tip's land, where the museum's label lies (IN_PLACE).
-    places: [{ ...at(47.588393, 7.589719), heading: (3 * Math.PI) / 4 }],
+    // surface (water).
+    places: [at(47.588393, 7.589719)],
     make(places, { water }) {
       const tripoints = places.map(({ x, z }) => createTripoint(x, water - 1, z));
       return { objects: tripoints.map(({ group }) => group), tripoints };
     },
   },
   cranes: {
-    // As registered (src/cranes-data.js); in the museum the lowest of each type, the one
-    // with a peak turning over its western half, the flat one, east of it, over its eastern.
+    // As registered (src/cranes-data.js).
     places: CRANES.map(({ x, z, type }, crane) => ({ x, z, type, crane })),
     make(places, { heightAt }) {
-      const lowest = (type) =>
-        CRANES.filter((c) => c.type === type).reduce((a, b) => (b.height < a.height ? b : a));
-      const cranes = places.map(({ x, z, type, crane, museum }) =>
-        museum
-          ? {
-              ...lowest(type),
-              ...{ x, z, from: type === "peak" ? -Math.PI : 0, arc: Math.PI, sites: MUSEUM_SITES },
-            }
-          : { ...CRANES[crane], x, z },
-      );
+      const cranes = places.map(({ x, z, crane }) => ({ ...CRANES[crane], x, z }));
       return createCranes(cranes, heightAt);
     },
   },
@@ -818,17 +784,14 @@ const KINDS = {
   },
   rega: {
     // An H145 and the AW109 "Da Vinci", each on a helipad on the roof of the Universitätsspital,
-    // along its walls, else on the ground there; in the museum side by side, on one height: the
-    // ground's highest under them.
+    // along its walls, else on the ground there.
     ground: true,
     places: [
       { ...lv95([2610981.2, 1267851.6]), model: "h145" }, // midway along LV95 2610963.7, 1267836.3 to 2610979.6, 1267828.4
       { ...lv95([2610963.1, 1267820.5]), model: "aw109" }, // midway along LV95 2610949.3, 1267815.5 to 2610964.4, 1267805.8
     ],
     make(places, { heightAt, house, alongBuilding, landOn, boost }) {
-      const pads = Math.max(...places.filter((p) => p.museum).map((p) => heightAt(p.x, p.z)));
       const regas = places.map((p) => {
-        if (p.museum) return createRega({ ...p, y: pads }, p.model, boost);
         const roof = house("rega", p);
         const along = roof ? alongBuilding(roof.number, HELIPADS_FACE) : HELIPADS_FACE;
         const heading = along + (p.turn ?? 0);
@@ -847,7 +810,7 @@ const KINDS = {
     make(places, { heightAt, house, landOn, boost, flight }) {
       const jets = places.map((p) => {
         const on = { ...p, y: heightAt(p.x, p.z) };
-        const roof = !p.museum && house("biz", on);
+        const roof = house("biz", on);
         const jet = createJet({ ...on, ...roof, heading: p.heading }, boost, flight.LEVEL);
         if (roof) landOn(roof.number, jet.land, on);
         return jet;
@@ -864,22 +827,18 @@ const KINDS = {
     },
   },
   airliners: {
-    // Circling over the city from their places (src/aircraft.js); parked in the museum.
+    // Circling over the city from their places (src/aircraft.js).
     fixed: true,
     places: AIRLINERS,
-    make(places, { heightAt, boost, flight }) {
-      const planes = createPlanes(
-        boost,
-        flight,
-        places.map((p) => (p.museum ? { ...p, y: heightAt(p.x, p.z) } : p)),
-      );
+    make(places, { boost, flight }) {
+      const planes = createPlanes(boost, flight, places);
       return { objects: planes.meshes, planes };
     },
   },
   helicopter: {
     // Circling round the taller Roche tower (Bau 2, TOWERS[0]), CIRCLE meters round, HELICOPTER
     // times life size. At 300 m ± 25 m over the ground its lowest point (about 12 m below its center
-    // when banking) stays above that tower (205 m). In the museum as wide and high.
+    // when banking) stays above that tower (205 m).
     places: [lv95(TOWERS[0].point)],
     make(places, { heightAt, flight }) {
       const helicopters = places.map(({ x, z }) =>
@@ -902,7 +861,7 @@ const KINDS = {
   },
   m41: {
     // On the Rhine off the Novartis Campus (M41), facing upstream (M41_WAY), its driver and the
-    // women on its deck aboard; the museum shows it there (src/museum.js).
+    // women on its deck aboard.
     ground: true,
     places: [
       {
@@ -932,7 +891,7 @@ const KINDS = {
     places: [{ ...at(47.568811, 7.586284), heading: 0 }],
     make: driven(createCargoBikes),
   },
-  // Each ferry midway between its landings (src/ferries.js); the museum's its own (src/museum.js).
+  // Each ferry midway between its landings (src/ferries.js).
   ferries: {
     fixed: true,
     places: LANDINGS.map(([, a, b], ferry) => ({
@@ -940,7 +899,7 @@ const KINDS = {
       ferry,
     })),
     make(places, { heightAt, boost }) {
-      const landings = places.map((p) => (p.museum ? FERRY : LANDINGS[p.ferry]));
+      const landings = places.map((p) => LANDINGS[p.ferry]);
       const ferries = createFerries(fromWGS84, heightAt, boost, landings);
       return { objects: ferries.ferries.map(({ objects }) => objects), ...ferries };
     },
@@ -1026,7 +985,7 @@ const NUMBERED = [
 export const numbered = (letter, n) => `${letter}${String(n).padStart(2, "0")}`;
 export const copyNumber = (number, k, of) =>
   of > 1 ? `${number}-${String(k).padStart(2, "0")}` : number;
-// By number: { name, places (scene x, z, …; one without x, z only in the museum), make(places,
+// By number: { name, places (scene x, z, …; one without x, z only in the showroom), make(places,
 // city): builds it there (see above), fixed, ground, sized, kind: what makes it, index: the how
 // manyth of its kind's numbers (from 0) }.
 const counts = {};
@@ -1039,4 +998,4 @@ export const CATALOG = Object.fromEntries(
   }),
 );
 for (const [number, entry] of Object.entries(CATALOG))
-  for (const place of entry.places) applyMoves(number, place, number, entry);
+  for (const place of entry.places) applyMoves(number, place, entry);

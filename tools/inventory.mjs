@@ -3,7 +3,6 @@
 // (src/sections.js). `npm run inventory`.
 import { readFileSync } from "node:fs";
 
-globalThis.localStorage = { getItem: () => null }; // read on loading
 // A document whose every part takes any call and gives itself, for the canvases drawn on loading.
 const anything = new Proxy(() => {}, {
   get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : anything),

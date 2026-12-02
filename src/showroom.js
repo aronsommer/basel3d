@@ -18,9 +18,8 @@ const AISLE = 16; // meters between zones
 const [FIELD, MARGIN] = [0xb1b6bb, 4];
 const [RIM, EDGE] = [0.05, 0.5]; // round an exhibit its place is wider: of its longest side, at least meters
 const FLOOR = 0x9ea4aa; // all round, as far as one sees
-// A label's number's and name's letters and its margin (px), px per meter: as the museum's
-// (src/museum.js), half as big; a zone's name ZONE times as big. All in an
-// image ACROSS px wide, APART px from each other.
+// A label's number's and name's letters and its margin (px), px per meter; a zone's name ZONE times
+// as big. All in an image ACROSS px wide, APART px from each other.
 const [BIG, FINE, PAD, PER] = [32, 16, 10, 40];
 const [ZONE, ACROSS, APART] = [10, 2048, 4];
 const FLIGHT = 0.6; // seconds the view takes to another

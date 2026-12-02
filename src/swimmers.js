@@ -30,7 +30,7 @@ import {
 import { PATIENCE } from "./space.js";
 import { STEP as LEG_STEP, SWAN_LEG, SWING as LEG_SWING, swan, swanLeg } from "./zoo.js";
 
-// Passers-by and joggers (unless given), each half men, half women.
+// Passers-by and joggers, each half men, half women.
 const [WALKERS, JOGGERS] = [64, 40];
 const NAKED = 8;
 // The sizes of the groups, in turn, among those with a bag of a kind; one behind the first of its
@@ -127,17 +127,9 @@ function looks(lists, count, swimwear, caps = false) {
 // loop: [x, z] points round, in the water where the ground is at most SHALLOW over water;
 // ground(x, z): the height there; ferries: src/ferries.js's (their line from a along r for length, mesh).
 // space: src/space.js's, where they are and keep room on land; danger: what the swans flee from
-// (src/people.js, createFlight); walkers (even), joggers: how many.
+// (src/people.js, createFlight).
 // { meshes, update(dt), swans: their meshes, people: each with x, z, heading, speed and whether gone (in the water) }.
-export function createSwimmers(
-  loop,
-  ground,
-  water,
-  ferries,
-  space,
-  danger,
-  { walkers = WALKERS, joggers = JOGGERS } = {},
-) {
+export function createSwimmers(loop, ground, water, ferries, space, danger) {
   // Per point its height and whether it is in the water; the distances along the loop.
   const points = loop.map(([x, z]) => ({ x, z, y: ground(x, z) }));
   points.forEach((p) => (p.wet = p.y <= water + SHALLOW));
@@ -200,7 +192,7 @@ export function createSwimmers(
     [
       "player",
       "walk",
-      walkers / 2,
+      WALKERS / 2,
       looks(
         {
           top: [0xffffff, 0x1e88e5, 0xc0392b, 0x6b6b6b, 0xf2c94c, 0x1e7d4a, 0xff6f00],
@@ -208,14 +200,14 @@ export function createSwimmers(
           shoes: [0xffffff, 0x111111, 0x6b4a2a],
           head: ["hair", "hair", "cap", "hair"],
         },
-        walkers / 2,
+        WALKERS / 2,
         trunks,
       ).map(([clothes, wear]) => [{ ...clothes, hat: clothes.skin }, wear]),
     ],
     [
       "woman",
       "walk",
-      walkers / 2,
+      WALKERS / 2,
       looks(
         {
           top: [0xffffff, 0xe91e63, 0x1e88e5, 0xf2c94c, 0x111111, 0x8e44ad],
@@ -225,7 +217,7 @@ export function createSwimmers(
           dress: [false, true, false],
           face: [null, "shades", null],
         },
-        walkers / 2,
+        WALKERS / 2,
         (look) => ({ top: look.wear, bottom: look.skin }),
         true,
       ),
@@ -233,7 +225,7 @@ export function createSwimmers(
     [
       "player",
       "run",
-      joggers,
+      JOGGERS,
       looks(
         {
           top: [0xff6f00, 0x1e88e5, 0xe91e63, 0x76ff03, 0xffffff, 0x111111, 0xffd600, 0x00bcd4],
@@ -241,7 +233,7 @@ export function createSwimmers(
           shoes: [0xffffff, 0xff5722, 0x111111, 0x00e5ff, 0xc6ff00],
           head: ["hair", "long"],
         },
-        joggers,
+        JOGGERS,
         (look) =>
           look.head === "long"
             ? { top: look.wear, bottom: look.wear, hat: look.skin }
@@ -250,8 +242,8 @@ export function createSwimmers(
     ],
   ];
   const crowds = {
-    player: createCrowd("player", walkers / 2 + joggers),
-    woman: createCrowd("woman", walkers / 2),
+    player: createCrowd("player", WALKERS / 2 + JOGGERS),
+    woman: createCrowd("woman", WALKERS / 2),
   };
   const filled = { player: 0, woman: 0 };
   const people = kinds.flatMap(([body, gait, , list]) =>

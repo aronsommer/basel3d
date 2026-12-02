@@ -716,7 +716,7 @@ body[data-streetmap] #names .landmark::after {
   transform: rotate(-45deg);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
-/* The museum's pins (src/main.js): marks without a number, in magenta; so the Points panel's
+/* The pins (src/main.js): marks without a number, in magenta; so the Points panel's
    pick (src/points.js). */
 #badges .pin::before,
 #badges .picked::before {

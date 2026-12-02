@@ -3,10 +3,10 @@
 Everything placed in the city, found by going through every `scene.add` in `src/main.js`,
 `src/explosions.js` and `src/rockets.js`, each thing with its number in the catalog
 (`src/catalog.js`): L landmarks, P people, A animals, V vehicles, numbered from 01; a thing with
-more copies in the city numbers them after a dash (L01-01, L01-02, …). The museum (`src/museum.js`)
-and the showroom (`src/showroom.js`) show every number, built by the same code as in the city; they
-leave out the ground and city, the effects and what belongs to its building or place (no number
-below). Anything new placed in the city gets a number too.
+more copies in the city numbers them after a dash (L01-01, L01-02, …). The showroom
+(`src/showroom.js`) shows every number, the things of the city themselves; it leaves out the ground
+and city, the effects and what belongs to its building or place (no number below). Anything new
+placed in the city gets a number too.
 
 ## Ground and city
 
@@ -43,7 +43,7 @@ below). Anything new placed in the city gets a number too.
 |          | Novartis Pavillon's light show and ticker | Novartis Campus       | `pavilion.js`, `main.js`                      |
 |          | "PUMA" mown into a lawn                   | Erlenmatt             | `lawn.js`                                     |
 |          | Graffiti (FCB pieces and tags)            | GRAFFITI list         | `graffiti.js`                                 |
-|          | Whole cars and whole trams                | City and museum       | `graffiti.js`, `movers.js`                    |
+|          | Whole cars and whole trams                | City                  | `graffiti.js`, `movers.js`                    |
 
 ## People
 
@@ -118,12 +118,13 @@ below). Anything new placed in the city gets a number too.
 
 ## Every number
 
-Each number names one thing, in the museum on its plate and in the showroom on its place;
-`npm run inventory` checks this list and the numbers above against the plates. They follow the
-order in `catalog.js` (NUMBERED); a change there renumbers them, so this list goes with it.
+Each number names one thing, in the showroom on its place; `npm run inventory` checks this list and
+the numbers above against the catalog. They follow the order in `catalog.js` (NUMBERED), which is
+the showroom's: in each zone the shallow in front, the deep and tall behind, what belongs together
+side by side; a change there renumbers them, so this list goes with it.
 
-A click on a plate pins where its thing is in the city, if it keeps to places; the bigger plate
-"Pins" pins or unpins all at once, below the biggest, "Museum".
+In the showroom, Pin pins where a thing is in the city, if it keeps to places; "Show all pins in
+city" pins all at once, "Hide all pins in city" takes them away.
 
 | Number | Thing                                                    |
 | ------ | -------------------------------------------------------- |

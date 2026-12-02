@@ -34,7 +34,7 @@ All OpenStreetMap data is as of `OSM_DATE` in `tools/osm.mjs`.
 
 ## Important
 
-- Every kind of thing placed in the city gets an id in `src/catalog.js`, a place in the museum and its lines in `INVENTORY.md`; `npm run inventory` checks them.
+- Every kind of thing placed in the city gets a number in `src/catalog.js`, is shown in the showroom and gets its lines in `INVENTORY.md`; `npm run inventory` checks them.
 - The viewer loads each file in `public/` with its hash from `public/size.json`: after changing one by hand, run `node tools/size.mjs`.
 - The deploy (`.github/workflows/deploy.yml`) bundles `src/main.js` and the two workers; a new worker needs its own line there.
 - The converters read each other's output: terrain first, then buildings, bridges and trees, then the rest.

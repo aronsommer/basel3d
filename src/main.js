@@ -21,26 +21,6 @@ import { createDriving } from "./drive.js";
 import { createLawn } from "./lawn.js";
 import { BASIN } from "./fountains.js";
 import { CATALOG, GOALS, copyNumber } from "./catalog.js";
-import {
-  MUSEUM,
-  OPEN,
-  OVERVIEW,
-  ROAD,
-  ROAD_SPEED,
-  ROAD_STARTS,
-  SWIM,
-  TRACK,
-  TRACK_LOOK,
-  TRAM,
-  apart,
-  atMuseum,
-  createButton,
-  createLabels,
-  exhibitsOf,
-  platesOf,
-  settle,
-  toggle as toggleMuseum,
-} from "./museum.js";
 import { cluster, flock, inPlace, lineup } from "./lineups.js";
 import { ZONES } from "./sections.js";
 import { createShowroom } from "./showroom.js";
@@ -145,10 +125,10 @@ renderer.toneMappingExposure = 1.2; // a bright, friendly day
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-// Builds the catalog's numbers (src/catalog.js) of a kind in the city and the museum, each by
-// itself, and returns what make returns, theirs together (lists joined, maps merged, functions
-// called for each). Each place with its own object or array of them goes in a group the Transform
-// tool (src/placer.js) moves, placed as src/placement-data.js says.
+// Builds the catalog's numbers (src/catalog.js) of a kind in the city, each by itself, and returns
+// what make returns, theirs together (lists joined, maps merged, functions called for each). Each
+// place with its own object or array of them goes in a group the Transform tool (src/placer.js)
+// moves, placed as src/placement-data.js says.
 const figures = [];
 function build(kind, city) {
   const all = Object.keys(CATALOG)
@@ -165,14 +145,13 @@ function build(kind, city) {
   );
 }
 function buildNumber(number, city) {
-  const { name, places, make, fixed, ground, sized } = CATALOG[number];
-  const placed = places.filter(({ x }) => x !== undefined); // the others only in the museum
-  const all = [...placed, ...exhibitsOf(number, name, places, { fixed, ground, sized })];
-  const built = make(all, city);
+  const { places, make, sized } = CATALOG[number];
+  const placed = places.filter(({ x }) => x !== undefined); // the others only in the showroom
+  const built = make(placed, city);
   const { objects } = built;
-  if (objects.length !== all.length)
+  if (objects.length !== placed.length)
     throw new Error(`${number}: make must return one object per place`);
-  const parts = objects.map((object, k) => ({ place: all[k], objects: [object].flat(), k }));
+  const parts = objects.map((object, k) => ({ place: placed[k], objects: [object].flat(), k }));
   for (const { place, objects, k } of parts) {
     if (!objects.length) continue;
     const box = new THREE.Box3();
@@ -198,7 +177,7 @@ function buildNumber(number, city) {
       group.position.set(mx, altitude, mz);
       group.rotation.set(moved.x ?? 0, moved.heading, moved.z ?? 0);
     }
-    // One size per number, city and museum.
+    // One size per number.
     if (!sized) group.scale.setScalar(size);
     scene.add(group);
     const { position, quaternion, scale } = group;
@@ -208,9 +187,8 @@ function buildNumber(number, city) {
       scale: scale.clone(),
     };
     // anchor: the place in the group's frame, where it is saved (the Transform tool moves the
-    // middle); tag: which one it is, of more copies in the city its copy's number.
-    const tag =
-      k < placed.length ? `${copyNumber(number, k + 1, placed.length)} city` : `${number} museum`;
+    // middle); tag: which one it is, of more copies its copy's number.
+    const tag = copyNumber(number, k + 1, placed.length);
     const vehicle = built.vehicles?.[k];
     figures.push({
       key,
@@ -227,8 +205,6 @@ function buildNumber(number, city) {
   }
   return built;
 }
-// The plates of the numbers it builds otherwise (without make).
-for (const [number, { name, make }] of Object.entries(CATALOG)) if (!make) platesOf(number, name);
 // Strong sky light keeps the sides facing away from the sun bright; the sun is warm. Both, and the
 // sky, change with the time of day (createDaylight).
 const hemisphere = new THREE.HemisphereLight(0xe2eaf2, 0xbaa88c, 2);
@@ -703,36 +679,6 @@ const traffic = {
   halves: [], // per vehicle: meters, half its width
   walks: new Int32Array(0), // per vehicle: 1 + the vehicle whose walk reached it (drive)
 };
-// A kind's routes and points (tools/paths.mjs), while the museum is open (src/museum.js) with its
-// as one more round course, all its kinds in turn on it (every), a point every ROAD_STEP meters on
-// the ground: the cars' its road, the trams' and the trains' their tracks.
-const ROAD_STEP = 8;
-function withRoad(kind, data, points) {
-  if (!OPEN) return [data, points];
-  const ring = { car: ROAD, bus: ROAD, tram: TRAM, train: TRACK }[kind];
-  const lengths = ring.map(([x, z], k) => {
-    const [nx, nz] = ring[(k + 1) % ring.length];
-    return Math.hypot(nx - x, nz - z);
-  });
-  const length = lengths.reduce((sum, l) => sum + l, 0);
-  const count = Math.round(length / ROAD_STEP);
-  const way = [];
-  for (let n = 0, k = 0, from = 0; n < count; n++) {
-    const d = (n * length) / count;
-    while (d > from + lengths[k]) from += lengths[k++];
-    const [[x, z], [nx, nz]] = [ring[k], ring[(k + 1) % ring.length]];
-    const t = (d - from) / lengths[k];
-    const [px, pz] = [x + (nx - x) * t, z + (nz - z) * t];
-    way.push(px, heightAt(px, pz), pz);
-  }
-  const route = { ref: "Museum", start: points.length / 3, count, length, every: true };
-  if (ring === TRACK) route.look = TRACK_LOOK;
-  if (ring === ROAD) Object.assign(route, { fronts: ROAD_STARTS[kind], speed: ROAD_SPEED });
-  const all = new Float32Array(points.length + way.length);
-  all.set(points);
-  all.set(way, points.length);
-  return [{ ...data, routes: [...data.routes, route] }, all];
-}
 const moverData = MOVER_KINDS.map((_, i) => [
   JSON.parse(new TextDecoder().decode(moverFiles[2 * i])),
   unpackPoints(moverFiles[2 * i + 1]),
@@ -751,12 +697,11 @@ const moverData = MOVER_KINDS.map((_, i) => [
   bus[1] = new Float32Array(all);
 }
 const movers = MOVER_KINDS.map((kind, i) =>
-  createMovers(...withRoad(kind, ...moverData[i]), kind, traffic, { boost, camera, heightAt }),
+  createMovers(...moverData[i], kind, traffic, { boost, camera, heightAt }),
 );
-// The museum's round course in no menu or layer (its line hidden, so no badge either), not to give
-// it away; nor the buses' loops.
+// The buses' loops in no menu or layer (their lines hidden, so no badge either).
 for (const { routes } of movers)
-  for (const line of routes.children.filter(({ name }) => ["Museum", "Loop"].includes(name))) {
+  for (const line of routes.children.filter(({ name }) => name === "Loop")) {
     line.visible = false;
     routes.remove(line);
   }
@@ -790,8 +735,8 @@ for (const mover of movers) {
   overlay.add(mover.routes);
   for (const deck of brokenDecks) mover.cut(deck);
 }
-// The ferries (src/ferries.js), the museum's too (src/museum.js), which make way for the ships, the
-// swimmers and the swans, and the Basiliskbrunnen (src/catalog.js) on the ground.
+// The ferries (src/ferries.js), which make way for the ships, the swimmers and the swans, and the
+// Basiliskbrunnen (src/catalog.js) on the ground.
 const ferries = build("ferries", { heightAt, boost }); // src/catalog.js
 // On the Rhine the terrain lies flat at the water's surface, at most WATER.
 const WATER = 245.1; // scene y
@@ -840,18 +785,10 @@ scene.add(...runners.meshes);
 const rheinrunde = RHEINRUNDE.map(([lat, lon]) => fromWGS84(lat, lon));
 const swimmers = createSwimmers(rheinrunde, heightAt, WATER, ferries.ferries, space, danger);
 scene.add(...swimmers.meshes);
-// The museum's, fewer, on its round (src/museum.js), no ferry near.
-const museumSwimmers =
-  OPEN && createSwimmers(SWIM, heightAt, WATER, [], space, danger, { walkers: 6, joggers: 4 });
-if (OPEN) scene.add(...museumSwimmers.meshes);
-// And cyclists and e-scooter riders on their way up the bank.
-const museumRunners =
-  OPEN && createRunners([SWIM.slice(0, 6)], heightAt, danger, space, { bike: 2, scooter: 2 });
-if (OPEN) scene.add(...museumRunners.meshes);
-// The Fasnacht clique marching round the Marktplatz (src/catalog.js), and in the museum another.
+// The Fasnacht clique marching round the Marktplatz (src/catalog.js).
 const { cliques } = build("clique", { heightAt });
 overlay.add(ships.route);
-const { planes } = build("airliners", { heightAt, boost, flight }); // src/catalog.js
+const { planes } = build("airliners", { boost, flight }); // src/catalog.js
 const birds = build("birds", { boost, heightAt }); // src/catalog.js
 
 // The menu shows the names (see updateNames) and the loops of the trams (each line on its
@@ -1048,7 +985,7 @@ const parked = (places) =>
     ...place,
     y: Math.max(heightAt(place.x, place.z), ...bridgeDecks().heights(place.x, place.z)),
   }));
-// What one drives (src/catalog.js), in the city and the museum.
+// What one drives (src/catalog.js).
 const police = build("police", { parked, boost, world }).vehicles;
 const ambulances = build("ambulance", { parked, boost, world }).vehicles;
 const fireTrucks = build("fireTruck", { parked, boost, world }).vehicles;
@@ -1099,7 +1036,7 @@ const walkGround = (x, z, y) => {
     }
   return Math.max(below, below > WATER || reached > -Infinity ? reached : highest);
 };
-// The walkers' looks: men and women of all looks, and dogs; the museum's too (src/museum.js).
+// The walkers' looks: men and women of all looks, and dogs.
 const passerLooks = {
   people: mix(
     {
@@ -1144,40 +1081,6 @@ const walkers = createWalkers(
   space,
 );
 scene.add(...walkers.meshes);
-// The museum's pedestrians (src/museum.js) on its walks: MUSEUM_WALKERS parties, each kind in turn,
-// within MUSEUM_RADIUS meters of its center, the camera near it.
-const [MUSEUM_WALKERS, MUSEUM_RADIUS] = [55, 80];
-const museumCenter = new THREE.Vector3(MUSEUM.x, heightAt(MUSEUM.x, MUSEUM.z), MUSEUM.z);
-const museumWalkers =
-  OPEN &&
-  createWalkers(
-    MUSEUM.buffer,
-    MUSEUM.x0,
-    MUSEUM.z0,
-    passerLooks,
-    (x, z) => heightAt(x, z),
-    [],
-    () => [],
-    space,
-    { count: MUSEUM_WALKERS, radius: MUSEUM_RADIUS, every: true },
-  );
-if (OPEN) scene.add(...museumWalkers.meshes);
-// The museum's secret switch (src/museum.js): a click on it, a tap on it or up to reach px from
-// its top (if in sight), or walking the dot on it, opens or closes the museum; the mouse over
-// it gets the hand cursor, as over a vehicle.
-const button = createButton(heightAt);
-scene.add(button);
-function buttonAt(x, y, reach = 0) {
-  raycaster.setFromCamera(
-    new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1),
-    camera,
-  );
-  if (raycaster.intersectObject(button).length > 0) return true;
-  if (!reach) return false;
-  const top = button.position.clone().setY(button.position.y + 0.375); // the button's top
-  const { x: bx, y: by, front } = onScreen(top);
-  return front && Math.hypot(bx - x, by - y) < reach && !hidden(top);
-}
 // The Pavillon's text field (src/pavilion.js): a click or tap on it, if in sight, or walking the
 // dot on it, lets one type; the mouse over it gets the hand cursor. Not once it is closed.
 const tickerField = createTickerField(heightAt, renderer.capabilities.getMaxAnisotropy());
@@ -1270,7 +1173,7 @@ const jets = build("jet", { heightAt, house, landOn, boost, flight }).vehicles;
 // The friends dancing on the Roche towers' roofs (src/catalog.js); destroy() removes them with
 // their tower.
 const onRoofs = new Map(); // building number → the meshes that go with it
-for (const [number, meshes] of build("dancers", { house, heightAt }).roofs)
+for (const [number, meshes] of build("dancers", { house }).roofs)
   goWith(onRoofs, number, ...meshes);
 // Basel SBB's front (src/station.js) and its clocks (src/clocks.js), with its building.
 const station = house("station");
@@ -1364,23 +1267,19 @@ for (const { blinking, steady } of OBSTACLES) {
 const { tripoints } = build("tripoint", { water: WATER }); // the Dreiländereck (src/catalog.js)
 const cranes = build("cranes", { heightAt }); // src/catalog.js
 // Graffiti on walls, roofs and bridges (src/graffiti.js), in its fonts; and whole cars on trams
-// and trains, each design in WHOLE_CARS on SHARE of the vehicles of its kind in the city (by a
-// chance of their own, so always the same) and on those on the museum's round that are not clean
-// (src/movers.js); of the trams, SONG wear a whole tram (WHOLE_TRAMS) instead, of those in the
-// museum the BLT's. In the city each takes one of VARIANTS of its whole cars' texts (by a
-// chance of its own): in the u-th each side the text of the side u on, right then left, design by
-// design, its style its own.
+// and trains, each design in WHOLE_CARS on SHARE of the vehicles of its kind (by a chance of their
+// own, so always the same); of the trams, SONG wear a whole tram (WHOLE_TRAMS) instead. Each takes
+// one of VARIANTS of its whole cars' texts (by a chance of its own): in the u-th each side the text
+// of the side u on, right then left, design by design, its style its own.
 const SHARE = { tram: 0.6, train: 0.8 };
 const VARIANTS = { tram: 3, train: 2 };
 const SONG = 1 / 3;
 const chance = (v, salt) => (Math.abs(Math.sin(v * 12.9898 + salt)) * 43758.5453) % 1;
-// The label "Graffiti Test" (src/museum.js), once all whole cars are painted: while it is on (in
-// MAGENTA), the museum's trams and trains stand, and every TEST seconds all their whole cars' sides
-// take the next of their kind's texts (all in WHOLE_CARS, alphabetically), each side in a style of
-// its kind's of its own: the j-th car from the last on the right the j-th design's right one, on
-// the left its left one; off, they go on in their own. The whole tram keeps its own.
+// The showroom's "Graffiti test" (graffiti.start): every TEST seconds all whole cars' sides of its
+// trams and trains take the next of their kind's texts (all in WHOLE_CARS, alphabetically), each
+// side in a style of its kind's of its own: the j-th car from the last on the right the j-th
+// design's right one, on the left its left one; stopped, they are back in their own.
 const TEST = 3; // seconds
-let testGraffiti = () => {};
 let graffiti = null; // for the showroom, once the fonts are there (below)
 let graffitiMeshes = []; // every graffito's but the whole cars' (createGraffiti), for src/sprayer.js
 load(
@@ -1413,20 +1312,19 @@ load(
   MOVER_KINDS.forEach((kind, i) => {
     const designs = WHOLE_CARS[kind];
     if (!designs) return;
-    const { count, museum, cars, side, wears, coat } = movers[i];
+    const { count, cars, side, wears, coat } = movers[i];
     const pieces = designs.flatMap(({ right, left }) => [right, left]);
     const keyed = new Map(); // design, side, size, text, part → its part
     for (let v = 0, n = 0; v < count; v++) {
-      const ours = museum.includes(v);
-      if (!ours && chance(v, 1) >= SHARE[kind]) continue;
+      if (chance(v, 1) >= SHARE[kind]) continue;
       if (!wears(v, cars - 1)) continue;
       const [length, height] = side(v);
-      const u = ours ? 0 : Math.floor(chance(v, 3) * VARIANTS[kind]);
+      const u = Math.floor(chance(v, 3) * VARIANTS[kind]);
       // Perhaps a whole tram (in turn), else all its designs, one per car from the last, from the
       // n-th on; so no two vehicles in turn are the same.
       const wholes = kind === "tram" ? WHOLE_TRAMS : [];
       const worn =
-        wholes.length && (ours ? museum.indexOf(v) % 2 === 1 : chance(v, 2) < SONG)
+        wholes.length && chance(v, 2) < SONG
           ? [wholes[n % wholes.length]]
           : designs.map((_, j) => designs[(n + j) % designs.length]);
       n++;
@@ -1461,17 +1359,14 @@ load(
             // Whole from the front on the right, from the back on the left.
             const car = !whole ? cars - 1 - j : s > 0 ? k : cars - 1 - k;
             if (!wears(v, car)) continue;
-            // On the museum's round each whole car's side on its own, for the test.
-            const test = ours && !whole && { kind, v, j, s };
-            const key = test ? JSON.stringify(test) : `${group} ${k}`;
+            const key = `${group} ${k}`;
             if (!keyed.has(key)) {
               const part = {
                 look: { text: texts[k], ...look },
                 length,
                 height,
                 group,
-                paint: `${group} ${k}`,
-                test,
+                paint: key,
                 coat,
                 on: [],
               };
@@ -1479,16 +1374,13 @@ load(
               parts.push(part);
             }
             keyed.get(key).on.push(v, car, s);
-            if (ours) keyed.get(key).ours = true; // on the museum's round
           }
         }
       });
     }
   });
-  // Painted one after another off the page's thread (wholeCar), those on the museum's round first
-  // (seen there at once), each on its cars once painted; a part looking as one painted before
-  // shares its material.
-  parts.sort((a, b) => (b.ours ?? false) - (a.ours ?? false)); // stable: a group's in turn
+  // Painted one after another off the page's thread (wholeCar), each on its cars once painted; a
+  // part looking as one painted before shares its material.
   const task = (ms) => new Promise((go) => setTimeout(go, ms));
   const most = new Map(); // group → the scale its first part was painted at
   const painted = new Map(); // paint → its material
@@ -1502,7 +1394,6 @@ load(
     part.material = painted.get(paint);
     part.mesh = coat(part.material, on);
   }
-  const tests = parts.filter(({ test }) => test);
   const pools = Object.fromEntries(
     Object.entries(WHOLE_CARS).map(([kind, designs]) => {
       const pieces = designs.flatMap(({ right, left }) => [right, left]).filter(Boolean);
@@ -1566,14 +1457,6 @@ load(
     start: async (list, on) => rounds((await Promise.all(list)).flat(), on),
     stop: async (list) => (await Promise.all(list)).flat().forEach(free),
   };
-  let testing = null; // while on, a token of its own, so an earlier round stops
-  testGraffiti = async (label) => {
-    const token = (testing = testing ? null : {});
-    label.material.color.set(token ? MAGENTA : 0xffffff);
-    MOVER_KINDS.forEach((kind, i) => WHOLE_CARS[kind] && movers[i].hold(!!token));
-    if (token) rounds(tests, () => testing === token);
-    else tests.forEach(free);
-  };
 });
 // The Elisabethenkirche, dressed in the rainbow's stripes from its foot to its spire's tip.
 const elisabethen = house("elisabethen");
@@ -1624,7 +1507,7 @@ const APART = 4; // px at least between two names
 const placed = []; // the boxes of those shown so far this update: left, top, right, bottom
 // Shows those in view and in range, in turn by rank, then those shown before first (so none
 // flickers), then the nearest first; each only clear of those shown before it and of the badges
-// and marks shown (#badges: the trams' numbers, the Points panel's marks and the museum's pins),
+// and marks shown (#badges: the trams' numbers, the Points panel's marks and the pins),
 // which never give way. They fade in and out (style.css, .shown); one in view keeps following its
 // point while it fades.
 function updateNames() {
@@ -2551,20 +2434,6 @@ function searchlight() {
   }
   return found;
 }
-// Each kind one drives or flies oneself (drives, and those flown as listed here), with one at the
-// museum (src/museum.js): checked once all are placed, after the first frame, warning of any not.
-const kinds = [
-  ...drives.map(([, ride]) => ride.objects),
-  ...[helicopters, ufos, jets, regas, basilisks].map((list) => list.map(({ group }) => group)),
-  planes.meshes,
-];
-let museumChecked = false;
-function checkMuseum() {
-  museumChecked = true;
-  for (const objects of kinds)
-    if (!objects.some(({ position: { x, z } }) => atMuseum(x, z)))
-      console.warn("Not in the museum (src/museum.js):", objects[0]);
-}
 // The showroom (src/showroom.js), by its button: all of the catalog by number, in the zones of
 // src/sections.js; of what has places in the city each of them, else one. Meanwhile the city waits.
 // What is said of kinds below is by the catalog's kinds (src/catalog.js).
@@ -2576,7 +2445,7 @@ const GROUNDED = new Set(
     " ",
   ),
 );
-const TURNED = new Set(["serpent", "fountains", "tripoint"]); // no heading of their places, turned themselves
+const TURNED = new Set(["serpent", "fountains"]); // no heading of their places, turned themselves
 const ON_SLOPE = new Set(["zoo", "feeder", "park"]); // each on the ground under it
 const once = new Map(); // what is made for the showroom, by key
 const madeOnce = (key, make) => once.get(key) ?? once.set(key, make()).get(key);
@@ -2605,8 +2474,7 @@ function groundOf(object) {
   return { slope, y: Math.min(...over) };
 }
 // A number's figures in the city.
-const figuresOf = (number) =>
-  figures.filter(({ number: own, tag }) => own === number && tag.endsWith(" city"));
+const figuresOf = (number) => figures.filter(({ number: own }) => own === number);
 // An object's place and turn in the scene, without its size.
 const [seen, spun, scaled] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()];
 const frameOf = (object) => (out) => {
@@ -2809,7 +2677,7 @@ function stray(number) {
   if (!strays.has(number)) {
     const { places, make } = CATALOG[number];
     const city = { heightAt, clear: tree.clear, danger, open, roofed };
-    const own = make([{ ...places[0], x: 0, z: 0, heading: 0, museum: true }], city);
+    const own = make([{ ...places[0], x: 0, z: 0, heading: 0 }], city);
     strays.set(number, { ...own, group: new THREE.Group().add(...own.objects.flat()) });
   }
   return strays.get(number).group;
@@ -3252,7 +3120,6 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   }
   if (e.button !== 0) return;
   if (mouseLook()) {
-    if (buttonAt(innerWidth / 2, innerHeight / 2)) return switchMuseum();
     if (fieldAt(innerWidth / 2, innerHeight / 2)) return tickerField.focus(); // still walking
     // Gets on what the dot in the middle is on, freeing the mouse, if anything.
     const found = vehicleAt(innerWidth / 2, innerHeight / 2);
@@ -3275,10 +3142,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
     return;
   }
   if (godly()) return godAt(e.clientX, e.clientY);
-  if (buttonAt(e.clientX, e.clientY, mouse ? 0 : FINGER)) return switchMuseum();
   if (fieldAt(e.clientX, e.clientY)) return tickerField.focus();
-  const label = labelAt(e.clientX, e.clientY);
-  if (label) return press(label);
   const found = vehicleAt(e.clientX, e.clientY, mouse ? 0 : FINGER);
   if (found) ride(found, e.clientX, e.clientY);
   else if (mouse && riding?.ride === footRide) captureMouse();
@@ -3510,8 +3374,8 @@ function vehicleOn(clientX, clientY) {
   return hidden(hit.point) ? null : { ride, vehicle };
 }
 
-// The vehicle under the mouse (but the one ridden), unless the museum's switch, the Pavillon's
-// field or a label with pins is, shows HIGHLIGHT and gets the hand cursor, as those do;
+// The vehicle under the mouse (but the one ridden), unless the Pavillon's field is, shows
+// HIGHLIGHT and gets the hand cursor, as the field does;
 // checked at most once per frame, only after the mouse moved, and not while dragging or steering
 // nor while clicks set one down, destroy (God mode) or edit points: then it gets a crosshair.
 // Walking with the mouse captured, the one under the dot in the middle, every frame.
@@ -3524,12 +3388,8 @@ function updateHover() {
   if (!hover) return;
   const aiming = placing || godly() || pointsPanel.editing(); // clicks pick a point, not a vehicle
   const free = !pointers.size && !steered() && !aiming && !placer.active() && !onStreetMap();
-  // The museum's switch, the field or a label with pins goes before a vehicle, as a click does.
-  const clickable =
-    free &&
-    (buttonAt(hover.x, hover.y) ||
-      fieldAt(hover.x, hover.y) ||
-      (!mouseLook() && labelAt(hover.x, hover.y)));
+  // The field goes before a vehicle, as a click does.
+  const clickable = free && fieldAt(hover.x, hover.y);
   const found = free && !clickable ? vehicleAt(hover.x, hover.y) : null;
   if (godly()) scareAt(hover.x, hover.y);
   hover = null;
@@ -3669,25 +3529,6 @@ function writeView(time) {
   } catch {} // storage blocked
 }
 addEventListener("hashchange", readView);
-// Puts the view looking straight down on all of the museum (src/museum.js, OVERVIEW), north up,
-// into the URL.
-function overview() {
-  const [lat, lon, height, width] = OVERVIEW;
-  const meters = Math.max(height, (width * innerHeight) / innerWidth); // the screen's height
-  const zoom = Math.log2(
-    (EARTH * Math.cos(THREE.MathUtils.degToRad(lat)) * innerHeight) / (256 * meters),
-  );
-  history.replaceState(null, "", `#map=${zoom.toFixed(2)}/${lat}/${lon}/0/0`);
-}
-// Opens or closes the museum; opening, the page comes back in its overview, which no view written
-// meanwhile overwrites.
-function switchMuseum() {
-  if (!OPEN) {
-    overview();
-    viewWritten = Infinity;
-  }
-  toggleMuseum();
-}
 
 // Start where the URL says, else at the last view in this browser (null, if none, leaves the URL
 // as it is), else above the city, looking at the Münster.
@@ -3798,10 +3639,6 @@ const placer = createPlacer({
   orbit,
   scene,
   figures,
-  labels: {
-    list: () => (museumLabels ? museumLabels.children : []),
-    settle: (mesh) => settle(mesh, labelGround),
-  },
   paused,
   // The building, bridge or tree a ray meets first, shown, as { tag, box, mark }; null if the
   // terrain or nothing. A building or bridge shows itself (mark), being more than its box, with
@@ -4022,44 +3859,22 @@ streetMapButton.addEventListener("click", () => {
 
 let last = performance.now();
 let afloat = 0; // seconds the ferries and ships have moved
-// The museum's labels (src/museum.js), on the water over the Rhine.
-const labelGround = (x, z) => Math.max(heightAt(x, z), WATER);
-const museumLabels = OPEN && createLabels(labelGround, renderer.capabilities.getMaxAnisotropy());
-if (museumLabels) {
-  scene.add(museumLabels);
-  for (const label of museumLabels.children) label.userData.made = label.position.clone();
-}
-function pointerRay({ clientX, clientY }) {
-  const at = new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
-  raycaster.setFromCamera(at, camera);
-}
-// A click or tap on a label with a city pins its places there, the label's letters in
-// MAGENTA as the pins (style.css), each on the roof, water or ground where its figure is, or on what
-// roams, with a line round where; another unpins them.
-// The label for all pins unpins all if any are pinned, else pins all, in MAGENTA while any
-// are; the label "Museum" (home) shows its overview. The mouse over such a label gets the hand
-// cursor (updateHover).
+// The ground, or the water over the Rhine.
+const pinGround = (x, z) => Math.max(heightAt(x, z), WATER);
+// The showroom's pins (src/showroom.js) on a number's places in the city (style.css), each on the
+// roof, water or ground where its figure is, or on what roams, with a line round where.
 const pins = new Map(); // number → its pins, { point, mark, place, figure, roamer, edge: its line, if any }
-const numberOf = (label) => label.userData.text.split(" ")[0];
-function labelAt(clientX, clientY) {
-  if (!museumLabels) return null;
-  pointerRay({ clientX, clientY });
-  const label = raycaster.intersectObjects(museumLabels.children)[0]?.object;
-  const { city, all, home, graffiti } = label?.userData ?? {};
-  return city || all || home || graffiti ? label : null;
-}
-function press(label) {
-  if (label.userData.graffiti) return testGraffiti(label);
-  if (label.userData.home) {
-    overview();
-    readView();
-    return;
-  }
-  if (label.userData.all) pinAll();
-  else pin(numberOf(label), !pins.has(numberOf(label)));
-}
-// A number's places in the city (src/catalog.js).
-const placesOf = (number) => apart(CATALOG[number].places);
+// A number's places in the city (src/catalog.js), but none within PIN_APART meters of one kept
+// before, so a group gets one pin.
+const PIN_APART = 30;
+const placesOf = (number) =>
+  CATALOG[number].places.reduce(
+    (kept, p) =>
+      p.x === undefined || kept.some((k) => Math.hypot(k.x - p.x, k.z - p.z) < PIN_APART)
+        ? kept
+        : [...kept, p],
+    [],
+  );
 const pinAt = (place) => ({
   place,
   figure: figures.find((figure) => figure.place === place),
@@ -4091,12 +3906,6 @@ function pin(number, on) {
     });
     if (list.length) pins.set(number, list);
   }
-  if (!museumLabels) return;
-  for (const label of museumLabels.children) {
-    const { city, all } = label.userData;
-    if (!city && !all) continue;
-    label.material.color.set((all ? pins.size : pins.has(numberOf(label))) ? MAGENTA : 0xffffff);
-  }
 }
 // Unpins all if any are pinned, else pins all.
 function pinAll() {
@@ -4112,7 +3921,7 @@ function updatePins() {
       const { x, y, z } = placeNow(at, pinned);
       if (at.roamer) point.set(x, y, z);
       else if (x !== point.x || z !== point.z)
-        point.set(x, Math.max(labelGround(x, z), structures.top(x, z, Infinity)), z);
+        point.set(x, Math.max(pinGround(x, z), structures.top(x, z, Infinity)), z);
       moveMark(mark, onScreen(point));
     }
 }
@@ -4147,10 +3956,7 @@ renderer.setAnimationLoop((time) => {
   space.update();
   walkers.update(dt, riding ? camera.position : orbit.target, camera.position);
   runners.update(dt, pedestrians);
-  if (OPEN) museumWalkers.update(dt, museumCenter, camera.position);
   swimmers.update(dt);
-  if (OPEN) museumSwimmers.update(dt);
-  if (OPEN) museumRunners.update(dt, [museumSwimmers.people]);
   for (const clique of cliques) clique.update(dt);
   training.update(dt);
   bike.update(dt);
@@ -4201,7 +4007,6 @@ renderer.setAnimationLoop((time) => {
     }
     turnHead();
   }
-  if (OPEN && !museumChecked) checkMuseum();
   camera.updateMatrixWorld(); // this frame's view for onScreen, not the last one rendered
   const beaming = pilot()?.search ?? (riding?.ride.beam ? riding.ride : searchlight());
   shine(beaming, riding?.vehicle, camera);

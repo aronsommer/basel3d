@@ -5,7 +5,6 @@
 // Found by its place, so it needs nothing in basel.glb. All colors are linear.
 import * as THREE from "three";
 import { fromWGS84 } from "./geo.js";
-import { settle } from "./museum.js";
 // Scene x, z of the ring's middle (LV95 E 2610851 / N 1268996).
 export const PAVILION_CENTER = [-148.9, -1595.8];
 // Meters from the middle that belong to it; no other building within 30 m.
@@ -204,8 +203,31 @@ const FIELD = [
 // Canvas px across it; its letters and margin in parts of its height.
 const [FIELD_WIDTH, LETTERS, PAD] = [1024, 0.6, 0.2];
 
-// The field as a black plate flat over the ground (ground(x, z): its height), as the museum's
-// labels (settle; anisotropy: the renderer's most); focus() lets one type into it, through a
+// Lays a plate along the ground under it (looked at every STEP meters across it; the plane
+// fitting it best), LIFT meters over where the ground rises highest above that plane, so no bump
+// or slope hides any of it.
+const [LIFT, STEP] = [0.3, 1];
+function settle(mesh, ground) {
+  const { width, height } = mesh.geometry.parameters;
+  const [cos, sin] = [Math.cos(mesh.rotation.y), Math.sin(mesh.rotation.y)];
+  const [n, m] = [Math.ceil(width / STEP), Math.ceil(height / STEP)];
+  const points = []; // [meters across, meters along, height]
+  for (let i = 0; i <= n; i++)
+    for (let j = 0; j <= m; j++) {
+      const [a, b] = [(i / n - 0.5) * width, (j / m - 0.5) * height];
+      const [x, z] = [mesh.position.x + a * cos + b * sin, mesh.position.z - a * sin + b * cos];
+      points.push([a, b, ground(x, z)]);
+    }
+  // On the symmetric grid the best plane's slopes and middle height fall out one by one.
+  const sum = (f) => points.reduce((total, p) => total + f(p), 0);
+  const [across, along] = [0, 1].map((k) => sum((p) => p[k] * p[2]) / sum((p) => p[k] ** 2));
+  const middle = sum((p) => p[2]) / points.length;
+  const above = Math.max(...points.map(([a, b, y]) => y - middle - across * a - along * b));
+  mesh.position.y = middle + above + LIFT;
+  mesh.rotation.set(-Math.atan(along), mesh.rotation.y, Math.atan(across), "YXZ");
+}
+// The field as a black plate flat over the ground (ground(x, z): its height; settle; anisotropy:
+// the renderer's most); focus() lets one type into it, through a
 // hidden input (style.css), blur(), Enter or Escape ends it. It shows a hint, while typing the text;
 // closed by close(), a sad face, with no text typed into it any more.
 export function createTickerField(ground, anisotropy) {
@@ -258,7 +280,7 @@ export function createTickerField(ground, anisotropy) {
     context.beginPath();
     context.roundRect(0, 0, FIELD_WIDTH, tall, pad);
     context.fill();
-    context.font = `700 ${letters}px Inter, sans-serif`; // as the museum's labels
+    context.font = `700 ${letters}px Inter, sans-serif`;
     const wide = context.measureText(text).width;
     const caret = typing
       ? context.measureText(input.value.slice(0, input.selectionEnd).toUpperCase()).width

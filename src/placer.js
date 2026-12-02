@@ -1,4 +1,4 @@
-// The Dev panel's Transform tool: Move, Rotate and Scale for figures and museum labels.
+// The Dev panel's Transform tool: Move, Rotate and Scale for figures.
 import * as THREE from "three";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { toWGS84 } from "./geo.js";
@@ -12,8 +12,7 @@ const AREA = 200; // meters, the widest figure picked by its box (a flock is up 
 const ABOVE = 0.7; // the tag's bottom up the green arrow, in the gizmo's size (its tip at 0.6)
 const WIDTH = 100; // .prettierrc's printWidth
 const HEAD = `// Written by the Transform tool (src/placer.js). Figures: { figure, from, to: [latitude,
-// longitude, meters above sea], heading, x, z }; a plate's one size: { figure, size }; labels:
-// { label, at }.
+// longitude, meters above sea], heading, x, z }; a number's one size: { figure, size }.
 `;
 // [name, mode, SVG icon path]
 const TOOLS = [
@@ -25,7 +24,7 @@ const TOOLS = [
 // fixedAt(raycaster): what it names but does not move, the first a ray meets ({ tag: its name or a
 // promise of it, box, mark: mark(on) shows it itself, in place of the frame round its box }), or
 // null; paused(): whether it waits, taking no clicks or keys (src/main.js).
-export function createPlacer({ renderer, camera, orbit, scene, figures, labels, fixedAt, paused }) {
+export function createPlacer({ renderer, camera, orbit, scene, figures, fixedAt, paused }) {
   const canvas = renderer.domElement;
   const raycaster = new THREE.Raycaster();
   const [box, part, size, spot, top] = [
@@ -59,9 +58,8 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     });
     return box;
   };
-  // Where an item is saved: a figure's place (anchor), a label's middle.
+  // Where a figure is saved: its place (anchor).
   const where = ({ object, anchor }) => {
-    if (!anchor) return object.position;
     object.updateMatrixWorld();
     return object.localToWorld(spot.copy(anchor));
   };
@@ -84,6 +82,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     0x00ffff,
   );
   const gizmo = new TransformControls(camera, canvas);
+  gizmo.setSpace("local");
   gizmo.setColors(0xe8432a, 0x8ad63d, 0x3a7eeb, 0xffe24a);
   // Only the three positive axes, plus a cube to move it over the ground.
   const middle = new THREE.Vector3();
@@ -116,20 +115,18 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
   gizmo.addEventListener("dragging-changed", ({ value }) => (orbit.enabled = !value));
   gizmo.addEventListener("mouseDown", () => (start = picked.object.scale.x));
   gizmo.addEventListener("objectChange", () => {
+    if (gizmo.mode !== "scale") return;
     const { object } = picked;
-    if (picked.label) labels.settle(object);
-    else if (gizmo.mode === "scale") {
-      const { x, y, z } = object.scale;
-      const size = [x, y, z].reduce((a, b) => (Math.abs(b - start) > Math.abs(a - start) ? b : a));
-      object.scale.setScalar(Math.max(size, 0.01));
-      // All of a plate, city and museum, have one size; the others keep their places.
-      for (const figure of figures)
-        if (figure !== picked && figure.number === picked.number) {
-          const before = where(figure).clone();
-          figure.object.scale.copy(object.scale);
-          figure.object.position.add(before.sub(where(figure)));
-        }
-    }
+    const { x, y, z } = object.scale;
+    const size = [x, y, z].reduce((a, b) => (Math.abs(b - start) > Math.abs(a - start) ? b : a));
+    object.scale.setScalar(Math.max(size, 0.01));
+    // All of a number have one size; the others keep their places.
+    for (const figure of figures)
+      if (figure !== picked && figure.number === picked.number) {
+        const before = where(figure).clone();
+        figure.object.scale.copy(object.scale);
+        figure.object.position.add(before.sub(where(figure)));
+      }
   });
 
   function pick(item) {
@@ -137,7 +134,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     picked = item;
     picked?.mark?.(true);
     show();
-    tag.hidden = !picked?.tag; // a label is its own
+    tag.hidden = !picked?.tag;
     tag.textContent = "";
     Promise.resolve(picked?.tag).then((text) => {
       if (text && picked === item) tag.textContent = text;
@@ -150,23 +147,21 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     if (picked.vehicle?.half) scene.add(bounds);
     if (!picked.mark) scene.add(frame);
     if (picked.fixed) return; // named, not moved
-    if (!picked.label) center(picked);
-    gizmo.setMode(picked.label ? "translate" : mode);
-    gizmo.setSpace(picked.label ? "world" : "local");
-    gizmo.showY = !picked.label;
+    center(picked);
+    gizmo.setMode(mode);
     gizmo.attach(picked.object);
     scene.add(gizmo.getHelper());
   }
   function show() {
     if (!buttons) return;
     TOOLS.forEach(([, m], k) => {
-      const usable = picked && !picked.fixed && (!picked.label || m === "translate");
+      const usable = picked && !picked.fixed;
       buttons.children[k].disabled = !usable;
-      buttons.children[k].ariaPressed = usable && (picked.label || m === mode);
+      buttons.children[k].ariaPressed = usable && m === mode;
     });
   }
   function use(m) {
-    if (!picked || picked.fixed || (picked.label && m !== "translate")) return;
+    if (!picked || picked.fixed) return;
     mode = m;
     pick(picked);
   }
@@ -174,33 +169,24 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
   function save() {
     const entries = [...PLACEMENTS];
     const round = (v, digits) => +v.toFixed(digits);
-    const items = [...figures, ...labels.list().map((object) => ({ object, label: true }))];
     const sizes = new Map();
-    for (const item of items) {
-      const { quaternion, rotation, scale, userData } = item.object;
-      const made = item.made ?? { position: userData.made, quaternion, scale };
-      if (!item.label && !scale.equals(made.scale))
-        sizes.set(item.number, round(scale.x * item.size, 3));
+    for (const item of figures) {
+      const { quaternion, rotation, scale } = item.object;
+      const { made } = item;
+      if (!scale.equals(made.scale)) sizes.set(item.number, round(scale.x * item.size, 3));
       const at = where(item);
       if (at.distanceTo(made.position) < 0.001 && quaternion.equals(made.quaternion)) continue;
       const [lat, lon] = toWGS84(at.x, at.z).map((v) => round(v, 6));
-      let entry, match;
-      if (item.label) {
-        const label = userData.text.split(" ")[0];
-        [entry, match] = [{ label, at: [lat, lon] }, (e) => e.label === label];
-      } else {
-        const { figure, from } = item.key;
-        const [x, z] = [round(rotation.x, 3), round(rotation.z, 3)];
-        entry = {
-          ...item.key,
-          to: [lat, lon, round(at.y, 1)],
-          heading: round(rotation.y, 3),
-          ...(x && { x }),
-          ...(z && { z }),
-        };
-        match = (e) => e.figure === figure && e.to && `${e.from}` === `${from}`;
-      }
-      const k = entries.findIndex(match);
+      const { figure, from } = item.key;
+      const [x, z] = [round(rotation.x, 3), round(rotation.z, 3)];
+      const entry = {
+        ...item.key,
+        to: [lat, lon, round(at.y, 1)],
+        heading: round(rotation.y, 3),
+        ...(x && { x }),
+        ...(z && { z }),
+      };
+      const k = entries.findIndex((e) => e.figure === figure && e.to && `${e.from}` === `${from}`);
       entries.splice(k < 0 ? entries.length : k, 1, entry);
     }
     for (const [figure, size] of sizes) {
@@ -235,12 +221,11 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     return true;
   };
   function itemAt(x, y) {
-    const items = [...figures, ...labels.list().map((object) => ({ object, label: true }))];
-    const objects = items.map(({ object }) => object);
+    const objects = figures.map(({ object }) => object);
     pointAt(x, y);
     let hit = raycaster.intersectObjects(objects).find(({ object }) => seen(object))?.object;
     while (hit && !objects.includes(hit)) hit = hit.parent;
-    if (hit) return items[objects.indexOf(hit)];
+    if (hit) return figures[objects.indexOf(hit)];
     // Else the smallest figure whose box the ray crosses, so a group is picked anywhere within it.
     let best = null;
     let least = AREA;
@@ -252,7 +237,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     }
     return best;
   }
-  // Pressing a figure or label picks it and drags it over the ground.
+  // Pressing a figure picks it and drags it over the ground.
   const level = new THREE.Plane();
   const onLevel = new THREE.Vector3();
   let drag = null;
@@ -277,7 +262,6 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     const { object } = picked;
     object.position.x = onLevel.x + drag.offset.x;
     object.position.z = onLevel.z + drag.offset.z;
-    if (picked.label) labels.settle(object);
   });
   addEventListener("pointerup", (e) => {
     if (drag) orbit.enabled = drag.orbit;
@@ -299,7 +283,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
     if (picked.fixed) return;
     const { object } = picked;
     const [x, y] = MOVES[e.code] ?? [0, 0];
-    const turn = picked.label ? 0 : TURNS[e.code];
+    const turn = TURNS[e.code];
     const times = e.shiftKey ? SHIFT : 1;
     if (x || y) {
       // The screen's right over the ground, and away from it (also looking straight down).
@@ -310,7 +294,6 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, labels, 
         (NUDGE * times * 2 * far * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) /
         innerHeight;
       object.position.addScaledVector(aside, x * step).addScaledVector(ahead, y * step);
-      if (picked.label) labels.settle(object);
     } else if (turn) object.rotation.y += THREE.MathUtils.degToRad(turn * times);
     else return;
     e.preventDefault();

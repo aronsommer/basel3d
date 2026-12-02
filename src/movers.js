@@ -36,9 +36,7 @@ export const carCell = (x, z) =>
 // Those on the parallel way of the other direction pass; those ahead and at crossings block.
 // Trams and trains go first: trains wait only for trains, trams for both, cars and buses for all.
 // Every path is a closed loop that its vehicles run round forever, about SPACING apart (round trips
-// of cars by their share of the roads, so shared roads are not more crowded); on a route marked every, its VARIANTS
-// in turn (at least one of each: kinds of tram, train and articulated bus, models of ROAD), not by
-// chance.
+// of cars by their share of the roads, so shared roads are not more crowded).
 // Trams, buses and cars show a brake light waiting and blink where their path turns by more than
 // BEND within the next AHEAD meters. All flash their headlights at one walking or driving oneself
 // (warn), but not in an emergency vehicle (src/main.js).
@@ -57,14 +55,12 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       EYE: 2.4, // meters above the path, when riding
       models: trams,
       NUMBERED: true, // its line's number on its displays
-      // BLT's, BVB's (on a route marked every, in turn, the second two without graffiti).
-      VARIANTS: 4,
-      variant: ({ operator, every }, _, k) => ({
+      // BLT's, BVB's.
+      variant: ({ operator }) => ({
         length: 8,
         height: 3,
         color: 0xffffff,
-        model: (every ? k % 2 : operator === "BLT") ? 1 : 0,
-        clean: every && k > 1,
+        model: operator === "BLT" ? 1 : 0,
       }),
     },
     train: {
@@ -78,15 +74,12 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       HALF: 1.5,
       EYE: 2.6,
       models: () => TRAINS.map(({ shape }) => shape()),
-      // S-Bahn trains, a quarter freight trains (on a route marked every, in turn, the second two
-      // without graffiti).
-      VARIANTS: 4,
-      variant: ({ every }, r, k) => {
-        const model = (every ? k % 2 : r < 0.25) ? 1 : 0;
-        const { lengths, short = lengths, height, engine, colors } = TRAINS[model];
+      // S-Bahn trains, a quarter freight trains.
+      variant: (_, r, k) => {
+        const model = r < 0.25 ? 1 : 0;
+        const { lengths, height, engine, colors } = TRAINS[model];
         return {
-          ...{ model, length: lengths[0], lengths: every ? short : lengths, height },
-          ...{ engine, clean: every && k > 1, color: 0xffffff },
+          ...{ model, length: lengths[0], lengths, height, engine, color: 0xffffff },
           colors: colors && lengths.map((_, c) => (c ? colors[(k + c) % colors.length] : 0xffffff)),
         };
       },
@@ -104,11 +97,9 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       EYE: 2.1,
       models: () => [articulatedBus()],
       NUMBERED: true,
-      // Double-articulated on line 50, single without a number elsewhere (on a route marked every,
-      // in turn).
-      VARIANTS: 2,
-      variant: ({ ref, every }, _, k) => {
-        const single = every ? k % 2 === 1 : ref !== "50";
+      // Double-articulated on line 50, single without a number elsewhere.
+      variant: ({ ref }) => {
+        const single = ref !== "50";
         return {
           length: BUS.double[0],
           lengths: single ? BUS.single : BUS.double,
@@ -129,60 +120,27 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       HALF: 1, // of most (ROAD)
       EYE: 1.2,
       models: () => ROAD.map(({ shape }) => shape()),
-      VARIANTS: ROAD.length,
-      // A model of ROAD by its share (on a route marked every, the k-th in turn), in one of its
-      // colors.
-      variant: ({ every }, r, k) => {
-        let model = every ? k % ROAD.length : 0;
-        for (let below = ROAD[0].share; !every && r >= below && model < ROAD.length - 1;)
+      // A model of ROAD by its share, in one of its colors.
+      variant: (_, r) => {
+        let model = 0;
+        for (let below = ROAD[0].share; r >= below && model < ROAD.length - 1;)
           below += ROAD[++model].share;
         const { length, colors } = ROAD[model];
         return { model, length, height: 1, color: pick((r * 7919) % 1, colors) };
       },
     },
   };
-  const {
-    CARS,
-    GAP,
-    SPACING,
-    SPEED,
-    LOOK,
-    ALONG,
-    SIDE,
-    HALF,
-    EYE,
-    models,
-    VARIANTS,
-    variant,
-    NUMBERED,
-  } = KINDS[kind];
+  const { CARS, GAP, SPACING, SPEED, LOOK, ALONG, SIDE, HALF, EYE, models, variant, NUMBERED } =
+    KINDS[kind];
   // Far away the cars grow higher, but at most this much wider, so that cars on neighboring tracks
   // and lanes never overlap.
   const MAX_WIDER = 1.4;
 
   const lines = routes.map(
-    ({
-      ref,
-      start,
-      count,
-      length,
-      share,
-      operator,
-      parts,
-      every,
-      fronts,
-      speed,
-      look,
-      vehicles,
-      single,
-    }) => ({
+    ({ ref, start, count, length, share, operator, parts, vehicles, single }) => ({
       start,
       count,
       operator,
-      every,
-      fronts, // where its vehicles start, else evenly
-      speed: speed ?? SPEED,
-      look: look ?? LOOK, // meters its vehicles look ahead
       single, // its stretches of single track (tools/paths.mjs)
       vehicles, // how many, evenly, never in each other's way (tools/paths.mjs), else by its share
       ref,
@@ -234,8 +192,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   const spot = new THREE.Vector3();
   const vehicles = [];
   for (const line of lines) {
-    const n =
-      line.vehicles ?? Math.max(line.every ? VARIANTS : 1, Math.round(line.share / SPACING));
+    const n = line.vehicles ?? Math.max(1, Math.round(line.share / SPACING));
     for (let k = 0; k < n; k++) {
       const {
         length,
@@ -245,7 +202,6 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
         colors = Array(CARS).fill(color), // of its cars
         model = 0,
         engine = false,
-        clean = false,
         sign, // on its displays, else its line's
       } = variant(line, random(vehicles.length + k * 7919), k);
       // Meters behind its front each car begins, and all of it.
@@ -253,9 +209,9 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
         lengths.slice(0, c).reduce((sum, l) => sum + (l && l + GAP), 0),
       );
       const total = starts.at(-1) + lengths.at(-1) + GAP;
-      const d = line.fronts?.[k] ?? (k * line.length) / n;
+      const d = (k * line.length) / n;
       const body = [];
-      for (let s = d - total; s <= d + line.look; s += Math.min(2, length)) {
+      for (let s = d - total; s <= d + LOOK; s += Math.min(2, length)) {
         at(line, s, spot);
         body.push(spot.x, spot.z);
       }
@@ -270,7 +226,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       if (!free) continue;
       vehicles.push({
         ...{ line, d, start: d, length, lengths, starts, total, height, model },
-        ...{ engine, clean, sign },
+        ...{ engine, sign },
         colors: colors.map((c) => new THREE.Color(c)),
       });
       for (let b = 0; b < body.length; b += 2) {
@@ -631,7 +587,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
           return;
         }
       }
-      for (let s = ALONG; s <= line.look && blockers[first + v] < 0; s += ALONG)
+      for (let s = ALONG; s <= LOOK && blockers[first + v] < 0; s += ALONG)
         blockers[first + v] = occupied(line, d + s, first + v);
     });
   };
@@ -648,7 +604,6 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     vehicles.forEach((vehicle, v) => {
       const { line, d, away } = vehicle;
       if (away !== undefined || blockers[first + v] >= 0) return;
-      if (held && line.ref === "Museum") return;
       at(line, d, front);
       if (Math.hypot(walker.x - front.x, walker.z - front.z) > REACH) return;
       for (let s = 0; s < REACH; s += 1) {
@@ -689,11 +644,9 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     shown.array.fill(signOf(vehicle.sign ?? ref), slot * CARS, (slot + 1) * CARS);
     shown.needsUpdate = true;
   };
-  // Moves each vehicle that waits for none, but those on the museum's round while held; one over a
-  // gap, even a waiting one, vanishes.
-  let held = false;
+  // Moves each vehicle that waits for none; one over a gap, even a waiting one, vanishes.
   const go = (vehicle, dt) => {
-    vehicle.d = (vehicle.d + vehicle.line.speed * dt) % vehicle.line.length;
+    vehicle.d = (vehicle.d + SPEED * dt) % vehicle.line.length;
   };
   const move = (dt) => {
     flashing = false;
@@ -707,7 +660,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
         vehicle.away = undefined;
         vehicle.d = back;
       } else if (overGap(vehicle, vehicle.d)) vehicle.away = BACK;
-      else if (blockers[first + v] < 0 && !(held && vehicle.line.ref === "Museum")) go(vehicle, dt);
+      else if (blockers[first + v] < 0) go(vehicle, dt);
       signal(vehicle, blockers[first + v] >= 0, dt);
       if (NUMBERED) number(vehicle);
     });
@@ -794,17 +747,14 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
     vehicleOf,
     highlight,
     cut,
-    hold: (on) => (held = on), // the museum's round's vehicles standing or going
     away: (v) => vehicles[v].away !== undefined, // vanished at a gap, for a while
     cars: CARS,
-    // The vehicles on the museum's round (src/main.js).
-    museum: vehicles.flatMap(({ line }, v) => (line.ref === "Museum" ? [v] : [])),
     // The body of vehicle v's last car: its length and height in meters.
     side: (v) => [vehicles[v].lengths.at(-1), vehicles[v].height * (BODY[1] - BODY[0])],
     // Whether car c of vehicle v may wear graffiti.
     wears: (v, c) => {
-      const { lengths, engine, clean } = vehicles[v];
-      return !clean && lengths[c] > 0 && !(engine && c === 0);
+      const { lengths, engine } = vehicles[v];
+      return lengths[c] > 0 && !(engine && c === 0);
     },
     coat,
     painted,
@@ -818,7 +768,7 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
       const firsts = new Map();
       for (const vehicle of vehicles) {
         const key = `${vehicle.model} ${vehicle.lengths}`;
-        if (vehicle.line.ref !== "Museum" && !firsts.has(key)) firsts.set(key, vehicle);
+        if (!firsts.has(key)) firsts.set(key, vehicle);
       }
       const order = (a, b) => a.model - b.model || a.total - b.total;
       return [...firsts.values()].sort(order).map((vehicle) => {

@@ -1071,9 +1071,8 @@ export function createZoo(places, ground, clear, danger, open, roofed) {
     return [x, z];
   };
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  const animals = places.flatMap(({ group, x, z, heading, roam, museum, scale = 1 }, herd) => {
+  const animals = places.flatMap(({ group, x, z, heading, roam, scale = 1 }, herd) => {
     const big = BIG * scale;
-    const roams = roam && !museum;
     const [sin, cos] = [big * Math.sin(heading), big * Math.cos(heading)];
     // Each one's spot and reach, round it and with its head, its own once placed.
     const spots = GROUPS[group].map(([name, dx, dz, , size]) => [
@@ -1087,7 +1086,7 @@ export function createZoo(places, ground, clear, danger, open, roofed) {
       const mesh = new THREE.Object3D(); // placed here, drawn as an instance of its body's mesh
       mesh.scale.setScalar(big * size);
       const [, , reach, wide] = spots[k];
-      const [ax, az] = roams
+      const [ax, az] = roam
         ? anywhere(roam, x, z)
         : kind.ring
           ? free(x, z, big * (kind.ring + reachOf(name))) // the same for all on it
@@ -1123,7 +1122,7 @@ export function createZoo(places, ground, clear, danger, open, roofed) {
         facing,
         reach,
         gait,
-        roam: roams ? roam : null,
+        roam: roam ?? null,
         to: null, // where it goes, roaming
         speed: 0, // meters a second there
         rest: 0, // seconds it still grazes
