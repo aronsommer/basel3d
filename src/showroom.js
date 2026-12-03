@@ -24,7 +24,7 @@ const [BIG, FINE, PAD, PER] = [32, 16, 10, 40];
 const [ZONE, ACROSS, APART] = [10, 2048, 4];
 const FLIGHT = 0.6; // seconds the view takes to another
 const [FILL, NEAREST] = [0.42, 8]; // of the free screen a chosen exhibit fills; meters off, at least
-const ALL = 0.95; // of it all of them fill
+const ALL = 0.95; // of it all of them fill, or a chosen one at most
 const SMALL = 12; // meters across, up to which an exhibit is met by its box
 const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0));
 const VIEW = [0.5, 0.4, 1]; // from where a chosen one is seen: east, up and south of it
@@ -429,7 +429,7 @@ export function createShowroom(options) {
     mark();
     refresh();
     resize();
-    if (chosen) fly(facing(chosen));
+    if (chosen) fly(moved(chosen));
     else if (left && back) fly(home());
   }
   // The frame round the chosen one, shown if it is pinned (refresh).
@@ -448,29 +448,37 @@ export function createShowroom(options) {
   const home = () => fit(layout.all, new THREE.Vector3(0, Math.cos(TILT), Math.sin(TILT)), ALL, 0);
   // The view of one as big as fits, from the same side.
   const facing = ({ own }) => fit(own, new THREE.Vector3(...VIEW).normalize(), FILL, NEAREST);
-  // The view of a box filling fill of the screen above the bar, looking along -way, at least least
-  // meters off it; its middle in the middle above the bar, the view turned down that much, no view
-  // offset, so the city's camera sees just the same (Show).
+  // The view moved to one, looking as it does and as far off its target; further only if it does
+  // not fit.
+  function moved({ own }) {
+    const way = camera.position.clone().sub(controls.target);
+    const far = way.length();
+    right.crossVectors(THREE.Object3D.DEFAULT_UP, way).normalize();
+    up.crossVectors(way.divideScalar(far), right);
+    return fit(own, way.addScaledVector(up, -dip()).normalize(), ALL, far); // fit turns it back
+  }
+  // The tangent of how far the view is turned down, so the middle of what is seen is above the bar.
+  const dip = () => (low / size.y) * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+  // The view of a box filling fill of the screen above the bar, looking along -way turned down by
+  // dip, at least least meters off it and off its target; its middle in the middle above the bar,
+  // no view offset, so the city's camera sees just the same (Show).
   const [right, up] = [new THREE.Vector3(), new THREE.Vector3()];
   function fit(box, way, fill, least) {
-    const target = box.getCenter(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
     right.crossVectors(THREE.Object3D.DEFAULT_UP, way).normalize();
     up.crossVectors(way, right);
+    const look = way.clone().addScaledVector(up, dip()).negate().normalize();
     const tall = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * fill;
     const [across, along] = [tall * camera.aspect, tall * (1 - low / size.y)];
-    let far = least;
+    // So far that the target, moved up to CENTER below, is still least off.
+    let far = Math.max(least, way.y > 0 ? (CENTER - center.y - least * look.y) / way.y : 0);
     for (const corner of corners(box)) {
-      corner.sub(target);
+      corner.sub(center);
       const out = Math.max(Math.abs(corner.dot(right)) / across, Math.abs(corner.dot(up)) / along);
       far = Math.max(far, corner.dot(way) + out);
     }
-    const position = target.clone().addScaledVector(way, far);
-    const k = (low / size.y) * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-    target
-      .sub(position)
-      .addScaledVector(up, -k * far)
-      .setLength(far)
-      .add(position);
+    const position = center.addScaledVector(way, far);
+    const target = position.clone().addScaledVector(look, far);
     // At least CENTER above the floor, so the view stays above it: on the line of sight.
     if (target.y < CENTER) target.lerp(position, (target.y - CENTER) / (target.y - position.y));
     return { target, position };
