@@ -2713,7 +2713,7 @@ const GROUPS = {
 const groupOf = (kind, name) => (name === "Bus" ? "buses" : (GROUPS[kind] ?? kind));
 // Shows the city from position towards target (the showroom's view of one of its figures).
 function showPlace({ position: eye, target }) {
-  eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + CENTER + CLEARANCE);
+  eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + CENTER); // as the showroom keeps it
   const way = target.clone().sub(eye);
   const far = way.length();
   way.divideScalar(far);

@@ -30,6 +30,7 @@ const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0));
 const VIEW = [0.5, 0.4, 1]; // from where a chosen one is seen: east, up and south of it
 const FRICTION = 3; // per second: how fast it stops gliding after a drag
 const SIZE = 4000; // meters, the floor's side
+const CENTER = 1; // meters the view's center is above the floor at least, as in the city
 const [FOV, TILT] = [55, 0.9]; // degrees; radians from straight down over all
 
 // It opens as it was left, at first over all, as big as fits. The view moves, turns and zooms
@@ -470,6 +471,8 @@ export function createShowroom(options) {
       .addScaledVector(up, -k * far)
       .setLength(far)
       .add(position);
+    // At least CENTER above the floor, so the view stays above it: on the line of sight.
+    if (target.y < CENTER) target.lerp(position, (target.y - CENTER) / (target.y - position.y));
     return { target, position };
   }
   const corners = ({ min, max }) =>
