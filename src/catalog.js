@@ -686,12 +686,12 @@ const KINDS = {
     },
   },
   birds: {
-    places: FLOCKS.map(([x, z]) => ({ x, z })),
+    places: FLOCKS.map(([lat, lon, gulls]) => ({ ...at(lat, lon), gulls })),
     make(places, { boost, heightAt }) {
       const birds = createBirds(
         boost,
         heightAt,
-        places.map(({ x, z }) => [x, z]),
+        places.map(({ x, z, gulls }) => [x, z, gulls]),
       );
       return { objects: birds.meshes, update: birds.update };
     },
@@ -915,6 +915,12 @@ const KINDS = {
 // one goes where its size puts it, the numbers after it moving on (INVENTORY.md with them).
 const ALL = () => true;
 const ZOO = [...new Set(KINDS.zoo.places.map(({ group }) => group))];
+const zoo = (group) => [
+  "A",
+  group[0].toUpperCase() + group.slice(1),
+  "zoo",
+  (p) => p.group === group,
+];
 const NUMBERED = [
   ["L", "Basiliskbrunnen", "fountains"],
   ["L", "Tower crane with a peak", "cranes", (p) => p.type === "peak"],
@@ -933,18 +939,16 @@ const NUMBERED = [
   ["P", "Old man feeding swans", "feeder"],
   ["P", "Rhine swimmers", "swimmers"],
   ["P", "Football training", "training"],
-  ...ZOO.map((group) => [
-    "A",
-    group[0].toUpperCase() + group.slice(1),
-    "zoo",
-    (p) => p.group === group,
-  ]),
+  ...ZOO.slice(0, 5).map(zoo),
+  ["A", "Whales", "whales"], // in the showroom right beside A05
+  ...ZOO.slice(5).map(zoo),
   ["A", "Unicorn", "unicorn"],
-  ["A", "Birds", "birds"],
-  ["A", "Gulls and crows", "perched"],
+  ["A", "Gulls, sitting", "gulls"],
+  ["A", "Crows, sitting", "crows"],
+  ["A", "Gull flocks", "birds", (p) => p.gulls],
+  ["A", "Crow flocks", "birds", (p) => !p.gulls],
   ["A", "Basilisk", "basilisk"],
   ["A", "Dinosaur", "dinosaur"],
-  ["A", "Whales", "whales"],
   ["A", "Sea serpent", "serpent"],
   ["V", "Motorcycle", "motorcycles", (p) => !p.color],
   ["V", "Motorcycle, poison green", "motorcycles", (p) => p.color],

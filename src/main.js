@@ -2448,8 +2448,6 @@ function searchlight() {
 // The showroom (src/showroom.js), by its button: all of the catalog by number, in the zones of
 // src/sections.js; of what has places in the city each of them, else one. Meanwhile the city waits.
 // What is said of kinds below is by the catalog's kinds (src/catalog.js).
-// Meters the sea serpent's sway takes it to either side.
-const SERPENT_SWAY = 25;
 // On the ground, in the city higher or lower by how big they were made from afar (boost).
 const GROUNDED = new Set(
   "police ambulance fireTruck motorcycles quad xrt tank dinosaur rega jet catCar unicorn cargoBike".split(
@@ -2457,6 +2455,8 @@ const GROUNDED = new Set(
   ),
 );
 const TURNED = new Set(["serpent", "fountains"]); // no heading of their places, turned themselves
+// The sea serpent's place: where its neck goes through the floor, all its moving long (measured).
+const SERPENT_FLOOR = [-24, -40, 24, 42];
 const ON_SLOPE = new Set(["zoo", "feeder", "park"]); // each on the ground under it
 const once = new Map(); // what is made for the showroom, by key
 const madeOnce = (key, make) => once.get(key) ?? once.set(key, make()).get(key);
@@ -2608,13 +2608,37 @@ function copyOf(kind, figure) {
   return {
     ...{ ...at, object, ...placeOf(object) },
     around: kind === "zoo" && animals.rings.get(place),
-    room: kind === "serpent" ? SERPENT_SWAY : 0,
+    ...(kind === "serpent" && { floor: SERPENT_FLOOR }),
     ...(TURNED.has(kind) && {
       heading: object.rotation.y + inner.rotation.y + inner.children[0].rotation.y,
     }),
     ...(ON_SLOPE.has(kind) && groundOf(object)),
   };
 }
+// Gulls or crows as on the ferries' cables and the Mittlere Brücke, here on the ground, flying of
+// their own.
+const sitting = (crow) => [
+  {
+    object: madeOnce(crow ? "crows" : "gulls", () => {
+      // Two rows of three.
+      const spots = [...Array(6)].map((_, k) => ({
+        x: ((k % 3) - 1) * 1.2,
+        y: 0,
+        z: (Math.floor(k / 3) - 0.5) * 1.8, // more than a bird's length
+        heading: 0,
+        crow,
+      }));
+      const { mesh, update } = createPerched(spots, () => null, [0.8, 1, 2.5, 8], boost);
+      mesh.userData.update = update;
+      return mesh;
+    }),
+    x: 0,
+    y: 0,
+    z: 0,
+    room: 3.5, // their loops, 1.6 m aside, and half a wing
+    grounded: true,
+  },
+];
 // The copies of kinds made here, without figures: by kind, from the number's index in it.
 const TRAFFIC = { cars: "car", trams: "tram", trains: "train", buses: "bus" };
 const samples = (kind, key = kind) =>
@@ -2663,23 +2687,8 @@ const MADE = {
       .map((mesh) => moving(mesh));
   },
   whales: () => ships.meshes.slice(SHIPS).map((mesh) => moving(mesh)),
-  // Those on the ferries' cables and the Mittlere Brücke, here on the ground, flying of their own.
-  perched: () => [
-    {
-      object: madeOnce("perched", () => {
-        // z: 2 sits gulls and crows.
-        const spots = [...Array(8)].map((_, k) => ({ x: (k - 3.5) * 1.6, y: 0, z: 2, heading: 0 }));
-        const { mesh, update } = createPerched(spots, () => null, [2, 1.5, 3, 8], boost);
-        mesh.userData.update = update;
-        return mesh;
-      }),
-      x: 0,
-      y: 0,
-      z: 0,
-      room: 5, // their loops, 4 m aside, and half a wing
-      grounded: true,
-    },
-  ],
+  gulls: () => sitting(false),
+  crows: () => sitting(true),
   pedestrians: () => [
     {
       object: madeOnce("pedestrians", () => createParties(passerLooks, 3)),
@@ -2735,7 +2744,16 @@ function allExhibits() {
     } catch (error) {
       console.error(`Not in the showroom: ${number}`, error);
     }
-    return { number, name, copies, act: graffitiAct(kind), group: groupOf(kind, name) };
+    const [first, front] = [kind === "serpent", kind === "whales"];
+    return {
+      number,
+      name,
+      copies,
+      act: graffitiAct(kind),
+      group: groupOf(kind, name),
+      first,
+      front,
+    };
   });
 }
 // "Graffiti test" at the trams and trains, for all of them: while on, their whole cars take the
@@ -2815,7 +2833,7 @@ function still(seconds, dt) {
   training.update(dt);
   bike.update(dt);
   once.get("sisters")?.userData.follow();
-  once.get("perched")?.userData.update(dt);
+  for (const key of ["gulls", "crows"]) once.get(key)?.userData.update(dt);
   for (const clique of cliques) {
     clique.update(dt);
     clique.carry();
@@ -3212,7 +3230,7 @@ const scare = {
 // What startles perched birds (src/perched.js) at x, y, z: oneself riding or walking within STARTLE
 // meters, the mouse's ray in God mode within AIMED meters, or its way SCARE meters beside them;
 // null if nothing.
-const [STARTLE, AIMED] = [10, 4];
+const [STARTLE, AIMED] = [35, 4];
 const [perch, aimedAt] = [new THREE.Vector3(), new THREE.Vector3()];
 function startle(x, y, z) {
   perch.set(x, y, z);

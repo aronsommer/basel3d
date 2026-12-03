@@ -7,7 +7,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { lightWindows, windowShader } from "./lamps.js";
 import { part } from "./parts.js";
-import { createPerched, random } from "./perched.js";
+import { random } from "./birds.js";
+import { createPerched } from "./perched.js";
 import { baselstab } from "./baselstab.js";
 import { FERRIES } from "./sites-data.js";
 
@@ -39,6 +40,7 @@ const TURN = 0.45; // radians the bow turns towards the other bank, at FAST and 
 const BOW = [0, 0.46, 7]; // where the rope holds the ferry, on its deck
 const LATE = 41; // seconds each ferry rests less at first than the one before
 const BIRDS = 14; // on each cable, each in its own stretch between a fifth and four fifths of it
+const GROUP = 5; // birds of a kind side by side; one group on each cable crows, the others gulls
 const NEAR = 4; // meters the pulley startles them from
 const LOOP = [3, 2.5, 3, 60]; // their loop: meters in radius and high, seconds; seconds between own
 
@@ -193,7 +195,8 @@ export function createFerries(place, heightAt, boost, landings, startle) {
           0.2 + (0.6 * (k + 0.2 + 0.6 * random(i, k))) / BIRDS,
           new THREE.Vector3(),
         );
-        return { x, y, z, heading: across + (random(k, i) < 0.3 ? Math.PI : 0) };
+        const crow = Math.floor(k / GROUP) === i % Math.ceil(BIRDS / GROUP);
+        return { x, y, z, heading: across + (random(k, i) < 0.3 ? Math.PI : 0), crow };
       }),
       (x, y, z) =>
         pulley.position.distanceToSquared({ x, y, z }) < NEAR ** 2

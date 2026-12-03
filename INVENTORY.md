@@ -63,22 +63,24 @@ placed in the city gets a number too.
 
 ## Animals
 
-| Id      | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Where                            | File                                          |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------- |
-| A01–A79 | Elephants, rhinos, giraffes, hippos, zebras, seals, flamingos, boars, donkeys, goats, penguins, ducks, lions, bison, reindeer, sable antelopes, wild asses, pelicans, okapis, llamas, kangaroos, peacocks, lesser kudus, ponies, zebus, cheetahs, ostriches, mouflons, peacock goats, heath sheep, storks, gorillas, wild dogs, pygmy hippos, snow leopards, king penguins, chimpanzees, ruffed lemurs, orang-utans, macaques, bald ibises, woolly monkeys, otters, minipigs, nutrias, squirrel monkeys, ground hornbills, ring-tailed lemurs, muntjacs, chickens, keas, porcupines, ursons, meerkats | Zoo Basel                        | `zoo.js`, `zookinds.js`, `catalog.js`         |
-| A01–A79 | A crocodile                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Merian Gärten                    | `zoo.js`, `catalog.js`                        |
-| A01–A79 | Deer, boars, donkeys, chamois, goats, foxes, monkeys, swans, ducks, geese, wildcat, lynx, howling wolf, wolf, wisents, ponies, striped goats, woolly pigs, jays, pheasants, chickens, rabbits, guinea pigs, frogs, lizards, eagle owl                                                                                                                                                                                                                                                                                                                                                                 | Lange Erlen                      | `zoo.js`, `zookinds.js`, `catalog.js`         |
-| A01–A79 | Albino roe deer, roaming freely                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | woods of the Lange Erlen         | `zoo.js`, `catalog.js`                        |
-| A01–A79 | Gray herons, a great egret, cormorants (one drying its wings)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | not in the city yet              | `zoo.js`, `catalog.js`                        |
-| A80     | Unicorn                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Kannenfeldpark                   | `unicorn.js`, `catalog.js`                    |
-| A81     | 12 flocks of birds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | bridges, parks, squares          | `birds.js`, `catalog.js`                      |
-| A82     | Gulls and crows sitting, startled by the pulley or oneself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | ferries' cables, Mittlere Brücke | `perched.js`, `ferries.js`, `bridgelights.js` |
-| A83     | The basilisk, flown as a plane                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Wettsteinbrücke, Grossbasel end  | `basilisk.js`, `catalog.js`                   |
-| A84     | Dinosaur                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Merian Gärten                    | `dino.js`, `catalog.js`                       |
-| A85     | Whale families among the ships                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Rhine                            | `ships.js`                                    |
-| A86     | The sea serpent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Rhine before the Roche towers    | `serpent.js`, `catalog.js`                    |
-| P11     | A swan family, fed by the old man                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Rhine bank, St. Johann           | `zoo.js` (createSwans)                        |
-| P12     | Swan families beside the Rhine swimmers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Rheinweg round                   | `swimmers.js`                                 |
+| Id               | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Where                            | File                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------- |
+| A01–A05, A07–A80 | Elephants, rhinos, giraffes, hippos, zebras, seals, flamingos, boars, donkeys, goats, penguins, ducks, lions, bison, reindeer, sable antelopes, wild asses, pelicans, okapis, llamas, kangaroos, peacocks, lesser kudus, ponies, zebus, cheetahs, ostriches, mouflons, peacock goats, heath sheep, storks, gorillas, wild dogs, pygmy hippos, snow leopards, king penguins, chimpanzees, ruffed lemurs, orang-utans, macaques, bald ibises, woolly monkeys, otters, minipigs, nutrias, squirrel monkeys, ground hornbills, ring-tailed lemurs, muntjacs, chickens, keas, porcupines, ursons, meerkats | Zoo Basel                        | `zoo.js`, `zookinds.js`, `catalog.js`                     |
+| A01–A05, A07–A80 | A crocodile                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Merian Gärten                    | `zoo.js`, `catalog.js`                                    |
+| A01–A05, A07–A80 | Deer, boars, donkeys, chamois, goats, foxes, monkeys, swans, ducks, geese, wildcat, lynx, howling wolf, wolf, wisents, ponies, striped goats, woolly pigs, jays, pheasants, chickens, rabbits, guinea pigs, frogs, lizards, eagle owl                                                                                                                                                                                                                                                                                                                                                                 | Lange Erlen                      | `zoo.js`, `zookinds.js`, `catalog.js`                     |
+| A01–A05, A07–A80 | Albino roe deer, roaming freely                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | woods of the Lange Erlen         | `zoo.js`, `catalog.js`                                    |
+| A01–A05, A07–A80 | Gray herons, a great egret, cormorants (one drying its wings)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | not in the city yet              | `zoo.js`, `catalog.js`                                    |
+| A06              | Whale families among the ships                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Rhine                            | `ships.js`                                                |
+| A81              | Unicorn                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Kannenfeldpark                   | `unicorn.js`, `catalog.js`                                |
+| A82              | Gulls sitting, startled by the pulley or oneself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | ferries' cables, Mittlere Brücke | `perched.js`, `birds.js`, `ferries.js`, `bridgelights.js` |
+| A83              | Crows sitting, startled by the pulley or oneself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | ferries' cables, Mittlere Brücke | `perched.js`, `birds.js`, `ferries.js`, `bridgelights.js` |
+| A84              | 4 flocks of gulls                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | by the Rhine                     | `birds.js`, `catalog.js`                                  |
+| A85              | 8 flocks of crows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Rhine bridges, Münster, fields   | `birds.js`, `catalog.js`                                  |
+| A86              | The basilisk, flown as a plane                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Wettsteinbrücke, Grossbasel end  | `basilisk.js`, `catalog.js`                               |
+| A87              | Dinosaur                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Merian Gärten                    | `dino.js`, `catalog.js`                                   |
+| A88              | The sea serpent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Rhine before the Roche towers    | `serpent.js`, `catalog.js`                                |
+| P11              | A swan family, fed by the old man                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Rhine bank, St. Johann           | `zoo.js` (createSwans)                                    |
+| P12              | Swan families beside the Rhine swimmers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Rheinweg round                   | `swimmers.js`                                             |
 
 ## Vehicles
 
@@ -151,87 +153,89 @@ at once, "Unpin all" takes them away.
 | A03    | Giraffes                                                 |
 | A04    | Hippos                                                   |
 | A05    | Zebras                                                   |
-| A06    | Seals                                                    |
-| A07    | Deer (twice in the city)                                 |
-| A08    | Flamingos                                                |
-| A09    | Boars (twice in the city)                                |
-| A10    | Donkeys (twice in the city)                              |
-| A11    | Chamois                                                  |
-| A12    | Goats (three times in the city)                          |
-| A13    | Foxes                                                    |
-| A14    | Crocodile                                                |
-| A15    | Monkeys                                                  |
-| A16    | Penguins                                                 |
-| A17    | Swans (twice in the city)                                |
-| A18    | Ducks (three times in the city)                          |
-| A19    | Geese                                                    |
-| A20    | Wildcat                                                  |
-| A21    | Lynx                                                     |
-| A22    | Howling wolf (twice in the city)                         |
-| A23    | Wolf (four times in the city)                            |
-| A24    | Wisents (twice in the city)                              |
-| A25    | Gray herons                                              |
-| A26    | Great egrets                                             |
-| A27    | Cormorants                                               |
-| A28    | Albino roe deer                                          |
-| A29    | Lions                                                    |
-| A30    | Bison                                                    |
-| A31    | Reindeer                                                 |
-| A32    | Sable antelopes                                          |
-| A33    | Wild asses                                               |
-| A34    | Pelicans                                                 |
-| A35    | Okapis                                                   |
-| A36    | Llamas                                                   |
-| A37    | Kangaroos                                                |
-| A38    | Peacocks                                                 |
-| A39    | Lesser kudus                                             |
-| A40    | Ponies (twice in the city)                               |
-| A41    | Zebus                                                    |
-| A42    | Cheetahs                                                 |
-| A43    | Ostriches                                                |
-| A44    | Mouflons                                                 |
-| A45    | Peacock goats                                            |
-| A46    | Striped goats                                            |
-| A47    | Heath sheep                                              |
-| A48    | Storks                                                   |
-| A49    | Woolly pigs                                              |
-| A50    | Gorillas                                                 |
-| A51    | Wild dogs                                                |
-| A52    | Pygmy hippos                                             |
-| A53    | Snow leopards                                            |
-| A54    | King penguins                                            |
-| A55    | Jays                                                     |
-| A56    | Chimpanzees                                              |
-| A57    | Pheasants                                                |
-| A58    | Ruffed lemurs                                            |
-| A59    | Orang-utans                                              |
-| A60    | Macaques                                                 |
-| A61    | Bald ibises                                              |
-| A62    | Woolly monkeys                                           |
-| A63    | Otters                                                   |
-| A64    | Minipigs                                                 |
-| A65    | Nutrias                                                  |
-| A66    | Squirrel monkeys                                         |
-| A67    | Ground hornbills                                         |
-| A68    | Ring-tailed lemurs                                       |
-| A69    | Muntjacs                                                 |
-| A70    | Chickens (twice in the city)                             |
-| A71    | Keas                                                     |
-| A72    | Porcupines                                               |
-| A73    | Ursons                                                   |
-| A74    | Rabbits                                                  |
-| A75    | Meerkats                                                 |
-| A76    | Guinea pigs                                              |
-| A77    | Frogs                                                    |
-| A78    | Lizards                                                  |
-| A79    | Eagle owl                                                |
-| A80    | Unicorn                                                  |
-| A81    | Birds                                                    |
-| A82    | Gulls and crows                                          |
-| A83    | Basilisk                                                 |
-| A84    | Dinosaur                                                 |
-| A85    | Whales (passing with the ships)                          |
-| A86    | Sea serpent                                              |
+| A06    | Whales (passing with the ships)                          |
+| A07    | Seals                                                    |
+| A08    | Deer (twice in the city)                                 |
+| A09    | Flamingos                                                |
+| A10    | Boars (twice in the city)                                |
+| A11    | Donkeys (twice in the city)                              |
+| A12    | Chamois                                                  |
+| A13    | Goats (three times in the city)                          |
+| A14    | Foxes                                                    |
+| A15    | Crocodile                                                |
+| A16    | Monkeys                                                  |
+| A17    | Penguins                                                 |
+| A18    | Swans (twice in the city)                                |
+| A19    | Ducks (three times in the city)                          |
+| A20    | Geese                                                    |
+| A21    | Wildcat                                                  |
+| A22    | Lynx                                                     |
+| A23    | Howling wolf (twice in the city)                         |
+| A24    | Wolf (four times in the city)                            |
+| A25    | Wisents (twice in the city)                              |
+| A26    | Gray herons                                              |
+| A27    | Great egrets                                             |
+| A28    | Cormorants                                               |
+| A29    | Albino roe deer                                          |
+| A30    | Lions                                                    |
+| A31    | Bison                                                    |
+| A32    | Reindeer                                                 |
+| A33    | Sable antelopes                                          |
+| A34    | Wild asses                                               |
+| A35    | Pelicans                                                 |
+| A36    | Okapis                                                   |
+| A37    | Llamas                                                   |
+| A38    | Kangaroos                                                |
+| A39    | Peacocks                                                 |
+| A40    | Lesser kudus                                             |
+| A41    | Ponies (twice in the city)                               |
+| A42    | Zebus                                                    |
+| A43    | Cheetahs                                                 |
+| A44    | Ostriches                                                |
+| A45    | Mouflons                                                 |
+| A46    | Peacock goats                                            |
+| A47    | Striped goats                                            |
+| A48    | Heath sheep                                              |
+| A49    | Storks                                                   |
+| A50    | Woolly pigs                                              |
+| A51    | Gorillas                                                 |
+| A52    | Wild dogs                                                |
+| A53    | Pygmy hippos                                             |
+| A54    | Snow leopards                                            |
+| A55    | King penguins                                            |
+| A56    | Jays                                                     |
+| A57    | Chimpanzees                                              |
+| A58    | Pheasants                                                |
+| A59    | Ruffed lemurs                                            |
+| A60    | Orang-utans                                              |
+| A61    | Macaques                                                 |
+| A62    | Bald ibises                                              |
+| A63    | Woolly monkeys                                           |
+| A64    | Otters                                                   |
+| A65    | Minipigs                                                 |
+| A66    | Nutrias                                                  |
+| A67    | Squirrel monkeys                                         |
+| A68    | Ground hornbills                                         |
+| A69    | Ring-tailed lemurs                                       |
+| A70    | Muntjacs                                                 |
+| A71    | Chickens (twice in the city)                             |
+| A72    | Keas                                                     |
+| A73    | Porcupines                                               |
+| A74    | Ursons                                                   |
+| A75    | Rabbits                                                  |
+| A76    | Meerkats                                                 |
+| A77    | Guinea pigs                                              |
+| A78    | Frogs                                                    |
+| A79    | Lizards                                                  |
+| A80    | Eagle owl                                                |
+| A81    | Unicorn                                                  |
+| A82    | Gulls, sitting                                           |
+| A83    | Crows, sitting                                           |
+| A84    | Gull flocks (four in the city)                           |
+| A85    | Crow flocks (eight in the city)                          |
+| A86    | Basilisk                                                 |
+| A87    | Dinosaur                                                 |
+| A88    | Sea serpent                                              |
 | V01    | Motorcycle                                               |
 | V02    | Motorcycle, poison green                                 |
 | V03    | Quad                                                     |

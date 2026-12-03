@@ -39,6 +39,7 @@ export function lineup(object, perRow, apart) {
 // there.
 export function flock(mesh, center, near, low) {
   const own = new THREE.InstancedMesh(mesh.geometry, mesh.material, mesh.count);
+  own.instanceColor = mesh.instanceColor;
   own.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   own.frustumCulled = false; // it moves
   const follow = () => {

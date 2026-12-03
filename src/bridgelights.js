@@ -6,7 +6,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { BASELSTAB } from "./baselstab.js";
 import { lampUniforms } from "./lamps.js";
 import { part } from "./parts.js";
-import { createPerched, random } from "./perched.js";
+import { CROWS, random } from "./birds.js";
+import { createPerched } from "./perched.js";
 
 // The bridge, measured on the model: its middle (scene x, z), its way towards Kleinbasel, the posts'
 // meters along it (over its abutments and piers) and across to either side.
@@ -44,12 +45,20 @@ export function createBridgeLights(deck, ground, boost, startle) {
       const [x, z] = place(u, side * ACROSS);
       return [x, deck(x, z), z];
     };
+    // Each span's birds of one kind, a lamp's as the span after it (the last's before it).
+    const crow = (k) => random(side, Math.min(k, POSTS.length - 2) + 30) < CROWS;
     POSTS.forEach((u, k) => {
       const [x, y, z] = at(u);
       posts.push(box(0.16, POST, 0.16, STEEL, [x, y + POST / 2, z]));
       lamps.push([x, y + POST + 0.2, z]);
       if (random(k, side) < ON_LAMP)
-        spots.push({ x, y: y + POST + 0.4, z, heading: 2 * Math.PI * random(side, k) });
+        spots.push({
+          x,
+          y: y + POST + 0.4,
+          z,
+          heading: 2 * Math.PI * random(side, k),
+          crow: crow(k),
+        });
       const next = POSTS[k + 1];
       if (next === undefined) return;
       const end = at(next);
@@ -65,7 +74,8 @@ export function createBridgeLights(deck, ground, boost, startle) {
         if (random(n, 3) < ON_ROPE) {
           const [bx, by, bz] = rope((i + 0.5) / count); // between the flags
           const out = Math.atan2(-UZ * side, UX * side);
-          spots.push({ x: bx, y: by, z: bz, heading: out + (random(n, 4) < 0.5 ? Math.PI : 0) });
+          const heading = out + (random(n, 4) < 0.5 ? Math.PI : 0);
+          spots.push({ x: bx, y: by, z: bz, heading, crow: crow(k) });
         }
         if (!i) continue;
         rods.push([p[0], p[1] - LONG, p[2], p[1]]);

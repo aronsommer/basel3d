@@ -40,10 +40,12 @@ const [FOV, TILT] = [55, 0.9]; // degrees; radians from straight down over all
 // the city's. zones(): when it opens, [title, exhibits] (by the letter of their numbers,
 // src/sections.js), an exhibit { number, name, copies: those in the city (none: missing), one shown
 // at a time, act: { label, on(), toggle() }, a button of its own, group: those of one stay together
-// in a row }, a copy { object; x, y, z, heading: its origin and its turn from south, or frame(out):
-// both, as a Matrix4, for one that moves; slope: meters the ground rises there per meter east and
-// south, taken out here; around: x, z and the meters round there it moves in; room: meters its
-// moving takes it beyond its own place; grounded: whether it stands on its lowest point;
+// in a row, first: it begins a row, front: it and all before it in the first row }, a copy {
+// object; x, y, z, heading: its origin and its turn from south, or frame(out): both, as a Matrix4,
+// for one that moves; slope: meters the ground rises there per meter east and south, taken out
+// here; around: x, z and the meters round there it moves in; room: meters its moving takes it
+// beyond its own place; floor: [x, z, x, z] its place from corner to corner, else what it shows;
+// grounded: whether it stands on its lowest point;
 // look: { x, y, z, far } to see it from in the city, if it stands otherwise here }.
 // changed(open) as it does or closes; pins: { count, has, toggle (of a number), any, all (on, or
 // off if any) }; go({ position, target }): shows the city from there.
@@ -127,6 +129,7 @@ export function createShowroom(options) {
         seen.max.x,
         seen.max.z,
       ];
+    if (copy.floor) [own.min.x, own.min.z, own.max.x, own.max.z] = copy.floor;
     const set = new THREE.Matrix4(); // from its frame to here
     if (copy.grounded) {
       const up = -(foot < Infinity ? foot : own.min.y);
@@ -169,7 +172,7 @@ export function createShowroom(options) {
         .slice(k, run < 0 ? undefined : k + run)
         .reduce((sum, o) => sum + o.slot + GAP, -GAP);
       const apart = list[k - 1]?.group !== e.group && x + long > left + width;
-      if (apart || x + e.slot > left + width) [x, rows[rows.length]] = [left, []];
+      if (apart || e.first || x + e.slot > left + width) [x, rows[rows.length]] = [left, []];
       e.at = [x + e.slot / 2, 0];
       x += e.slot + GAP;
       rows.at(-1).push(e);
@@ -288,7 +291,9 @@ export function createShowroom(options) {
   function arrange(zoned) {
     const tried = zoned.map(([, list]) => {
       const area = list.reduce((sum, e) => sum + (e.slot + GAP) * (e.depth + LABEL + GAP), 0);
-      const least = Math.max(30, ...list.map((e) => e.slot));
+      const k = list.findIndex((e) => e.front);
+      const front = list.slice(0, k + 1).reduce((sum, e) => sum + e.slot + GAP, 0.01 - GAP);
+      const least = Math.max(30, ...list.map((e) => e.slot), k < 0 ? 0 : front);
       return Array.from({ length: WIDTHS }, (_, k) => {
         const width = Math.max(least, Math.sqrt(area) * (0.5 + 0.3 * k));
         return { width, depth: lay(list, width, 0) };
