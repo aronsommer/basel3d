@@ -370,7 +370,7 @@ export function createFireTrucks(places, boost, world) {
       }
       const steer = input && (input.stop || setup) ? HOLD : input;
       driving.step(dt, steer);
-      lights.update(steer);
+      lights.update(steer, s.speed);
       group.position.set(s.x, s.y, s.z);
       group.rotation.set(s.pitch, s.heading, 0);
       const scale = boost(group.position);

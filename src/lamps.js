@@ -1,4 +1,4 @@
-// The lamps of all vehicles, alike: on the ground head, tail and brake lights and turn signals, by
+// The lamps of all vehicles, alike: on the ground head, tail, brake and backup lights and turn signals, by
 // night with a glow; blue lights; aircraft's lights; searchlights; and the beam of the one ridden. Day or night: src/daylight.js.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -7,15 +7,17 @@ import { bulb, glow, part } from "./parts.js";
 
 // The kinds of lamps; a tail light is the brake light too, an EYE a yellow head light.
 export const [HEAD, TAIL, LEFT, RIGHT, EYE] = [1, 2, 3, 4, 5];
+const BACKUP = 6; // white while reversing (withBackups)
 const COLORS = {
   [HEAD]: 0xfff4d6,
   [TAIL]: 0xe01818,
   [LEFT]: 0xff8c00,
   [RIGHT]: 0xff8c00,
   [EYE]: 0xffff00,
+  [BACKUP]: 0xdddddd,
 };
 // What a vehicle signals, added up.
-export const [BRAKE, BLINK_LEFT, BLINK_RIGHT, FLASH] = [1, 2, 4, 8];
+export const [BRAKE, BLINK_LEFT, BLINK_RIGHT, FLASH, REVERSE] = [1, 2, 4, 8, 16];
 export const BRAKE_FOR = 0.6; // seconds the traffic's brake lights stay on at least
 const DIP = 0.06; // how much the beam sinks per meter
 // A headlight's beam: meters it reaches, the cosine at its edge, its color.
@@ -31,7 +33,8 @@ export const LAMPS = /* glsl */ `
 uniform float lampNight, lampTime;
 float lampLit(int kind, float signal, float phase) {
   if (kind == ${EYE}) return 1.0;
-  if (kind == ${HEAD}) return 1.0 + floor(signal / 8.0);
+  if (kind == ${HEAD}) return 1.0 + mod(floor(signal / 8.0), 2.0);
+  if (kind == ${BACKUP}) return floor(signal / 16.0);
   if (kind == ${TAIL}) return mod(signal, 2.0);
   return mod(floor(signal / (kind == ${LEFT} ? 2.0 : 4.0)), 2.0)
     * step(fract(lampTime * 1.5 + phase), 0.5);
@@ -40,10 +43,12 @@ vec3 lampColor(int kind, float lit) {
   if (kind == ${HEAD}) return vec3(1.0, 0.91, 0.67) * (1.0 + 2.0 * lampNight) * lit;
   if (kind == ${TAIL}) return vec3(1.0, 0.025, 0.02) * mix(0.25 + 0.1 * lampNight, 0.8, lit);
   if (kind == ${EYE}) return vec3(1.0, 0.85, 0.1);
+  if (kind == ${BACKUP}) return vec3(0.8) * mix(0.3, 1.0, lit);
   return vec3(1.0, 0.3, 0.0) * mix(0.3, 0.8, lit);
 }
 float lampReach(int kind, float lit) {
   if (kind == ${EYE}) return 0.8;
+  if (kind == ${BACKUP}) return 0.4 * lit;
   return kind == ${HEAD} ? 0.9 * lit : kind == ${TAIL} ? mix(0.4, 0.9, lit) : 0.7 * lit;
 }`;
 
@@ -265,14 +270,39 @@ export function createRiderLamps(lamps, frames) {
   return { meshes: [mesh, glows], update: () => glows.update(false) };
 }
 
+// Lamps (as createLamps'), each tail light off the middle giving the third toward the back turn
+// signal on its side, if any, to a backup light.
+const withBackups = (lamps) =>
+  lamps.flatMap((lamp) => {
+    const [kind, size, at, tilt] = lamp;
+    const signal =
+      kind === TAIL &&
+      at[0] &&
+      lamps.find(
+        ([k, , [x, , z]]) =>
+          (k === LEFT || k === RIGHT) && z < 0 && Math.sign(x) === Math.sign(at[0]),
+      );
+    if (!signal) return [lamp];
+    const way = signal[2].map((v, i) => v - at[i]);
+    const a = Math.abs(way[0]) > Math.abs(way[1]) ? 0 : 1; // across or up
+    const piece = (k, share, shift) => [
+      k,
+      size.with(a, size[a] * share),
+      at.with(a, at[a] + Math.sign(way[a]) * size[a] * shift),
+      tilt,
+    ];
+    return [piece(TAIL, 2 / 3, -1 / 6), piece(BACKUP, 1 / 3, 1 / 3)];
+  });
+
 // The lamps of vehicles one drives, each [kind, [w, h, d], [x, y, z], radians tilted about x],
 // their beam reaching reach meters, as a function making those of one vehicle: { meshes: for its
 // model (the lamps, their glows; the glows alone where its model has lamps of its own),
-// update(input): braking while input (as for createDriving, src/drive.js) is down, never blinking,
+// update(input, speed): braking while input (as for createDriving, src/drive.js) is against speed,
+// reversing while speed is below 0, never blinking,
 // beam(from, way): sets where its beam starts and its way (unit) in the scene and returns its
 // { reach, edge, color } }.
 export function createLamps(lamps, reach = HEADLIGHT.reach) {
-  const geometry = lampGeometry(lamps);
+  const geometry = lampGeometry(withBackups(lamps));
   const glows = glowGeometry(geometry);
   const heads = lamps.filter(([kind]) => kind === HEAD || kind === EYE).map(([, , at]) => at);
   const head = new THREE.Vector3(0, heads[0][1], heads[0][2]);
@@ -283,9 +313,9 @@ export function createLamps(lamps, reach = HEADLIGHT.reach) {
     const glow = new THREE.Mesh(glows, glowMaterial(uniforms));
     return {
       meshes: [body, glow],
-      update(input) {
+      update(input, speed) {
         glow.visible = night.value > 0;
-        signal.value = input?.climb < 0 ? BRAKE : 0;
+        signal.value = (input?.climb * speed < 0 ? BRAKE : 0) + (speed < 0 ? REVERSE : 0);
       },
       beam(from, way) {
         glow.updateWorldMatrix(true, false);

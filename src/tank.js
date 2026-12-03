@@ -211,7 +211,7 @@ export function createTanks(places, boost, world) {
     // Driven by input (createDriving), else in its place.
     function update(seconds, dt, input) {
       driving.step(dt, input);
-      lights.update(input);
+      lights.update(input, s.speed);
       group.position.set(s.x, s.y, s.z);
       group.rotation.set(s.pitch, s.heading, 0);
       group.scale.setScalar(boost(group.position));

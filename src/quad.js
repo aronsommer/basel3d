@@ -239,7 +239,7 @@ export function createQuads(places, boost, world) {
     // Driven by input (createDriving), else in its place, level.
     function update(seconds, dt, input) {
       driving.step(dt, input);
-      lights.update(input);
+      lights.update(input, s.speed);
       // Rolling out of the turn as far as it steers; positive to the right.
       model.rotation.z = s.turn * ROLL * Math.min(1, Math.max(0, s.speed) / FIRM);
       // Speeding up, the front rises about where the back wheels stand, most from a standstill.

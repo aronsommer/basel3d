@@ -483,7 +483,7 @@ export function createCargoBikes(places, boost, world) {
       Object.assign(spec, boosting ? BOOST : SPEC);
       const steer = boosting ? { ...input, climb: 1 } : input; // boosting, full speed ahead
       driving.step(dt, steer);
-      lights.update(steer);
+      lights.update(steer, s.speed);
       group.position.set(s.x, s.y, s.z);
       group.rotation.set(s.pitch, s.heading, 0);
       group.scale.setScalar(boost(group.position));

@@ -217,7 +217,7 @@ export function createMotorcycles(places, boost, world) {
     // Driven by input (createDriving), else in its place, upright.
     function update(seconds, dt, input) {
       driving.step(dt, input);
-      lights.update(input);
+      lights.update(input, s.speed);
       // Leaning into the turn as far as it steers, so both go together; positive to the right.
       model.rotation.z = -s.turn * LEAN * Math.min(1, Math.max(0, s.speed) / UPRIGHT);
       // Speeding up, the front rises about where the back wheel stands, most from a standstill.
