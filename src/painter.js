@@ -14,9 +14,8 @@ const [WHITE, BLACK] = [
   [21, 21, 21],
 ];
 // A slab behind (back), per px of the letters: how far it reaches beyond their outline and how
-// round it is (the widest gap or bay it fills); and how far its colors' border falls per px to
-// the right.
-const SLAB = { reach: 0.35, round: 0.6, fall: 0.12 };
+// round it is (the widest gap or bay it fills).
+const SLAB = { reach: 0.35, round: 0.6 };
 const cover = (d) => Math.min(Math.max(d + 0.5, 0), 1); // of a pixel d px inside an edge
 
 // Per cell of a w × h grid, its distance in cells to the nearest one where is(i) holds (exact,
@@ -154,9 +153,9 @@ function paint(text, size, back, font = "Cherry Bomb One", face, rim, cut, faces
   return back ? slab(canvas, size, back) : canvas;
 }
 // A canvas with what is on this one (letters size px) on a slab (SLAB) behind it all: the color
-// top above a border falling to the right through its middle, bottom below.
+// top above its middle, bottom below.
 function slab(canvas, size, [top, bottom]) {
-  const { reach, round, fall } = SLAB;
+  const { reach, round } = SLAB;
   const pad = Math.ceil((reach + round) * size) + 2; // room to grow by both, as in sheetOf
   const [w, h] = [canvas.width + 2 * pad, canvas.height + 2 * pad];
   const out = sheet();
@@ -170,8 +169,7 @@ function slab(canvas, size, [top, bottom]) {
   const [upper, lower] = [top, bottom].map((rgb) => [rgb >> 16, (rgb >> 8) & 255, rgb & 255]);
   const image = c.createImageData(w, h);
   for (let i = 0; i < w * h; i++) {
-    const x = i % w;
-    const below = cover((i - x) / w - h / 2 - fall * (x - w / 2));
+    const below = cover(Math.floor(i / w) - h / 2);
     for (let k = 0; k < 3; k++) image.data[4 * i + k] = upper[k] + (lower[k] - upper[k]) * below;
     image.data[4 * i + 3] = 255 * cover(inside[i] - round * size);
   }
@@ -504,7 +502,7 @@ function plainOf(text, size, font = "Cherry Bomb One", color, thick = 0) {
 // A canvas with look at size px (pieceOf; with back, a slab behind it).
 export const art = ({ back, ...look }, size) => pieceOf(look, size, back).art;
 // A whole car's side (src/graffiti.js, WHOLE_CARS), width by height meters: with back, its top
-// color above a border falling to the right through the middle, its bottom one below; over it its
+// color above the middle, its bottom one below; over it its
 // piece (pieceOf) as big as fits, but drawn at most at scale most. Returns [its canvas, the scale
 // drawn at].
 export function carSide(look, width, height, most = Infinity) {
@@ -517,12 +515,7 @@ export function carSide(look, width, height, most = Infinity) {
     c.fillStyle = hex(back[0]);
     c.fillRect(0, 0, w, h);
     c.fillStyle = hex(back[1]);
-    c.beginPath();
-    c.moveTo(0, 0.4 * h);
-    c.lineTo(w, 0.6 * h);
-    c.lineTo(w, h);
-    c.lineTo(0, h);
-    c.fill();
+    c.fillRect(0, h / 2, w, h / 2);
   }
   const { art, over, lift } = pieceOf(look, PAINT);
   const margin = honk === undefined ? CHERRY_MARGIN : MARGIN;

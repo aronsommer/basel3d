@@ -1262,6 +1262,21 @@ const SHARE = { tram: 0.6, train: 0.8 };
 const VARIANTS = { tram: 3, train: 2 };
 const SONG = 1 / 3;
 const chance = (v, salt) => (Math.abs(Math.sin(v * 12.9898 + salt)) * 43758.5453) % 1;
+// A whole tram's text over cars cars: a word a car if it has as many, else its letters shared out
+// among them; as [car from the front, its text], the longest first.
+function shared(text, cars) {
+  const words = text.split(" ");
+  const texts =
+    words.length === cars
+      ? words
+      : Array.from({ length: cars }, (_, k) =>
+          text.slice(
+            Math.round((k * text.length) / cars),
+            Math.round(((k + 1) * text.length) / cars),
+          ),
+        );
+  return texts.map((text, k) => [k, text]).sort((a, b) => b[1].length - a[1].length);
+}
 // The showroom's "Graffiti test" (graffiti.start): every TEST seconds all whole cars' sides of its
 // trams and trains take the next of their kind's texts (all in WHOLE_CARS, alphabetically), each
 // side in a style of its kind's of its own: the j-th car from the last on the right the j-th
@@ -1292,9 +1307,20 @@ load(
   for (const [number, hide] of marks)
     if (destroyed.has(number)) hide();
     else goWith(grounding, number, hide);
+  // A part's material (wholeCar), painted once per paint; the first of its group painted sets the
+  // scale, the others' letters no bigger.
+  const most = new Map(); // group → the scale its first part was painted at
+  const painted = new Map(); // paint → its material
+  async function paintOnce(look, length, height, group, paint) {
+    if (!painted.has(paint)) {
+      const [material, scale] = await wholeCar(look, length, height, most.get(group));
+      if (!most.has(group)) most.set(group, scale);
+      painted.set(paint, material);
+    }
+    return painted.get(paint);
+  }
   // Each part of a design once per text and size of car, with the cars it is on (on) and its
-  // group, the parts of one design's side, the longest first: the others' letters no bigger than
-  // its.
+  // group, the parts of one design's side, the longest first.
   const parts = [];
   MOVER_KINDS.forEach((kind, i) => {
     const designs = WHOLE_CARS[kind];
@@ -1328,28 +1354,15 @@ load(
           const { look } = STYLES[style - 1];
           const shifted = pieces[(2 * index + (s > 0 ? 0 : 1) + u) % pieces.length];
           const text = whole ? own : (shifted?.text ?? own);
-          // Whole, a word a car if it has as many, else its letters shared out among them.
-          const words = text.split(" ");
-          const texts = !whole
-            ? [text]
-            : words.length === cars
-              ? words
-              : Array.from({ length: cars }, (_, k) =>
-                  text.slice(
-                    Math.round((k * text.length) / cars),
-                    Math.round(((k + 1) * text.length) / cars),
-                  ),
-                );
           const group = `${index} ${s} ${length} ${height} ${text}`;
-          const order = texts.map((_, k) => k).sort((a, b) => texts[b].length - texts[a].length);
-          for (const k of order) {
+          for (const [k, share] of whole ? shared(text, cars) : [[0, text]]) {
             // Whole from the front on the right, from the back on the left.
             const car = !whole ? cars - 1 - j : s > 0 ? k : cars - 1 - k;
             if (!wears(v, car)) continue;
             const key = `${group} ${k}`;
             if (!keyed.has(key)) {
               const part = {
-                look: { text: texts[k], ...look },
+                look: { text: share, ...look },
                 length,
                 height,
                 group,
@@ -1366,19 +1379,11 @@ load(
       });
     }
   });
-  // Painted one after another off the page's thread (wholeCar), each on its cars once painted; a
-  // part looking as one painted before shares its material.
+  // Painted one after another off the page's thread, each on its cars once painted.
   const task = (ms) => new Promise((go) => setTimeout(go, ms));
-  const most = new Map(); // group → the scale its first part was painted at
-  const painted = new Map(); // paint → its material
   for (const part of parts) {
     const { look, length, height, group, paint, coat, on } = part;
-    if (!painted.has(paint)) {
-      const [material, scale] = await wholeCar(look, length, height, most.get(group));
-      if (!most.has(group)) most.set(group, scale);
-      painted.set(paint, material);
-    }
-    part.material = painted.get(paint);
+    part.material = await paintOnce(look, length, height, group, paint);
     part.mesh = coat(part.material, on);
   }
   const pools = Object.fromEntries(
@@ -1420,7 +1425,8 @@ load(
     }
   }
   // For the showroom: wear(kind, sample): its whole cars on a sample (src/movers.js), a promise of
-  // its parts; start(them, on): the test of them, stop(them): ends it.
+  // its parts; sing(sample): the whole tram on a tram's sample; start(them, on): the test of
+  // them, stop(them): ends it.
   graffiti = {
     async wear(kind, { side: [length, height], wears, coat }) {
       const own = [];
@@ -1432,14 +1438,29 @@ load(
         ]) {
           const c = movers[MOVER_KINDS.indexOf(kind)].cars - 1 - index;
           if (!piece || !wears(c)) continue;
-          const paint = `${index} ${s} ${length} ${height} ${piece.text} 0`;
+          const group = `${index} ${s} ${length} ${height} ${piece.text}`;
           const look = { text: piece.text, ...STYLES[piece.style - 1].look };
-          if (!painted.has(paint)) painted.set(paint, (await wholeCar(look, length, height))[0]);
-          const material = painted.get(paint);
+          const material = await paintOnce(look, length, height, group, `${group} 0`);
           const mesh = coat(material, c, s);
           own.push({ test: { kind, j: index, s }, length, height, material, mesh });
         }
       return own;
+    },
+    async sing({ side: [length, height], wears, coat }) {
+      const { cars } = movers[MOVER_KINDS.indexOf("tram")];
+      const [{ right, left }] = WHOLE_TRAMS;
+      for (const [s, { text, style }] of [
+        [1, right],
+        [-1, left],
+      ]) {
+        const group = `whole 0 ${s} ${length} ${height} ${text}`;
+        for (const [k, share] of shared(text, cars)) {
+          const car = s > 0 ? k : cars - 1 - k;
+          if (!wears(car)) continue;
+          const look = { text: share, ...STYLES[style - 1].look };
+          coat(await paintOnce(look, length, height, group, `${group} ${k}`), car, s);
+        }
+      }
     },
     start: async (list, on) => rounds((await Promise.all(list)).flat(), on),
     stop: async (list) => (await Promise.all(list)).flat().forEach(free),
@@ -2595,8 +2616,8 @@ function copyOf(kind, figure) {
 const TRAFFIC = { cars: "car", trams: "tram", trains: "train", buses: "bus" };
 const samples = (kind, key = kind) =>
   madeOnce(key, () => movers[MOVER_KINDS.indexOf(TRAFFIC[kind])].samples());
-// Meters from the one with graffiti to the one without, and more round both, so their sides are
-// seen.
+// Meters from the one with whole cars to the one without and, of trams, to the one with the whole
+// tram on its other side; and more round them, so their sides are seen.
 const [BESIDE, SIDES] = [16, 5];
 const SHIPS = 12; // then the whales (src/ships.js)
 const MADE = {
@@ -2610,11 +2631,21 @@ const MADE = {
         let room = 0;
         if (kind === "trams" || kind === "trains") {
           wearGraffiti(kind, sample);
+          const sung = kind === "trams" && samples(kind, "trams sung")[k];
+          if (sung && graffiti && !sang.has(sung)) {
+            sang.add(sung);
+            graffiti.sing(sung);
+          }
           room = SIDES;
           object = madeOnce(sample, () => {
             const clean = samples(kind, `${kind} clean`)[k].object;
             clean.position.x = BESIDE;
-            return new THREE.Group().add(sample.object, clean);
+            const group = new THREE.Group().add(sample.object, clean);
+            if (sung) {
+              sung.object.position.x = -BESIDE;
+              group.add(sung.object);
+            }
+            return group;
           });
         }
         return [{ object, x: 0, y: 0, z: 0, room, grounded: true }];
@@ -2690,6 +2721,7 @@ function allExhibits() {
 // "Graffiti test" at the trams and trains, for all of them: while on, their whole cars take the
 // next texts in turn.
 const worn = new Map(); // a sample → a promise of its whole cars (graffiti.wear)
+const sang = new Set(); // the trams' samples wearing the whole tram (graffiti.sing)
 let testing = null; // while on, a token of its own, so an earlier test stops
 function wearGraffiti(kind, sample) {
   if (graffiti && !worn.has(sample)) worn.set(sample, graffiti.wear(TRAFFIC[kind], sample));

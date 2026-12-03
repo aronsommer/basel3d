@@ -1,6 +1,6 @@
 // The Mittlere Brücke dressed up: along both its sides lamp posts and a rope sagging from each to the
 // next; hanging from it by night golden rods of light, all as long, shimmering on the Rhine, by day
-// small flags of Basel, in the FCB's colors and of Switzerland, waving.
+// small flags of Basel and of Switzerland and between them red and blue pennants, waving.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { BASELSTAB } from "./baselstab.js";
@@ -15,7 +15,8 @@ const ACROSS = 8.85; // at the railings
 // Meters over the deck, the lamps and the ropes' ends; less in the ropes' middles.
 const [POST, ROPE, SAG] = [7.5, 5.4, 1.5];
 const [LONG, SPACE, THICK] = [2.6, 1.8, 0.09]; // meters, the rods, apart and thick
-const [WIDE, HIGH, EVERY] = [0.9, 1.2, 2]; // meters, a flag; one at every second rod's place
+// Meters, a flag's and a pennant's width, both as long; at the rods' places in turn.
+const [WIDE, NARROW, HIGH] = [0.9, 0.3, 1.2];
 const GLOW = 0.9; // meters in half width, a rod's glow
 const [SHIMMER, CELL] = [38, 4]; // meters beside the bridge the water shimmers, between its points
 // The lamps' light on the deck: meters in radius where it is a good half as bright, how far in from
@@ -30,7 +31,8 @@ export function createBridgeLights(deck, ground) {
   const group = new THREE.Group();
   const box = (w, h, d, color, at) => part(new THREE.BoxGeometry(w, h, d), color, at);
   const [posts, ropes, rods] = [[], [], []]; // rods: [x, bottom, z, top]
-  const flags = []; // [x, top, z, side]
+  const flags = []; // [x, top, z, side, drawing (DRAWN)]
+  const hung = [0, 0]; // flags, pennants
   const lamps = [];
   for (const side of [-1, 1]) {
     const at = (u) => {
@@ -54,7 +56,9 @@ export function createBridgeLights(deck, ground) {
         ropes.push(...p, ...q);
         if (!i) continue;
         rods.push([p[0], p[1] - LONG, p[2], p[1]]);
-        if (i % EVERY) flags.push([...p, side]);
+        const pennant = i % 2 ? 0 : 1;
+        const turn = pennant && side > 0 ? 1 : 0; // a red pennant opposite a blue one
+        flags.push([...p, side, 2 * pennant + ((hung[pennant]++ + turn) % 2)]);
       }
     });
   }
@@ -274,8 +278,13 @@ function createPools(deck) {
   return new THREE.Mesh(geometry, material);
 }
 
-// The flags, in turn as drawn, hung by their tops at flags ([x, top, z, side: out from the bridge]),
-// rolled up by night; drawn the same on both sides, as the Baselstab always looks to the left.
+// The flags and pennants, hung by their tops at flags ([x, top, z, side: out from the bridge,
+// drawing]), rolled up by night; drawn the same on both sides, as the Baselstab always looks to the
+// left. A pennant's last row of quads narrows to its point.
+const filled = (color) => (brush, w, h) => {
+  brush.fillStyle = color;
+  brush.fillRect(0, 0, w, h);
+};
 const DRAWN = [
   // Basel's.
   (brush, w, h) => {
@@ -289,13 +298,6 @@ const DRAWN = [
       brush.fill();
     }
   },
-  // The FCB's colors.
-  (brush, w, h) => {
-    brush.fillStyle = "#d51f2a";
-    brush.fillRect(0, 0, w / 2, h);
-    brush.fillStyle = "#1d3fbf";
-    brush.fillRect(w / 2, 0, w / 2, h);
-  },
   // Switzerland's.
   (brush, w, h) => {
     brush.fillStyle = "#d52b1e";
@@ -305,6 +307,9 @@ const DRAWN = [
     brush.fillRect((w - long) / 2, (h - thick) / 2, long, thick);
     brush.fillRect((w - thick) / 2, (h - long) / 2, thick, long);
   },
+  // The pennants, in the FCB's colors.
+  filled("#d51f2a"),
+  filled("#1d3fbf"),
 ];
 const [PX, PY, ROWS] = [96, 128, 5]; // pixels, a drawing; rows of a flag's quads
 function createFlags(flags) {
@@ -321,13 +326,17 @@ function createFlags(flags) {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8; // sharp when seen at a slant
   const [position, uv, hang, out, index] = [[], [], [], [], []];
-  flags.forEach(([x, y, z, side], k) => {
+  flags.forEach(([x, y, z, side, drawing], k) => {
     const [nx, nz] = [-UZ * side, UX * side]; // out from the bridge
+    const pennant = drawing > 1;
     for (let row = 0; row <= ROWS; row++)
       for (const s of [0, 1]) {
-        const across = (s - 0.5) * WIDE; // to the right as seen from out there
+        const wide = !pennant ? WIDE : row < ROWS ? NARROW : 0;
+        const across = (s - 0.5) * wide; // to the right as seen from out there
         position.push(x + nz * across, y, z - nx * across);
-        uv.push(((k % DRAWN.length) + 0.01 + 0.98 * s) / DRAWN.length, 1 - row / ROWS);
+        // A pennant only its cell's middle: no neighbor's color at its edges.
+        const u = pennant ? 0.5 : 0.01 + 0.98 * s;
+        uv.push((drawing + u) / DRAWN.length, 1 - row / ROWS);
         hang.push(row / ROWS, k);
         out.push(nx, nz);
       }
