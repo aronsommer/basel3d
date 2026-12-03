@@ -229,6 +229,26 @@ export function createGlows(mesh, cars, pool, size = 1) {
   return glows;
 }
 
+// A material lighting lamps (lampGeometry's) by uniforms, its signal among them.
+function lampMaterial(uniforms) {
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>\nattribute float lamp;\nuniform float signal;\n${LAMPS}`,
+      )
+      .replace(
+        "#include <color_vertex>",
+        `#include <color_vertex>
+        int kind = int(lamp + 0.5);
+        vColor.rgb = lampColor(kind, lampLit(kind, signal, 0.0));`,
+      );
+  };
+  return material;
+}
+
 // The lamps (as createLamps') on each instance of frames (an InstancedMesh), small, always on, by
 // night with a glow: { meshes, update(): to be called each frame }.
 export function createRiderLamps(lamps, frames) {
@@ -237,7 +257,7 @@ export function createRiderLamps(lamps, frames) {
   geometry.setAttribute("signal", new THREE.InstancedBufferAttribute(none, 1));
   const mesh = new THREE.InstancedMesh(
     geometry,
-    new THREE.MeshBasicMaterial({ vertexColors: true }),
+    lampMaterial({ ...lampUniforms, signal: { value: 0 } }),
     0,
   );
   Object.assign(mesh, { instanceMatrix: frames.instanceMatrix, count: frames.count });
@@ -259,22 +279,7 @@ export function createLamps(lamps, reach = HEADLIGHT.reach) {
   return () => {
     const signal = { value: 0 };
     const uniforms = { ...lampUniforms, signal };
-    const material = new THREE.MeshBasicMaterial({ vertexColors: true });
-    material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          "#include <common>",
-          `#include <common>\nattribute float lamp;\nuniform float signal;\n${LAMPS}`,
-        )
-        .replace(
-          "#include <color_vertex>",
-          `#include <color_vertex>
-          int kind = int(lamp + 0.5);
-          vColor.rgb = lampColor(kind, lampLit(kind, signal, 0.0));`,
-        );
-    };
-    const body = new THREE.Mesh(geometry, material);
+    const body = new THREE.Mesh(geometry, lampMaterial(uniforms));
     const glow = new THREE.Mesh(glows, glowMaterial(uniforms));
     return {
       meshes: [body, glow],
