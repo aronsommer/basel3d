@@ -899,6 +899,11 @@ document.addEventListener(
   "fullscreenchange",
   () => (fullscreenBox.checked = !!document.fullscreenElement),
 );
+// The open menu closes on a press outside it, so it catches no taps unnoticed.
+const menu = document.getElementById("menu");
+addEventListener("pointerdown", (e) => {
+  if (menu.open && !menu.contains(e.target)) menu.open = false;
+});
 const nameLayer = document.getElementById("names");
 scene.updateMatrixWorld(); // the world matrices, before the first frame sets them
 // With them the ferries named, at the middle of their line, and the Basiliskbrunnen.
@@ -2787,7 +2792,7 @@ const showroom = createShowroom({
     if (open && riding) getOff();
     if (open) setPlacing(false);
     inShowroom = open;
-    document.getElementById("menu").open = false;
+    menu.open = false;
     craneLoads(!open);
     document.getElementById("panels").inert = open;
     if (open) drawFrame.view(); // the numbers, as nothing in it can be used

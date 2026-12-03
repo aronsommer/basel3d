@@ -104,31 +104,34 @@
           <path d="M3 3l10 10M13 3 3 13" />
         </svg>
       </summary>
+      <!-- autocomplete="off": the browser restores no box on its own, only the code sets them. -->
       <div id="entries">
         <div class="pairs">
-          <label><input type="checkbox" id="night-box" /> Night</label>
-          <label><input type="checkbox" id="fullscreen-box" /> Fullscreen</label>
-          <label><input type="checkbox" id="names-box" /> Names</label>
-          <label id="aim"><input type="checkbox" id="aim-box" /> Mouse aim</label>
+          <label><input type="checkbox" autocomplete="off" id="night-box" /> Night</label>
+          <label><input type="checkbox" autocomplete="off" id="fullscreen-box" /> Fullscreen</label>
+          <label><input type="checkbox" autocomplete="off" id="names-box" /> Names</label>
+          <label id="aim"
+            ><input type="checkbox" autocomplete="off" id="aim-box" /> Mouse aim</label
+          >
         </div>
         <hr />
         <div id="tram-lines">
-          <label><input type="checkbox" id="trams" /> Trams</label>
+          <label><input type="checkbox" autocomplete="off" id="trams" /> Trams</label>
         </div>
         <hr />
         <div class="triples">
-          <label><input type="checkbox" data-kind="train" /> Trains</label>
-          <label><input type="checkbox" data-kind="bus" /> Buses</label>
-          <label><input type="checkbox" data-kind="car" /> Cars</label>
-          <label><input type="checkbox" data-kind="ship" /> Ships</label>
-          <label><input type="checkbox" data-kind="walk" /> Walks</label>
-          <label><input type="checkbox" data-kind="bike" /> Bikes</label>
-          <label><input type="checkbox" data-kind="swim" /> Swimmers</label>
+          <label><input type="checkbox" autocomplete="off" data-kind="train" /> Trains</label>
+          <label><input type="checkbox" autocomplete="off" data-kind="bus" /> Buses</label>
+          <label><input type="checkbox" autocomplete="off" data-kind="car" /> Cars</label>
+          <label><input type="checkbox" autocomplete="off" data-kind="ship" /> Ships</label>
+          <label><input type="checkbox" autocomplete="off" data-kind="walk" /> Walks</label>
+          <label><input type="checkbox" autocomplete="off" data-kind="bike" /> Bikes</label>
+          <label><input type="checkbox" autocomplete="off" data-kind="swim" /> Swimmers</label>
         </div>
         <hr />
         <div class="pairs">
-          <label><input type="checkbox" id="points-box" /> Points</label>
-          <label><input type="checkbox" id="dev-box" /> Dev</label>
+          <label><input type="checkbox" autocomplete="off" id="points-box" /> Points</label>
+          <label><input type="checkbox" autocomplete="off" id="dev-box" /> Dev</label>
         </div>
         <button id="reset" title="Rebuild all that was blown up" disabled>Rebuild Basel</button>
         <!-- The deploy workflow replaces this with the UTC time of the deploy. -->
