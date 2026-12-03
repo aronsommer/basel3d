@@ -453,32 +453,29 @@ export function createShowroom(options) {
   function moved({ own }) {
     const way = camera.position.clone().sub(controls.target);
     const far = way.length();
-    right.crossVectors(THREE.Object3D.DEFAULT_UP, way).normalize();
-    up.crossVectors(way.divideScalar(far), right);
-    return fit(own, way.addScaledVector(up, -dip()).normalize(), ALL, far); // fit turns it back
+    return fit(own, way.divideScalar(far), ALL, far);
   }
-  // The tangent of how far the view is turned down, so the middle of what is seen is above the bar.
-  const dip = () => (low / size.y) * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-  // The view of a box filling fill of the screen above the bar, looking along -way turned down by
-  // dip, at least least meters off it and off its target; its middle in the middle above the bar,
-  // no view offset, so the city's camera sees just the same (Show).
+  // The view of a box filling fill of the screen above the bar, looking along -way, at least least
+  // meters off it and off its target; moved down so its middle is in the middle above the bar, no
+  // view offset, so the city's camera sees just the same (Show).
   const [right, up] = [new THREE.Vector3(), new THREE.Vector3()];
   function fit(box, way, fill, least) {
     const center = box.getCenter(new THREE.Vector3());
     right.crossVectors(THREE.Object3D.DEFAULT_UP, way).normalize();
     up.crossVectors(way, right);
-    const look = way.clone().addScaledVector(up, dip()).negate().normalize();
-    const tall = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * fill;
+    const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const [tall, dip] = [tan * fill, (tan * low) / size.y];
     const [across, along] = [tall * camera.aspect, tall * (1 - low / size.y)];
+    const rise = way.y - dip * up.y; // meters the camera rises per meter further off
     // So far that the target, moved up to CENTER below, is still least off.
-    let far = Math.max(least, way.y > 0 ? (CENTER - center.y - least * look.y) / way.y : 0);
+    let far = Math.max(least, rise > 0 ? (CENTER - center.y + least * way.y) / rise : 0);
     for (const corner of corners(box)) {
       corner.sub(center);
       const out = Math.max(Math.abs(corner.dot(right)) / across, Math.abs(corner.dot(up)) / along);
       far = Math.max(far, corner.dot(way) + out);
     }
-    const position = center.addScaledVector(way, far);
-    const target = position.clone().addScaledVector(look, far);
+    const target = center.addScaledVector(up, -dip * far);
+    const position = target.clone().addScaledVector(way, far);
     // At least CENTER above the floor, so the view stays above it: on the line of sight.
     if (target.y < CENTER) target.lerp(position, (target.y - CENTER) / (target.y - position.y));
     return { target, position };
