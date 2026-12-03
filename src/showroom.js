@@ -404,7 +404,8 @@ export function createShowroom(options) {
     title.textContent = chosen?.name ?? `${count} exhibits`;
     which.parentElement.hidden = !chosen || !!chosen.act;
     all.hidden = !!chosen;
-    all.textContent = pins.any() ? "Hide all pins in city" : "Show all pins in city";
+    all.textContent = pins.any() ? "Unpin all" : "Pin all";
+    all.ariaPressed = pins.any();
     act.hidden = !chosen?.act;
     act.textContent = chosen?.act?.label ?? "";
     act.ariaPressed = !!chosen?.act?.on();

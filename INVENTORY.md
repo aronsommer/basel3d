@@ -123,8 +123,8 @@ the numbers above against the catalog. They follow the order in `catalog.js` (NU
 the showroom's: in each zone the shallow in front, the deep and tall behind, what belongs together
 side by side; a change there renumbers them, so this list goes with it.
 
-In the showroom, Pin pins where a thing is in the city, if it keeps to places; "Show all pins in
-city" pins all at once, "Hide all pins in city" takes them away.
+In the showroom, Pin pins where a thing is in the city, if it keeps to places; "Pin all" pins all
+at once, "Unpin all" takes them away.
 
 | Number | Thing                                                    |
 | ------ | -------------------------------------------------------- |
