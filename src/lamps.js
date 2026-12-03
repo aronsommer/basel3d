@@ -38,9 +38,9 @@ float lampLit(int kind, float signal, float phase) {
 }
 vec3 lampColor(int kind, float lit) {
   if (kind == ${HEAD}) return vec3(1.0, 0.91, 0.67) * (1.0 + 2.0 * lampNight) * lit;
-  if (kind == ${TAIL}) return vec3(1.0, 0.025, 0.02) * mix(0.25 + 0.45 * lampNight, 2.0, lit);
+  if (kind == ${TAIL}) return vec3(1.0, 0.025, 0.02) * mix(0.25 + 0.1 * lampNight, 0.8, lit);
   if (kind == ${EYE}) return vec3(1.0, 0.85, 0.1);
-  return vec3(1.0, 0.3, 0.0) * mix(0.3, 2.0, lit);
+  return vec3(1.0, 0.3, 0.0) * mix(0.3, 0.8, lit);
 }
 float lampReach(int kind, float lit) {
   if (kind == ${EYE}) return 0.8;
@@ -172,7 +172,7 @@ void main() {
     float reach = SIZE * lampReach(kind, lit) * length(frame[0].xyz);
     float r = max(reach, -at.z * ${SMALLEST} / projectionMatrix[1][1]);
     vec3 tint = lampColor(kind, 1.0);
-    vTint = vec4(tint / max(tint.r, 1.0), on * seen * mix(0.4, 1.0, reach / r));
+    vTint = vec4(tint / tint.r, on * seen * mix(0.4, 1.0, reach / r));
     if (reach == 0.0) vTint.a = 0.0;
     at.xy += corner * r;
   }
