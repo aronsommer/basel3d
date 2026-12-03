@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { lightWindows, windowShader } from "./lamps.js";
 import { part } from "./parts.js";
+import { createPerched, random } from "./perched.js";
 import { baselstab } from "./baselstab.js";
 import { FERRIES } from "./sites-data.js";
 
@@ -37,6 +38,9 @@ const REST = 15; // seconds at each landing
 const TURN = 0.45; // radians the bow turns towards the other bank, at FAST and faster
 const BOW = [0, 0.46, 7]; // where the rope holds the ferry, on its deck
 const LATE = 41; // seconds each ferry rests less at first than the one before
+const BIRDS = 14; // on each cable, each in its own stretch between a fifth and four fifths of it
+const NEAR = 4; // meters the pulley startles them from
+const LOOP = [3, 2.5, 3, 60]; // their loop: meters in radius and high, seconds; seconds between own
 
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const DARK = 0x202224;
@@ -147,8 +151,8 @@ const PULLEY = mergeGeometries([
 // keeps its hull room meters off x, z if it could come there, giving how many meters up or down
 // the river x, z is from that (room meters more than its hull reaches), else 0.
 // place(latitude, longitude): scene [x, z]; boost(position): how much wider and higher to draw it
-// far away.
-export function createFerries(place, heightAt, boost, landings) {
+// far away; startle(x, y, z): what else startles the birds on its cable (src/perched.js).
+export function createFerries(place, heightAt, boost, landings, startle) {
   const painted = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const lines = new THREE.LineBasicMaterial({ color: 0x2b2b2b });
   const ferries = landings.map(([name, grossbasel, kleinbasel, standing], i) => {
@@ -182,6 +186,22 @@ export function createFerries(place, heightAt, boost, landings) {
     const point = new THREE.Vector3();
     for (let k = 0; k < PIECES; k++)
       for (const j of [k, k + 1]) cables.push(...cable(j / PIECES, point).toArray());
+    const across = Math.atan2(z1 - z0, x0 - x1); // the cable's heading turned a quarter
+    const birds = createPerched(
+      [...Array(BIRDS)].map((_, k) => {
+        const { x, y, z } = cable(
+          0.2 + (0.6 * (k + 0.2 + 0.6 * random(i, k))) / BIRDS,
+          new THREE.Vector3(),
+        );
+        return { x, y, z, heading: across + (random(k, i) < 0.3 ? Math.PI : 0) };
+      }),
+      (x, y, z) =>
+        pulley.position.distanceToSquared({ x, y, z }) < NEAR ** 2
+          ? pulley.position
+          : startle(x, y, z),
+      LOOP,
+      boost,
+    );
     // Where it rests, meters from each landing: its side over the water all along its length.
     const [rest0, rest1] = [0, 1].map((k) => {
       const [lx, lz] = k ? [bx, bz] : [ax, az];
@@ -287,10 +307,18 @@ export function createFerries(place, heightAt, boost, landings) {
       tied.setXYZ(0, hook.x, hook.y, hook.z);
       tied.setXYZ(1, bow.x, bow.y, bow.z);
       tied.needsUpdate = true;
+      birds.update(dt);
     };
     const ferry = {
       name,
-      objects: [mesh, pulley, new THREE.Mesh(mergeGeometries(masts), painted), cableLines, rope],
+      objects: [
+        mesh,
+        pulley,
+        new THREE.Mesh(mergeGeometries(masts), painted),
+        cableLines,
+        rope,
+        birds.mesh,
+      ],
       mesh,
       material,
       a: { x: ax, z: az },

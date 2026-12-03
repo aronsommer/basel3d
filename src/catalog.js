@@ -900,9 +900,9 @@ const KINDS = {
       ...at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2),
       ferry,
     })),
-    make(places, { heightAt, boost }) {
+    make(places, { heightAt, boost, startle }) {
       const landings = places.map((p) => LANDINGS[p.ferry]);
-      const ferries = createFerries(fromWGS84, heightAt, boost, landings);
+      const ferries = createFerries(fromWGS84, heightAt, boost, landings, startle);
       return { objects: ferries.ferries.map(({ objects }) => objects), ...ferries };
     },
   },
@@ -941,6 +941,7 @@ const NUMBERED = [
   ]),
   ["A", "Unicorn", "unicorn"],
   ["A", "Birds", "birds"],
+  ["A", "Gulls and crows", "perched"],
   ["A", "Basilisk", "basilisk"],
   ["A", "Dinosaur", "dinosaur"],
   ["A", "Whales", "whales"],

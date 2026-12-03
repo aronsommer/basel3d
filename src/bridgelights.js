@@ -6,6 +6,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { BASELSTAB } from "./baselstab.js";
 import { lampUniforms } from "./lamps.js";
 import { part } from "./parts.js";
+import { createPerched, random } from "./perched.js";
 
 // The bridge, measured on the model: its middle (scene x, z), its way towards Kleinbasel, the posts'
 // meters along it (over its abutments and piers) and across to either side.
@@ -23,17 +24,21 @@ const [SHIMMER, CELL] = [38, 4]; // meters beside the bridge the water shimmers,
 // the post its middle is, times as much brighter there; the deck lit to either side of the middle.
 const [POOL, INWARD, BRIGHT, DECK] = [4.5, 2.5, 0.75, 8.6];
 const STEEL = 0x3a3f45;
+const [ON_LAMP, ON_ROPE] = [0.6, 0.2]; // the chance of a bird on a lamp, on a rope's piece
+const LOOP = [8, 5, 7, 90]; // their loop: meters in radius and high, seconds; seconds between own
 
 const place = (u, v) => [MX + UX * u - UZ * v, MZ + UZ * u + UX * v];
 
-// deck(x, z): the deck's height there; ground(x, z): the ground's or the water's. A group.
-export function createBridgeLights(deck, ground) {
+// deck(x, z): the deck's height there; ground(x, z): the ground's or the water's; boost and
+// startle for the birds on it (src/perched.js). { group, update(dt) }.
+export function createBridgeLights(deck, ground, boost, startle) {
   const group = new THREE.Group();
   const box = (w, h, d, color, at) => part(new THREE.BoxGeometry(w, h, d), color, at);
   const [posts, ropes, rods] = [[], [], []]; // rods: [x, bottom, z, top]
   const flags = []; // [x, top, z, side, drawing (DRAWN)]
   const hung = [0, 0]; // flags, pennants
   const lamps = [];
+  const spots = []; // the birds'
   for (const side of [-1, 1]) {
     const at = (u) => {
       const [x, z] = place(u, side * ACROSS);
@@ -43,6 +48,8 @@ export function createBridgeLights(deck, ground) {
       const [x, y, z] = at(u);
       posts.push(box(0.16, POST, 0.16, STEEL, [x, y + POST / 2, z]));
       lamps.push([x, y + POST + 0.2, z]);
+      if (random(k, side) < ON_LAMP)
+        spots.push({ x, y: y + POST + 0.4, z, heading: 2 * Math.PI * random(side, k) });
       const next = POSTS[k + 1];
       if (next === undefined) return;
       const end = at(next);
@@ -54,6 +61,12 @@ export function createBridgeLights(deck, ground) {
       for (let i = 0; i < count; i++) {
         const [p, q] = [rope(i / count), rope((i + 1) / count)];
         ropes.push(...p, ...q);
+        const n = side * 100 + k * 20 + i;
+        if (random(n, 3) < ON_ROPE) {
+          const [bx, by, bz] = rope((i + 0.5) / count); // between the flags
+          const out = Math.atan2(-UZ * side, UX * side);
+          spots.push({ x: bx, y: by, z: bz, heading: out + (random(n, 4) < 0.5 ? Math.PI : 0) });
+        }
         if (!i) continue;
         rods.push([p[0], p[1] - LONG, p[2], p[1]]);
         const pennant = i % 2 ? 0 : 1;
@@ -220,7 +233,9 @@ export function createBridgeLights(deck, ground) {
     polygonOffsetUnits: -2,
   });
   group.add(new THREE.Mesh(water, shimmer));
-  return group;
+  const birds = createPerched(spots, startle, LOOP, boost);
+  group.add(birds.mesh);
+  return { group, update: birds.update };
 }
 
 // The lamps' pools of light on the deck, by night: brightening what they lie on.

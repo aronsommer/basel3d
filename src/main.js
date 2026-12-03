@@ -59,6 +59,7 @@ import { createShips } from "./ships.js";
 import { createBeacons } from "./beacons.js";
 import OBSTACLES from "./obstacles-data.js";
 import { createBridgeLights } from "./bridgelights.js";
+import { createPerched } from "./perched.js";
 import { createFloodlight } from "./floodlight.js";
 import { createTargets } from "./targets.js";
 import { lampTime, shine } from "./lamps.js";
@@ -733,7 +734,7 @@ for (const mover of movers) {
 }
 // The ferries (src/ferries.js), which make way for the ships, the swimmers and the swans, and the
 // Basiliskbrunnen (src/catalog.js) on the ground.
-const ferries = build("ferries", { heightAt, boost }); // src/catalog.js
+const ferries = build("ferries", { heightAt, boost, startle }); // src/catalog.js
 // On the Rhine the terrain lies flat at the water's surface, at most WATER.
 const WATER = 245.1; // scene y
 // Whether one at x, y, z is in the Rhine, not over it on a bridge.
@@ -1222,12 +1223,14 @@ for (const [x, z] of spires) {
   scene.add(flag);
   goWith(onRoofs, roof.number, flag);
 }
-// The Mittlere Brücke's lights (src/bridgelights.js), with it.
+// The Mittlere Brücke's lights and birds (src/bridgelights.js), with it.
+let bridgeBirds = null;
 if (mittlere >= 0 && !destroyed.has(mittlere)) {
   const deck = (x, z) => Math.max(heightAt(x, z), ...bridgeDecks().heights(x, z));
-  const lights = createBridgeLights(deck, heightAt);
-  scene.add(lights);
-  goWith(onRoofs, mittlere, lights);
+  const { group, update } = createBridgeLights(deck, heightAt, boost, startle);
+  scene.add(group);
+  goWith(onRoofs, mittlere, group);
+  bridgeBirds = update;
 }
 // The pitch of the St. Jakob-Park lit by night (src/floodlight.js), with its stadium.
 const stadium = house("stadium");
@@ -2660,6 +2663,23 @@ const MADE = {
       .map((mesh) => moving(mesh));
   },
   whales: () => ships.meshes.slice(SHIPS).map((mesh) => moving(mesh)),
+  // Those on the ferries' cables and the Mittlere Brücke, here on the ground, flying of their own.
+  perched: () => [
+    {
+      object: madeOnce("perched", () => {
+        // z: 2 sits gulls and crows.
+        const spots = [...Array(8)].map((_, k) => ({ x: (k - 3.5) * 1.6, y: 0, z: 2, heading: 0 }));
+        const { mesh, update } = createPerched(spots, () => null, [2, 1.5, 3, 8], boost);
+        mesh.userData.update = update;
+        return mesh;
+      }),
+      x: 0,
+      y: 0,
+      z: 0,
+      room: 5, // their loops, 4 m aside, and half a wing
+      grounded: true,
+    },
+  ],
   pedestrians: () => [
     {
       object: madeOnce("pedestrians", () => createParties(passerLooks, 3)),
@@ -2795,6 +2815,7 @@ function still(seconds, dt) {
   training.update(dt);
   bike.update(dt);
   once.get("sisters")?.userData.follow();
+  once.get("perched")?.userData.update(dt);
   for (const clique of cliques) {
     clique.update(dt);
     clique.carry();
@@ -3177,13 +3198,36 @@ let god = false;
 const godly = () => god && !paused();
 // In God mode the mouse moving over the ground scares people and animals as a vehicle does
 // (danger): SCARE meters round its way since it last moved, for SCARED milliseconds after; on
-// while so (set each frame).
+// while so (set each frame). Its ray too, in the sky as well (aiming).
 const [SCARE, SCARED] = [8, 250];
-const scare = { from: new THREE.Vector3(), to: new THREE.Vector3(), until: -Infinity, on: false };
+const scare = {
+  from: new THREE.Vector3(),
+  to: new THREE.Vector3(),
+  until: -Infinity,
+  on: false,
+  ray: new THREE.Ray(),
+  aimed: -Infinity,
+  aiming: false,
+};
+// What startles perched birds (src/perched.js) at x, y, z: oneself riding or walking within STARTLE
+// meters, the mouse's ray in God mode within AIMED meters, or its way SCARE meters beside them;
+// null if nothing.
+const [STARTLE, AIMED] = [10, 4];
+const [perch, aimedAt] = [new THREE.Vector3(), new THREE.Vector3()];
+function startle(x, y, z) {
+  perch.set(x, y, z);
+  if (riding && camera.position.distanceToSquared(perch) < STARTLE ** 2) return camera.position;
+  if (scare.aiming && scare.ray.distanceSqToPoint(perch) < AIMED ** 2)
+    return scare.ray.closestPointToPoint(perch, aimedAt);
+  if (scare.on && (scare.to.x - x) ** 2 + (scare.to.z - z) ** 2 < SCARE ** 2) return scare.to;
+  return null;
+}
 function scareAt(clientX, clientY) {
   const point = pointAt(clientX, clientY);
-  if (!point) return;
   const now = performance.now();
+  scare.ray.copy(raycaster.ray);
+  scare.aimed = now + SCARED;
+  if (!point) return;
   scare.from.copy(now < scare.until ? scare.to : point);
   scare.to.copy(point);
   scare.until = now + SCARED;
@@ -3950,6 +3994,7 @@ renderer.setAnimationLoop((time) => {
   writeView(time);
   updateHover();
   scare.on = godly() && time < scare.until;
+  scare.aiming = godly() && time < scare.aimed;
   updateTrees();
   updateTerrain();
   water.waterTime.value = time / 1000;
@@ -3993,6 +4038,7 @@ renderer.setAnimationLoop((time) => {
   if (riding?.ride.away?.(riding.vehicle)) getOff();
   afloat += dt;
   ferries.update(afloat, dt);
+  bridgeBirds?.(dt);
   ships.update(afloat, dt);
   animals.update(time / 1000, dt);
   feeding.update(time / 1000, dt);
