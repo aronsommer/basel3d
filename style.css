@@ -215,7 +215,7 @@ body:not([data-streetmap]) #streetmap .to-city {
 }
 /* Pressed: the next click or tap sets one down. */
 #walk[aria-pressed="true"] {
-  color: var(--blue);
+  background: var(--blue);
 }
 /* Something pinned in the showroom. */
 #showroom-button[data-pinned] {
