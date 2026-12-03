@@ -12,8 +12,7 @@
   --gap: 8px;
   --radius: 10px;
   --glass: 10, 15, 40; /* the glass's color (red, green, blue), also in the counter's shadow */
-  --magenta: #ff00ff;
-  --blue: #1e90ff; /* chosen, as BLUE in src/lines.js */
+  /* --magenta and --blue: set by src/main.js from src/lines.js */
 }
 html,
 body {
@@ -216,7 +215,7 @@ body:not([data-streetmap]) #streetmap .to-city {
 }
 /* Pressed: the next click or tap sets one down. */
 #walk[aria-pressed="true"] {
-  color: #0ff;
+  color: var(--blue);
 }
 /* Below the button for the street map. */
 #north {

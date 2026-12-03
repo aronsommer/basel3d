@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { DAY } from "./daylight.js";
+import { BLUE } from "./lines.js";
 
 // The color of what can be clicked, under the mouse.
-export const HIGHLIGHT = new THREE.Color(0x00ffff);
+export const HIGHLIGHT = new THREE.Color(BLUE);
 
 // By day: the light on a surface with the (world) normal n, as DAY's lights give it.
 const vec = ({ r, g, b }) => `vec3(${[r, g, b].map((v) => v.toFixed(4))})`;

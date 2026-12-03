@@ -3,10 +3,10 @@ import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 
-// The magenta of the check lines, their boxes in the menu and the pins (style.css's --magenta,
-// src/main.js).
+// The magenta of the check lines, their boxes in the menu and the pins; the blue of what is chosen
+// or can be clicked. The only place of both: src/main.js sets style.css's --magenta and --blue.
 export const MAGENTA = 0xff00ff;
-export const BLUE = 0x1e90ff; // chosen, as --blue in style.css
+export const BLUE = 0x1e90ff;
 // Lines to check the ways of what moves (ticked in the menu), right on them: MAGENTA unless given a
 // color, shown exactly (no tone mapping, as the trams' badges), 4 px wide, drawn over everything,
 // with fewer segments where straight (simplify); group: what moves along them goes one way, shown by

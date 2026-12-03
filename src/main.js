@@ -52,7 +52,7 @@ import HOUSE_NUMBERS from "./houses-data.js";
 import { createAxes } from "./axes.js";
 import { TIP, createPoints, moveMark } from "./points.js";
 import { LV95, fromWGS84, toWGS84 } from "./geo.js";
-import { MAGENTA, checkLines } from "./lines.js";
+import { BLUE, MAGENTA, checkLines } from "./lines.js";
 import { highlightShader } from "./highlight.js";
 import { riders } from "./riders.js";
 import { createShips } from "./ships.js";
@@ -80,6 +80,11 @@ document.fonts.load('12px "Inter"');
 // Safari on iOS zooms the page with two fingers despite maximum-scale (index.html); only the map
 // zooms.
 addEventListener("gesturestart", (e) => e.preventDefault());
+for (const [name, color] of [
+  ["--magenta", MAGENTA],
+  ["--blue", BLUE],
+])
+  document.documentElement.style.setProperty(name, `#${color.toString(16).padStart(6, "0")}`);
 
 const FLING_FRICTION = 3; // per second: how fast the view stops gliding after a drag
 const CENTER = 1; // meters the view's center (turned round, zoomed to) is above the terrain

@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { toWGS84 } from "./geo.js";
 import { copy } from "./copy.js";
-import { frameLines } from "./lines.js";
+import { BLUE, frameLines } from "./lines.js";
 import PLACEMENTS from "./placement-data.js";
 import { MOVES, NUDGE, SHIFT, TURNS } from "./sprayer.js";
 
@@ -79,7 +79,7 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, fixedAt,
   // Where a picked vehicle (src/drive.js) meets walls: its length and width, 1 m up.
   const bounds = frameLines(
     new THREE.EdgesGeometry(new THREE.PlaneGeometry().rotateX(-Math.PI / 2).translate(0, 1, 0)),
-    0x00ffff,
+    BLUE,
   );
   const gizmo = new TransformControls(camera, canvas);
   gizmo.setSpace("local");

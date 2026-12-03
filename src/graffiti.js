@@ -108,7 +108,7 @@ export const STYLES = [
     },
   },
   { kind: "piece", look: { honk: 1, ink: 0x000000, rim: "upLeft", outline: 0xff2d95 } },
-  // Lipstick: cherry red to pink, in indigo (not cyan, the color of what is picked).
+  // Lipstick: cherry red to pink, in indigo, unlike the blue of what is picked.
   {
     kind: "piece",
     look: { face: [0xd0002a, 0xff2d6f, 0xff7ab8], rim: "upLeft", outline: 0x3a1fd1 },
