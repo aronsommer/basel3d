@@ -2809,7 +2809,8 @@ const showroom = createShowroom({
     ferries.update(afloat, 0);
   },
 });
-document.getElementById("showroom-button").addEventListener("click", () => showroom.show(true));
+const showroomButton = document.getElementById("showroom-button");
+showroomButton.addEventListener("click", () => showroom.show(true));
 const flying = () => pilot() !== undefined;
 // The tank ridden, if any (src/tank.js).
 const tankRide = drives.find(([vehicles]) => vehicles === tanks)[1];
@@ -3878,6 +3879,7 @@ function pin(number, on) {
     });
     if (list.length) pins.set(number, list);
   }
+  showroomButton.toggleAttribute("data-pinned", pins.size > 0); // magenta (style.css)
 }
 // Unpins all if any are pinned, else pins all.
 function pinAll() {

@@ -217,6 +217,10 @@ body:not([data-streetmap]) #streetmap .to-city {
 #walk[aria-pressed="true"] {
   color: var(--blue);
 }
+/* Something pinned in the showroom. */
+#showroom-button[data-pinned] {
+  color: var(--magenta);
+}
 /* Below the button for the street map. */
 #north {
   top: calc(env(safe-area-inset-top) + var(--edge) + 2 * (var(--button) + var(--gap)));
