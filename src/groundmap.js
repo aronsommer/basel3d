@@ -321,5 +321,21 @@ export function createGroundMap({ map, soft, city }, origin, make) {
     paintShapes(top, roads, colors);
     return { ground: context.canvas, deck: top.canvas };
   }
-  return { chunk, decks, draw };
+
+  // Whether the topmost ground shape at x, y (meters from the north-west corner) is a green one.
+  const probe = make.canvas(1, 1).getContext("2d");
+  probe.lineCap = probe.lineJoin = "round";
+  function green(x, y) {
+    const shapes = ground.get(tiles(Math.floor(x / chunk), Math.floor(y / chunk))) ?? [];
+    for (let i = shapes.length - 1; i >= 0; i--) {
+      const { style, path } = shapes[i];
+      probe.lineWidth = style.width ?? 1;
+      const hit = style.fill
+        ? probe.isPointInPath(path, x, y, "evenodd")
+        : probe.isPointInStroke(path, x, y);
+      if (hit) return !!style.green;
+    }
+    return false;
+  }
+  return { chunk, decks, draw, green };
 }

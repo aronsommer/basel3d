@@ -2169,11 +2169,12 @@ const splash = createSplash(
 );
 scene.add(splash.points);
 // Tires screeching and leaving marks on the road vehicles' hard turns and braking, not on the
-// Rhine (src/skids.js).
+// Rhine, brown on green (src/skids.js).
 const skids = createSkids(
   [police, ambulances, fireTrucks, motorcycles, quads, catCars, xrts, tanks, cargoBikes].flat(),
   world.ground,
   inRhine,
+  map.green,
 );
 scene.add(skids.mesh);
 // People and animals flee (src/people.js: dodge, createFlight; the girl on her bike, the cyclists

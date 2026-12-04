@@ -300,7 +300,7 @@ export function createXrts(places, boost, world) {
       [-0.2, 1.56],
       [-2.4, 1.46],
     ]);
-    // The side window, edged dark; the roof's black skid along the top.
+    // The side window, edged dark.
     fill(SMOKED, [
       [1.45, 1.68],
       [0.62, 2.14],
@@ -316,7 +316,6 @@ export function createXrts(places, boost, world) {
       [-0.75, 1.68],
       [1.45, 1.68],
     ]);
-    rect(SLASH, -0.6, 0.7, 2.22, 2.4);
     text("XRT", "#fff", -0.8, 1.1, 0.3, 0.75, "#c4161c");
     fill(BLUE, [
       [-1.45, 1.66],
@@ -364,7 +363,6 @@ export function createXrts(places, boost, world) {
       [-2.4, x * 1.6],
       [-2.4, x * 1.45],
     ]);
-    rect(SLASH, -0.6, 0.65, x * 0.85, x * 1.1); // the roof's skids
   }
   rect(SLASH, 2.1, 2.9, -0.32, 0.32); // the bonnet's air duct
   fill(SMOKED, [
@@ -411,6 +409,27 @@ export function createXrts(places, boost, world) {
   paint.anisotropy = 8; // sharp when seen at a slant
   const shellMaterial = new THREE.MeshLambertMaterial({ map: paint, flatShading: true });
 
+  // The cage's bar on side x, one piece: along the roof's edge from the windshield, then back to
+  // the wing; the bend rounded, the ends round.
+  const cageBar = (x) => {
+    const [front, bend, back] = [
+      [0.98, 2.29, 0.62],
+      [0.98, 2.34, -0.5],
+      [0.62, 2.4, -2.95],
+    ].map(([px, y, z]) => new THREE.Vector3(x * px, y, z));
+    const near = (to) => bend.clone().lerp(to, 0.3 / bend.distanceTo(to));
+    const curve = new THREE.CurvePath();
+    curve.add(new THREE.LineCurve3(front, near(front)));
+    curve.add(new THREE.QuadraticBezierCurve3(near(front), bend, near(back)));
+    curve.add(new THREE.LineCurve3(near(back), back));
+    return [
+      part(new THREE.TubeGeometry(curve, 24, 0.06, 6), BLACK, [0, 0, 0]),
+      ...[front, back].map((end) =>
+        part(new THREE.SphereGeometry(0.06, 6, 4), BLACK, end.toArray()),
+      ),
+    ];
+  };
+
   // The chassis and all on it.
   const chassis = mergeGeometries([
     box([1.3, 0.12, 6.2], BLACK, [0, 0.55, 0.2]),
@@ -420,7 +439,7 @@ export function createXrts(places, boost, world) {
     box([2.8, 0.24, 0.3], BLACK, [0, 0.62, 3.62]),
     part(new THREE.TorusGeometry(0.3, 0.05, 4, 12).scale(1.8, 1, 1), BLACK, [0, 0.95, 3.5]),
     box([1.6, 0.06, 1.0], DARK, [0, 0.5, 3.2], -0.25),
-    box([1.7, 0.12, 0.14], BLACK, [0, 1.75, -2.15]), // the back shock tower
+    box([1.9, 0.2, 0.2], BLACK, [0, 1.75, -2.65]), // the back shock tower
     rod([-0.68, 2.37, -2.3], [0.68, 2.37, -2.3], 0.05, BLACK), // the cage's crossbar
     rod([-0.6, 0.8, -4.2], [0.6, 0.8, -4.2], 0.04, METAL), // the wheelie bar's axle
     ...sides.flatMap((x) => [
@@ -429,12 +448,11 @@ export function createXrts(places, boost, world) {
       rod([x * 1.6, 0.62, 1.6], [x * 1.6, 0.62, -1.6], 0.07, BLACK),
       rod([x * 1.6, 0.62, 1.6], [x * 0.6, 0.58, 1.9], 0.05, BLACK),
       rod([x * 1.6, 0.62, -1.6], [x * 0.6, 0.58, -1.9], 0.05, BLACK),
-      // The wing's mount and brace, the cage from the roof to it, a skid on the roof.
+      // The wing's mount and brace, the cage's bar and its brace.
       rod([x * 0.45, 0.7, -2.7], [x * 0.55, 2.42, -3.15], 0.07, BLACK),
-      rod([x * 0.45, 1.75, -2.15], [x * 0.55, 2.2, -3.0], 0.05, BLACK),
-      rod([x * 0.9, 2.3, -0.45], [x * 0.62, 2.4, -2.95], 0.06, BLACK),
+      rod([x * 0.45, 1.75, -2.65], [x * 0.535, 2.16, -3.08], 0.05, BLACK),
+      ...cageBar(x),
       rod([x * 1.35, 1.5, -1.7], [x * 0.75, 2.36, -2.1], 0.05, BLACK),
-      box([0.12, 0.08, 1.2], BLACK, [x * 0.98, 2.31, 0.05]),
       // The wheelie bar and its wheel, a green nut on it.
       rod([x * 0.35, 0.6, -2.7], [x * 0.45, 0.8, -4.2], 0.06, BLACK),
       part(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 12).rotateZ(Math.PI / 2), TIRE, [
@@ -449,9 +467,9 @@ export function createXrts(places, boost, world) {
       ]),
     ]),
   ]);
-  // At each wheel, in the wheels' order (createOne), the A-arm, camber link, axle carrier, drive
-  // shaft and shock, about the axle carrier's middle, HUB units out (they swing about it as the
-  // body squats; their inner ends are REACH units nearer the middle).
+  // At each wheel, in the wheels' order (createOne), the A-arm, camber link, axle carrier and drive
+  // shaft, about the axle carrier's middle, HUB units out (they swing about it as the body squats
+  // and rolls; their inner ends are REACH units nearer the middle).
   const HUB = 1.86;
   const REACH = 1.31;
   const corners = [1, -1].flatMap((end) =>
@@ -463,10 +481,20 @@ export function createXrts(places, boost, world) {
         rod([x * 0.6, 1.2, z], [x * 1.85, 1.15, z], 0.04, BLACK),
         box([0.2, 0.6, 0.32], BLACK, [x * HUB, WHEEL, z]),
         rod([x * 0.3, WHEEL, z], [x * HUB, WHEEL, z], 0.045, METAL),
-        ...shock([x * 1.5, 0.75, z], [x * 0.75, end > 0 ? 1.45 : 1.75, z + end * 0.25]),
       ]).translate(-x * HUB, -WHEEL, -z);
     }),
   );
+  // A shock one unit long, up from its foot, stretched from its foot on each corner's A-arm (FEET,
+  // about the axle carrier) to its top on the body (TOPS).
+  const spring = mergeGeometries(shock([0, 0, 0], [0, 1, 0]));
+  const FEET = corners.map(
+    (_, k) => new THREE.Vector3((k % 2 ? 1 : -1) * (1.5 - HUB), 0.75 - WHEEL, 0),
+  );
+  const TOPS = corners.map((_, k) => {
+    const end = k < 2 ? 1 : -1;
+    return new THREE.Vector3((k % 2 ? 1 : -1) * 0.75, end > 0 ? 1.45 : 1.75, end * (AXLE + 0.25));
+  });
+  const UP = new THREE.Vector3(0, 1, 0);
 
   // A tire, its axis along x: two rows of dark gray blocks round it, staggered, to show it turn;
   // on its outer side (out: -1 or 1) the gunmetal wheel: a lighter beadlock ring with bolts, a ring
@@ -554,6 +582,12 @@ export function createXrts(places, boost, world) {
       model.add(corner);
       return corner;
     });
+    const shocks = corners.map(() => {
+      const piece = new THREE.Mesh(spring, material);
+      model.add(piece);
+      return piece;
+    });
+    const way = new THREE.Vector3(); // a shock's foot to its top
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
     const sounds = createCarSounds(WHEEL * SIZE);
@@ -611,11 +645,17 @@ export function createXrts(places, boost, world) {
         WHEEL * (1 - Math.cos(roll) * Math.cos(squat)),
         WHEEL * Math.cos(roll) * Math.sin(squat),
       );
+      body.updateMatrix();
       suspension.forEach((corner, k) => {
         const up =
           (k < 2 ? AXLE : -AXLE) * Math.sin(squat) +
           (k % 2 ? 1 : -1) * (HUB - REACH) * Math.sin(roll);
         corner.rotation.z = (k % 2 ? -1 : 1) * Math.asin(up / REACH);
+        corner.updateMatrix();
+        const foot = shocks[k].position.copy(FEET[k]).applyMatrix4(corner.matrix);
+        way.copy(TOPS[k]).applyMatrix4(body.matrix).sub(foot);
+        shocks[k].scale.y = way.length();
+        shocks[k].quaternion.setFromUnitVectors(UP, way.normalize());
       });
       const d = s.heading - seen;
       seen = input
@@ -651,6 +691,18 @@ export function createXrts(places, boost, world) {
 
     // Its skid marks (src/skids.js).
     const marks = [AXLE, -AXLE].map((z) => [z * SIZE, TRACK * SIZE, TREAD * SIZE]);
-    return { group, material, update, look, half: SPEC.half, width: SPEC.width, lights, marks };
+    return {
+      group,
+      material,
+      update,
+      look,
+      half: SPEC.half,
+      width: SPEC.width,
+      lights,
+      marks,
+      get aloft() {
+        return flip >= 0; // in a backflip
+      },
+    };
   }
 }
