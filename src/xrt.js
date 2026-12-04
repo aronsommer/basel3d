@@ -1,9 +1,10 @@
-// A Traxxas XRT race truck in green, life-size (six times the 1/6 scale model): a low green body
-// with blue and dark gray slashes and a thin light blue line, a grille and headlights in front,
-// smoked windows, XRT on the sides, a black wing over the open back with TRAXXAS on top and a 1 on
-// its side plates, a black cage from the roof to it; a black chassis, front bumper with its ring,
-// arms and nerf bars, green coil springs, a wheelie bar on two small wheels; tires with chunky
-// blocks on gunmetal beadlock wheels with round holes and green nuts. Driven as in src/drive.js,
+// A Traxxas XRT race truck in green, life-size (six times the 1/6 scale model): a tall green body
+// with a low long cab, dark below with gray slashes, a gray and a white sweep, a black hood scoop, a
+// grille with slim headlights in front, smoked windows, XRT on the sides, a
+// black wing over the open back with TRAXXAS on top and a 1 on its side plates, a black cage along
+// the roof to it; a black chassis, squared front bumper, arms and nerf bars, green coil
+// springs, a wheelie bar on two small wheels; tires with chevron blocks on gunmetal beadlock wheels
+// with round holes and green nuts. Driven as in src/drive.js,
 // the front wheels steering, the body rolling out of turns and squatting on its springs as it
 // speeds up, the front rising then, at most until the wheelie bar is down; Space or the Flip button
 // makes a backflip.
@@ -22,9 +23,9 @@ const TREAD = 1.02; // the tires' width
 const TRACK = 2.465; // from the middle to a wheel's middle
 const AXLE = 2.4; // from the middle to either axle
 const RIM = 0.55; // the wheels' radius
-const LUGS = 18; // tread blocks around a tire in each of its two rows
-// Radians a wheel is shown turning per frame at most: turning faster, its tread blocks (10° apart,
-// the rows staggered) would seem to stand or turn back, as wheels in films.
+const LUGS = 24; // rows of tread blocks round a tire
+// Radians a wheel is shown turning per frame at most: turning faster, its rows of tread blocks (15°
+// apart) would seem to stand or turn back, as wheels in films.
 const SPIN = 0.08;
 const ROLL = 0.1; // radians the body rolls out of a turn at most, steering fully at speed, on its springs
 const FIRM = 8; // meters per second below which it rolls less, the slower the less
@@ -103,7 +104,8 @@ export function lettering(brush, words, color, size, length, edge) {
 // (src/drive.js).
 export function createXrts(places, boost, world) {
   const GREEN = "#46cf2b";
-  const BLUE = "#1f4fe0";
+  const GRAY = "#8d939b";
+  const WHITE = "#e8ecef";
   const SLASH = "#26292e";
   const SMOKED = "#121820";
   const PLATE = "#141518";
@@ -153,15 +155,15 @@ export function createXrts(places, boost, world) {
     part(
       profile(
         [
-          [3.35, 0.8],
-          [3.45, 1.3],
-          [3.25, 1.45],
-          [1.9, 1.55],
-          [-1.4, 1.55],
-          [-2.3, 1.42],
-          [-2.35, 0.8],
+          [3.25, 0.75],
+          [3.35, 1.25],
+          [3.22, 1.72],
+          [1.6, 1.9],
+          [-1.0, 1.88],
+          [-2.3, 1.7],
+          [-2.35, 0.75],
         ],
-        2.9,
+        2.6,
       ),
       0xffffff,
       [0, 0, 0],
@@ -169,13 +171,14 @@ export function createXrts(places, boost, world) {
     part(
       profile(
         [
-          [2.0, 1.5],
-          [0.62, 2.25],
-          [-0.5, 2.3],
-          [-1.15, 1.95],
-          [-1.6, 1.5],
+          [1.6, 1.82],
+          [0.73, 2.4],
+          [-0.47, 2.42],
+          [-1.0, 2.17],
+          [-1.7, 1.95],
+          [-1.7, 1.7],
         ],
-        2.1,
+        1.8,
       ),
       0xffffff,
       [0, 0, 0],
@@ -256,74 +259,60 @@ export function createXrts(places, boost, world) {
   };
   for (band of [0, 1]) {
     rect(GREEN, Z0, Z1, 0, HIGH);
-    // Dark gray low along the side, a blue sweep over it, slashes leaning back, a light blue line.
+    // Dark below, rising to the back; in it three gray slashes leaning back up to its edge, a
+    // gray and a white sweep from end to end.
     fill(SLASH, [
-      [Z1, 0.75],
-      [Z1, 1.05],
-      [2.2, 1.08],
-      [0.4, 1.22],
-      [-1.2, 1.3],
-      [-2.4, 1.25],
-      [-2.4, 0.75],
+      [Z1, 0.6],
+      [Z1, 1.42],
+      [0.8, 1.6],
+      [-2.4, 1.85],
+      [-2.4, 0.6],
     ]);
-    fill(BLUE, [
-      [3.5, 1.12],
-      [3.0, 1.3],
-      [1.5, 1.52],
-      [0, 1.7],
-      [-1.5, 1.62],
-      [-2.4, 1.5],
-      [-2.4, 1.36],
-      [-1.3, 1.42],
-      [0.2, 1.44],
-      [1.6, 1.3],
-      [3.2, 1.12],
-    ]);
-    for (let k = 0; k < 4; k++) {
-      const z = 1.2 - 0.55 * k;
-      fill(SLASH, [
-        [z, 1.2],
-        [z + 0.16, 1.2],
-        [z - 0.32, 1.85],
-        [z - 0.48, 1.85],
-      ]);
-      fill(BLUE, [
-        [z + 0.22, 1.2],
-        [z + 0.28, 1.2],
-        [z - 0.2, 1.85],
-        [z - 0.26, 1.85],
+    brush.save();
+    brush.clip(); // to the dark, fill's path
+    for (let k = 0; k < 3; k++) {
+      const z = 1.0 - 0.5 * k;
+      fill(GRAY, [
+        [z, 0.85],
+        [z + 0.14, 0.85],
+        [z - 0.82, 2.0],
+        [z - 0.96, 2.0],
       ]);
     }
-    line("#9fd8ff", 0.03, [
-      [3.4, 1.18],
-      [1.5, 1.4],
-      [-0.2, 1.56],
-      [-2.4, 1.46],
+    brush.restore();
+    line(GRAY, 0.08, [
+      [Z1, 0.93],
+      [0.2, 1.3],
+      [-2.4, 1.64],
+    ]);
+    const white = [
+      [Z1, 0.8],
+      [0, 1.18],
+      [-2.4, 1.44],
+    ];
+    line(WHITE, 0.035, white);
+    // The back deck's gray stripe (band 2) down the cab's side, where it crosses it.
+    fill(GRAY, [
+      [-1.306, 1.84],
+      [-1.306, 2.2],
+      [-1.54, 2.2],
+      [-1.54, 1.805],
     ]);
     // The side window, edged dark.
-    fill(SMOKED, [
-      [1.45, 1.68],
-      [0.62, 2.14],
-      [-0.45, 2.2],
-      [-0.95, 1.93],
-      [-0.75, 1.68],
-    ]);
-    line(SLASH, 0.06, [
-      [1.45, 1.68],
-      [0.62, 2.14],
-      [-0.45, 2.2],
-      [-0.95, 1.93],
-      [-0.75, 1.68],
-      [1.45, 1.68],
-    ]);
-    text("XRT", "#fff", -0.8, 1.1, 0.3, 0.75, "#c4161c");
-    fill(BLUE, [
-      [-1.45, 1.66],
-      [-2.35, 1.58],
-      [-2.35, 1.42],
-      [-1.45, 1.5],
-    ]);
-    text("TRAXXAS", "#fff", -1.9, 1.54, 0.11, 0.7);
+    const pane = [
+      [1.3, 1.97],
+      [0.75, 2.33],
+      [-0.45, 2.36],
+      [-0.95, 2.12],
+      [-1.1, 1.97],
+    ];
+    fill(SMOKED, pane);
+    line(SLASH, 0.04, [...pane, pane[0]]);
+    // XRT on the white sweep, along it.
+    const [from, to] = white.slice(1).map(([z, y]) => pixel(band, z, y));
+    const slope = Math.atan((to[1] - from[1]) / (to[0] - from[0]));
+    const [cos, sin] = [Math.cos(slope), Math.sin(slope)];
+    text("XRT", "#d71920", -0.6, 1.245, 0.34, 1.0, "#fff", [cos, sin, -sin, cos]);
     // The wing's side plate, its number 1 in a white frame.
     rect(PLATE, -4, -2.7, 1.6, 2.65);
     line("#fff", 0.04, [
@@ -338,18 +327,12 @@ export function createXrts(places, boost, world) {
   band = 2;
   rect(GREEN, Z0, Z1, -SPAN, SPAN);
   for (const x of sides) {
-    // On the bonnet blue and dark gray stripes, on the back deck dark gray and blue ones.
-    fill(BLUE, [
-      [3.5, x * 0.35],
-      [3.5, x * 0.6],
-      [1.9, x * 1.25],
-      [1.9, x * 1.0],
-    ]);
+    // On the hood dark stripes beside the scoop, on the back deck dark and gray ones.
     fill(SLASH, [
-      [3.5, x * 1.0],
-      [3.5, x * 1.5],
-      [1.9, x * 1.5],
-      [1.9, x * 1.32],
+      [3.25, x * 0.62],
+      [3.25, x * 0.8],
+      [1.6, x * 0.98],
+      [1.6, x * 0.8],
     ]);
     fill(SLASH, [
       [-1.15, x * 0.2],
@@ -357,53 +340,56 @@ export function createXrts(places, boost, world) {
       [-2.4, x * 1.4],
       [-2.4, x * 1.0],
     ]);
-    fill(BLUE, [
+    fill(GRAY, [
       [-1.15, x * 0.65],
       [-1.15, x * 0.8],
       [-2.4, x * 1.6],
       [-2.4, x * 1.45],
     ]);
   }
-  rect(SLASH, 2.1, 2.9, -0.32, 0.32); // the bonnet's air duct
   fill(SMOKED, [
-    [1.95, -1.0],
-    [1.95, 1.0],
-    [0.65, 0.95],
-    [0.65, -0.95],
+    [1.55, -0.8],
+    [1.55, 0.8],
+    [0.77, 0.82],
+    [0.77, -0.82],
   ]); // the windscreen
-  rect(BLUE, 0.62, -0.5, -0.18, 0.18);
-  rect(SMOKED, -1.15, -0.5, -0.9, 0.9); // the back window
+  rect(SLASH, 0.73, -0.47, -0.9, 0.9); // the roof, a green stripe on it
+  rect(GREEN, 0.73, -0.47, -0.15, 0.15);
+  rect(SMOKED, -0.95, -0.52, -0.75, 0.75); // the back window
   rect(SLASH, -2.45, -2.25, -SPAN, SPAN); // the tail
   rect(PLATE, Z0, -2.7, -SPAN, SPAN); // the wing
   // TRAXXAS on it, read from the cab: its right to +x, its foot to the front.
   text("TRAXXAS", "#fff", -3.35, 0, 0.5, 2.7, null, [0, -1, -1, 0]);
-  // The front: two dark grilles, ribbed, the green bar between them, dark corners with the
-  // headlights over them; the wing above.
+  // The front, green: a black grille between the headlights, dark corners below, a little silver
+  // under the headlights; the wing above and outside.
   band = 3;
   rect(GREEN, -SPAN, SPAN, 0, HIGH);
-  rect(SLASH, -0.58, 0.58, 1.12, 1.28);
-  rect(SLASH, -0.95, 0.95, 0.82, 1.0);
-  for (let y = 0.85; y < 1.27; y += 0.04)
-    if (y < 1 || y > 1.12)
-      line("#3a3e45", 0.012, [
-        [-0.93, y],
-        [0.93, y],
-      ]);
+  rect(SLASH, -0.64, 0.64, 1.25, 1.62);
   for (const x of sides) {
     fill(SLASH, [
-      [x * 1.0, 0.8],
-      [x * 1.45, 0.8],
-      [x * 1.45, 1.3],
-      [x * 1.15, 1.3],
+      [x * 0.85, 0.75],
+      [x * 1.3, 0.75],
+      [x * 1.3, 1.44],
+      [x * 0.93, 1.44],
     ]);
-    fill("#e9eef2", [
-      [x * 0.62, 1.17],
-      [x * 1.12, 1.2],
-      [x * 1.2, 1.28],
-      [x * 0.66, 1.26],
-    ]);
+    // A headlight from the grille sweeping up out to the edge, wider there, the silver under it
+    // up to its lower edge.
+    const under = [
+      [0.64, 1.56],
+      [0.8, 1.58],
+      [0.95, 1.6],
+      [1.18, 1.63],
+      [1.3, 1.66],
+    ];
+    const side = (points) => points.map(([a, y]) => [x * a, y]);
+    fill(GRAY, side([[0.93, 1.44], [1.3, 1.44], ...under.slice(2).reverse(), [0.88, 1.6]]));
+    fill(
+      "#e9eef2",
+      side([...under, [1.3, 1.73], [1.15, 1.7], [0.92, 1.67], [0.78, 1.645], [0.64, 1.62]]),
+    );
+    rect(PLATE, x * 1.4, x * SPAN, 0, HIGH);
   }
-  rect(PLATE, -SPAN, SPAN, 1.6, HIGH);
+  rect(PLATE, -SPAN, SPAN, 2.2, HIGH);
   const paint = new THREE.CanvasTexture(canvas);
   paint.colorSpace = THREE.SRGBColorSpace;
   paint.anisotropy = 8; // sharp when seen at a slant
@@ -413,8 +399,8 @@ export function createXrts(places, boost, world) {
   // the wing; the bend rounded, the ends round.
   const cageBar = (x) => {
     const [front, bend, back] = [
-      [0.98, 2.29, 0.62],
-      [0.98, 2.34, -0.5],
+      [0.84, 2.44, 0.7],
+      [0.84, 2.44, -0.5],
       [0.62, 2.4, -2.95],
     ].map(([px, y, z]) => new THREE.Vector3(x * px, y, z));
     const near = (to) => bend.clone().lerp(to, 0.3 / bend.distanceTo(to));
@@ -433,17 +419,19 @@ export function createXrts(places, boost, world) {
   // The chassis and all on it.
   const chassis = mergeGeometries([
     box([1.3, 0.12, 6.2], BLACK, [0, 0.55, 0.2]),
-    box([2.7, 0.22, 4.9], BLACK, [0, 0.71, 0.85]), // under the body
+    box([2.6, 0.22, 4.9], BLACK, [0, 0.71, 0.85]), // under the body
     ...[-1, 1].map((end) => box([0.7, 0.45, 0.55], DARK, [0, 0.9, end * AXLE])), // differentials
-    // The front bumper, its ring, uprights and skid plate.
-    box([2.8, 0.24, 0.3], BLACK, [0, 0.62, 3.62]),
-    part(new THREE.TorusGeometry(0.3, 0.05, 4, 12).scale(1.8, 1, 1), BLACK, [0, 0.95, 3.5]),
+    // The front bumper, the block under it and the skid plate.
+    box([1.7, 0.36, 0.3], BLACK, [0, 0.91, 3.45]),
+    box([0.72, 0.25, 0.22], BLACK, [0, 0.62, 3.42]),
     box([1.6, 0.06, 1.0], DARK, [0, 0.5, 3.2], -0.25),
     box([1.9, 0.2, 0.2], BLACK, [0, 1.75, -2.65]), // the back shock tower
-    rod([-0.68, 2.37, -2.3], [0.68, 2.37, -2.3], 0.05, BLACK), // the cage's crossbar
+    // The hood scoop, along the hood's slope, its two openings in front.
+    box([1.0, 0.14, 1.1], DARK, [0, 1.87, 2.45], 0.11),
+    ...sides.map((x) => box([0.36, 0.08, 0.02], 0x0b0c0d, [x * 0.24, 1.81, 3.0])),
+    rod([-0.68, 2.41, -2.3], [0.68, 2.41, -2.3], 0.05, BLACK), // the cage's crossbar
     rod([-0.6, 0.8, -4.2], [0.6, 0.8, -4.2], 0.04, METAL), // the wheelie bar's axle
     ...sides.flatMap((x) => [
-      rod([x * 0.5, 0.7, 3.55], [x * 0.35, 1.15, 3.0], 0.05, BLACK), // bumper upright
       // A nerf bar.
       rod([x * 1.6, 0.62, 1.6], [x * 1.6, 0.62, -1.6], 0.07, BLACK),
       rod([x * 1.6, 0.62, 1.6], [x * 0.6, 0.58, 1.9], 0.05, BLACK),
@@ -452,7 +440,7 @@ export function createXrts(places, boost, world) {
       rod([x * 0.45, 0.7, -2.7], [x * 0.55, 2.42, -3.15], 0.07, BLACK),
       rod([x * 0.45, 1.75, -2.65], [x * 0.535, 2.16, -3.08], 0.05, BLACK),
       ...cageBar(x),
-      rod([x * 1.35, 1.5, -1.7], [x * 0.75, 2.36, -2.1], 0.05, BLACK),
+      rod([x * 1.1, 1.72, -1.75], [x * 0.7, 2.41, -2.1], 0.05, BLACK),
       // The wheelie bar and its wheel, a green nut on it.
       rod([x * 0.35, 0.6, -2.7], [x * 0.45, 0.8, -4.2], 0.06, BLACK),
       part(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 12).rotateZ(Math.PI / 2), TIRE, [
@@ -496,7 +484,8 @@ export function createXrts(places, boost, world) {
   });
   const UP = new THREE.Vector3(0, 1, 0);
 
-  // A tire, its axis along x: two rows of dark gray blocks round it, staggered, to show it turn;
+  // A tire, its axis along x: rows of dark gray blocks round it to show it turn, each a V of a wide
+  // block in the middle and three on either side;
   // on its outer side (out: -1 or 1) the gunmetal wheel: a lighter beadlock ring with bolts, a ring
   // of round holes, the hub with its bolts, the green nut; on its inner side the wheel's dark back
   // in the beadlock ring with its bolts.
@@ -522,14 +511,23 @@ export function createXrts(places, boost, world) {
         TIRE,
         [0, 0, 0],
       ),
-      ...sides.flatMap((row) =>
+      // [across, width, a share of a row on]: a wide block in the middle, three on either side,
+      // each further on toward the middle, so a row's blocks make a V.
+      ...[
+        [0, 0.24, 0.6],
+        ...sides.flatMap((side) => [
+          [side * 0.21, 0.1, 0.4],
+          [side * 0.33, 0.1, 0.2],
+          [side * 0.45, 0.1, 0],
+        ]),
+      ].flatMap(([across, width, on]) =>
         Array.from({ length: LUGS }, (_, k) =>
           part(
-            new THREE.BoxGeometry(TREAD * 0.44, 0.1, 0.24)
+            new THREE.BoxGeometry(width, 0.1, 0.18)
               .translate(0, WHEEL - 0.05, 0)
-              .rotateX(((k + (row > 0 ? 0.5 : 0)) * 2 * Math.PI) / LUGS),
+              .rotateX(((k + on) * 2 * Math.PI) / LUGS),
             0x4a4e54,
-            [row * TREAD * 0.25, 0, 0],
+            [across, 0, 0],
           ),
         ),
       ),
@@ -550,7 +548,7 @@ export function createXrts(places, boost, world) {
     ]),
   );
   // Only their glow and beam, the headlights being painted.
-  const lamps = createLamps(sides.map((x) => [HEAD, [0.5, 0.1, 0.1], [x * 0.92, 1.23, 3.4]]));
+  const lamps = createLamps(sides.map((x) => [HEAD, [0.64, 0.08, 0.1], [x * 0.98, 1.65, 3.26]]));
   return places.map(createOne);
 
   function createOne(place) {
