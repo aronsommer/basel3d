@@ -1,13 +1,12 @@
-// A Traxxas XRT race truck in green, life-size (six times the 1/6 scale model): a tall green body
+// A Traxxas XRT race truck in green, as small as the real one (798 mm long): a tall green body
 // with a low long cab, dark below with gray slashes, a gray and a white sweep, a black hood scoop, a
-// grille with slim headlights in front, smoked windows, XRT on the sides, a
-// black wing over the open back with TRAXXAS on top and a 1 on its side plates, a black cage along
-// the roof to it; a black chassis, squared front bumper, arms and nerf bars, green coil
-// springs, a wheelie bar on two small wheels; tires with chevron blocks on gunmetal beadlock wheels
-// with round holes and green nuts. Driven as in src/drive.js,
-// the front wheels steering, the body rolling out of turns and squatting on its springs as it
-// speeds up, the front rising then, at most until the wheelie bar is down; Space or the Flip button
-// makes a backflip.
+// grille with slim headlights in front, smoked windows, XRT on the sides, a black wing over the
+// open back with TRAXXAS on top and a 1 on its side plates, a black cage along the roof to it; a
+// black chassis, squared front bumper, arms and nerf bars, green coil springs, a wheelie bar on two
+// small wheels; tires with chevron blocks on gunmetal beadlock wheels with round holes and green
+// nuts. Driven as in src/drive.js, the front wheels steering, the body rolling out of turns and
+// squatting on its springs as it speeds up, the front rising then, at most until the wheelie bar is
+// down; Space or the Flip button makes a backflip.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { TIRE, part, profile } from "./parts.js";
@@ -17,7 +16,7 @@ import { HEAD, createLamps } from "./lamps.js";
 
 // Built in units of 100 mm of the model (Traxxas: 798 × 595 × 258 mm, wheelbase 480 mm, ground
 // clearance 49 mm, tires 188 × 102 mm), drawn SIZE meters a unit.
-const SIZE = 0.6;
+const SIZE = 0.1;
 const WHEEL = 0.94; // radius
 const TREAD = 1.02; // the tires' width
 const TRACK = 2.465; // from the middle to a wheel's middle
@@ -40,14 +39,14 @@ const WHEELIE_UNTIL = 18;
 const SQUAT = 0.07;
 const STIFF = 120;
 const DAMP = 10;
-// A backflip: FLIP seconds, HOP meters up at most, turning about the point PIVOT units up.
+// A backflip: FLIP seconds, HOP units up at most, turning about the point PIVOT units up.
 const FLIP = 0.75;
-const HOP = 2.5;
+const HOP = 4.2;
 const PIVOT = 1.2;
-// Riding, the camera at EYE, looking at AHEAD (meters in the truck's frame), turned by its heading
-// eased at FOLLOW a second, so quick steering does not swing it.
-const EYE = [0, 3.6, -10.5];
-const AHEAD = [0, 1.2, 8.5];
+// Riding, the camera at EYE, looking at AHEAD (units in the truck's frame), turned by its heading
+// eased at FOLLOW a second, so quick steering does not swing it: about as one walking behind it.
+const EYE = [0, 16, -38];
+const AHEAD = [0, 2, 20];
 const FOLLOW = 5;
 const SPEC = {
   max: 36,
@@ -55,8 +54,8 @@ const SPEC = {
   accelerate: 24,
   brake: 60,
   roll: 6,
-  steer: 0.8,
-  grip: 250,
+  steer: 0.5,
+  grip: 60,
   spin: 0,
   react: 12,
   axles: 2 * AXLE * SIZE,
@@ -555,7 +554,7 @@ export function createXrts(places, boost, world) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     // group follows the ground (and the camera it), model rolls and rises in it.
     const group = new THREE.Group();
-    group.rotation.order = "YXZ"; // heading first, then pitch
+    group.rotation.order = "YXZ"; // heading first, then pitch, then tilt
     const model = new THREE.Group();
     model.scale.setScalar(SIZE);
     const body = new THREE.Group(); // on the wheels' springs
@@ -588,7 +587,7 @@ export function createXrts(places, boost, world) {
     const way = new THREE.Vector3(); // a shock's foot to its top
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
-    const sounds = createCarSounds(WHEEL * SIZE);
+    const sounds = createCarSounds(0.28); // as of wheels larger than its, lower and softer
     let lift = 0; // radians the front is up
     let squat = 0; // radians the body is nose up on its springs
     let swing = 0; // radians a second it turns so
@@ -600,6 +599,7 @@ export function createXrts(places, boost, world) {
     let fired = false; // input.fire at the last frame
     let seen = s.heading; // the camera's heading
     const ahead = new THREE.Vector3();
+    let [pitch, tilt] = [0, 0]; // radians it lies nose down and with its +x side up
 
     // Driven by input (createDriving), else in its place, level; each press of input.fire (Space or
     // the Flip button) starts a backflip.
@@ -633,7 +633,8 @@ export function createXrts(places, boost, world) {
         const c = PIVOT * SIZE;
         lift = squat = swing = 0;
         model.rotation.x = -turn;
-        model.position.set(0, c - c * Math.cos(turn) + 4 * HOP * t * (1 - t), c * Math.sin(turn));
+        const hop = 4 * HOP * SIZE * t * (1 - t);
+        model.position.set(0, c - c * Math.cos(turn) + hop, c * Math.sin(turn));
       }
       // Turned nose up and rolled about its middle at the axles' height; each corner swings about
       // its axle carrier so its inner end follows the body there.
@@ -659,8 +660,29 @@ export function createXrts(places, boost, world) {
       seen = input
         ? seen + Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * FOLLOW)
         : s.heading;
-      group.position.set(s.x, s.y, s.z);
-      group.rotation.set(s.pitch, s.heading, 0);
+      // On the ground, on its four wheels' ground: as high as they are on average, tilted as they
+      // lie; in the air, as high as s says, lying as it last did.
+      let y = s.y;
+      if (!s.fall) {
+        const [fx, fz] = [Math.sin(s.heading), Math.cos(s.heading)];
+        const [fl, fr, bl, br] = [
+          [AXLE, TRACK],
+          [AXLE, -TRACK],
+          [-AXLE, TRACK],
+          [-AXLE, -TRACK],
+        ].map(([along, side]) =>
+          world.ground(
+            s.x + (fx * along + fz * side) * SIZE,
+            s.z + (fz * along - fx * side) * SIZE,
+            s.y,
+          ),
+        );
+        y = (fl + fr + bl + br) / 4;
+        pitch = Math.atan2(bl + br - fl - fr, 4 * AXLE * SIZE);
+        tilt = Math.atan2(fl + bl - fr - br, 4 * TRACK * SIZE);
+      }
+      group.position.set(s.x, y, s.z);
+      group.rotation.set(pitch, s.heading, tilt);
       group.scale.setScalar(boost(group.position));
       wheels.forEach((wheel, k) => {
         wheel.rotation.x += THREE.MathUtils.clamp(
@@ -668,7 +690,7 @@ export function createXrts(places, boost, world) {
           -SPIN,
           SPIN,
         );
-        if (k < 2) wheel.rotation.y = s.steer;
+        if (k < 2) wheel.rotation.y = s.turn * SPEC.steer; // fully, as a servo turns them
       });
       rolled = s.rolled;
       sounds(dt, s, input, group, wheels);
@@ -681,7 +703,7 @@ export function createXrts(places, boost, world) {
       const at = ([x, y, z], out) =>
         out
           .set(x * cos + z * sin, y, z * cos - x * sin)
-          .multiplyScalar(k)
+          .multiplyScalar(k * SIZE)
           .add(group.position);
       at(EYE, view.position);
       view.lookAt(at(AHEAD, ahead));
@@ -698,6 +720,7 @@ export function createXrts(places, boost, world) {
       width: SPEC.width,
       lights,
       marks,
+      turf: true, // too small to mark the road
       get aloft() {
         return flip >= 0; // in a backflip
       },

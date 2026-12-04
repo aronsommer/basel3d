@@ -6,7 +6,7 @@ import { daylight } from "./daylight.js";
 import { Packed } from "./pack.js";
 
 const STEP = 2; // meters between a strip's points at most, so it follows the ground's grid
-const LIFT = 0.04; // meters above the ground
+const LIFT = 0.01; // meters above the ground, low under small wheels
 // Per kind (tram, railway): meters from a track's middle to a rail's and to the strip's edge.
 const GAUGE = [0.5, 0.7175];
 const EDGE = [0.75, 0.95];
@@ -104,8 +104,8 @@ export function createRails(buffer, { x0, z0, chunk, columns, rows }, ground, de
     depthWrite: false,
     side: THREE.DoubleSide,
     polygonOffset: true, // in front of the ground it lies on
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
     uniforms: { daylight },
     vertexShader: /* glsl */ `
       attribute vec2 track;

@@ -21,9 +21,9 @@ const SHADES = [0x161616, 0x3d2f1f].map((hex) => {
 // vehicles: as for createSplash (src/splash.js), with marks in place of wheels if given, each
 // [meters ahead of its middle, out to either side (0: one in the middle), tire width], in marksIn
 // if given (an object whose world matrix is current after its update), else in its group;
-// a vehicle's aloft: whether it is off the ground though its group is not; ground(x, z, y): the
-// height under a point; onWater(x, z, y): whether it is on water, where none skids; green(x, z): a
-// promise whether the map is green at a point.
+// a vehicle's aloft: whether it is off the ground though its group is not, turf: whether it skids
+// only on green (tearing it); ground(x, z, y): the height under a point; onWater(x, z, y): whether
+// it is on water, where none skids; green(x, z): a promise whether the map is green at a point.
 export function createSkids(vehicles, ground, onWater, green) {
   const corners = new Float32Array(18 * MARKS); // two triangles each
   const colors = new Uint8Array(18 * MARKS);
@@ -93,7 +93,7 @@ export function createSkids(vehicles, ground, onWater, green) {
     update(dt) {
       if (!dt) return;
       let skidding = false;
-      vehicles.forEach(({ group, marksIn, aloft }, v) => {
+      vehicles.forEach(({ group, marksIn, aloft, turf }, v) => {
         const { position: p, rotation, scale } = group;
         const w = was[v];
         const ask = asked[v];
@@ -113,6 +113,7 @@ export function createSkids(vehicles, ground, onWater, green) {
           (Math.abs((speed * turn) / dt) > SIDE || slowing > BRAKE) &&
           ground(p.x, p.z, p.y) > p.y - 0.2 && // on the ground
           !aloft &&
+          (!turf || onGreen[v]) &&
           !onWater(p.x, p.z, p.y);
         slip[v] = hard ? Math.max(0, slip[v] - dt) : DELAY;
         const on = slip[v] === 0;

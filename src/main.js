@@ -2149,25 +2149,27 @@ function nearer(dt) {
   return eyeScale.set(1, 1, 1).lerp(NEAR_EYE, nearing);
 }
 // Water splashing round the wheels of the road vehicles, dinos, unicorns and cargo bikes on the
-// Rhine (src/splash.js).
-const splash = createSplash(
-  [
-    police,
-    ambulances,
-    fireTrucks,
-    motorcycles,
-    quads,
-    catCars,
-    xrts,
-    tanks,
-    dinos,
-    unicorns,
-    cargoBikes,
-  ].flat(),
-  inRhine,
-  WATER,
-);
-scene.add(splash.points);
+// Rhine (src/splash.js); the small XRT's a sixth as big.
+const splashes = [
+  createSplash(
+    [
+      police,
+      ambulances,
+      fireTrucks,
+      motorcycles,
+      quads,
+      catCars,
+      tanks,
+      dinos,
+      unicorns,
+      cargoBikes,
+    ].flat(),
+    inRhine,
+    WATER,
+  ),
+  createSplash(xrts, inRhine, WATER, 1 / 6),
+];
+scene.add(...splashes.map(({ points }) => points));
 // Tires screeching and leaving marks on the road vehicles' hard turns and braking, not on the
 // Rhine, brown on green (src/skids.js).
 const skids = createSkids(
@@ -4097,7 +4099,7 @@ renderer.setAnimationLoop((time) => {
   if (riding?.ride === footRide) onFoot.step(dt, steering());
   drive(dt, oneself());
   flee(dt);
-  splash.update(dt);
+  for (const splash of splashes) splash.update(dt);
   skids.update(dt);
   for (const clique of cliques) clique.carry();
   if (riding?.ride.away?.(riding.vehicle)) getOff();

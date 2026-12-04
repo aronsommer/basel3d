@@ -23,8 +23,10 @@ export const wheelsOf = ({ half, width, wheels }) =>
 
 // vehicles: [{ group, half, width, wheels? }] (wheelsOf), their groups scaled as seen (all the same
 // in x, y, z); onWater(x, z, y): whether one at x, y, z drives on the water; level: the water's
-// scene y.
-export function createSplash(vehicles, onWater, level) {
+// scene y; scale: for small ones, the drops and their scatter that many times as big, so far up
+// and out (their speeds up and out by its square root).
+export function createSplash(vehicles, onWater, level, scale = 1) {
+  const fling = Math.sqrt(scale);
   const surface = Math.fround(level); // as stored in drops, so one left there counts as in the air
   const drops = new Float32Array(3 * DROPS).fill(-1e4); // in the air: those at surface or above
   const velocities = new Float32Array(3 * DROPS);
@@ -32,7 +34,7 @@ export function createSplash(vehicles, onWater, level) {
     new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(drops, 3)),
     new THREE.PointsMaterial({
       color: 0xd8ecff, // as the fire truck's water (src/firetruck.js)
-      size: 0.15, // meters
+      size: 0.15 * scale, // meters
       transparent: true,
       opacity: 0.8,
       depthWrite: false,
@@ -63,14 +65,16 @@ export function createSplash(vehicles, onWater, level) {
               const i = 3 * next;
               next = (next + 1) % DROPS;
               const [ox, oz] = [side * fz, -side * fx]; // out of its side
-              const [sx, sz] = [between([-SCATTER, SCATTER]), between([-SCATTER, SCATTER])];
+              const spread = SCATTER * scale;
+              const [sx, sz] = [between([-spread, spread]), between([-spread, spread])];
               drops.set(
                 [p.x + fx * along + ox * across + sx, surface, p.z + fz * along + oz * across + sz],
                 i,
               );
-              const [on, out] = [between(LEAVE.carry) * speed, between(LEAVE.out)];
+              const [on, out] = [between(LEAVE.carry) * speed, between(LEAVE.out) * fling];
               velocities[i] = fx * on + ox * out;
-              velocities[i + 1] = (LEAVE.least + LEAVE.fast * Math.abs(speed)) * between(LEAVE.up);
+              velocities[i + 1] =
+                (LEAVE.least + LEAVE.fast * Math.abs(speed)) * between(LEAVE.up) * fling;
               velocities[i + 2] = fz * on + oz * out;
               flying = true;
             }
