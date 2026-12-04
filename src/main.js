@@ -948,14 +948,13 @@ const ufos = build("ufo", { boost, roof }).vehicles;
 scene.add(...ufos.flatMap(({ shots }) => shots)); // in the scene, not moved with it
 // The passage's ground, drawn like its terrain tile (its map, also when changed, and water) but
 // not cut, and its wall.
-scene.add(
-  ...passage.meshes(
-    terrainInfo,
-    (name) => terrain.getObjectByName(name).material,
-    (shader) => addWater(shader, { value: false }),
-    materials.bridge.color,
-  ),
+const passageMeshes = passage.meshes(
+  terrainInfo,
+  (name) => terrain.getObjectByName(name).material,
+  (shader) => addWater(shader, { value: false }),
+  materials.bridge.color,
 );
+scene.add(...passageMeshes);
 // The map's rails (src/rails.js), on the ground and on the decks, but those of destroyed bridges.
 function addRails() {
   rails = createRails(tracks, terrainInfo, terrainAt, (x, z) =>
@@ -3719,8 +3718,9 @@ const drawFrame = createDev(
   render,
   [
     ["Sky", () => [sky]],
-    // On the street map its ground is the terrain and its dots the trees.
-    ["Terrain", () => [terrain, ...(streetMap ? [streetMap] : [])]],
+    // With the passage, which fills its hole; on the street map its ground is the terrain and its
+    // dots the trees.
+    ["Terrain", () => [terrain, ...passageMeshes, ...(streetMap ? [streetMap] : [])]],
     ["Buildings", () => [buildings.scene, bridges.scene]],
     ["Trees", () => [...tree.meshes, ...(treeDots ? [treeDots] : [])]],
     // All other 3D models in the scene now, but the lights; not what the menu shows over it.
@@ -3734,6 +3734,7 @@ const drawFrame = createDev(
               buildings.scene,
               bridges.scene,
               terrain,
+              ...passageMeshes,
               sky,
               ...tree.meshes,
               streetMap,
