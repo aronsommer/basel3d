@@ -975,7 +975,6 @@ const world = {
   },
   blocked: (from, to) => structures.wall(from, to),
   intoArea,
-  hides,
 };
 // The places ({ x, z, heading: radians from south towards east }) on the bridge or ground there.
 const parked = (places) =>
@@ -2120,6 +2119,23 @@ const drives = [
   if (vehicles[0]?.lights) ride.beam = (v, from, way) => vehicles[v].lights.beam(from, way);
   return [vehicles, ride];
 });
+// Of those seen from behind: while the terrain, a building or a bridge hides the one ridden from
+// its eye, the eye eases NEAR_EASE times a second to NEAR_EYE times its x, y, z (lower and closer),
+// till NEAR_HOLD seconds after; not while stopped.
+const behind = new Set(drives.filter(([vehicles]) => !vehicles[0]?.look).map(([, ride]) => ride));
+const NEAR_EYE = new THREE.Vector3(1, 0.45, 0.75);
+const [NEAR_HOLD, NEAR_EASE] = [1, 6];
+const [sightEye, sightAt, eyeScale] = [...Array(3)].map(() => new THREE.Vector3());
+let [nearing, nearHold] = [0, 0];
+// The eye's scale for the one ridden, dt seconds on; undefined if not seen from behind.
+function nearer(dt) {
+  const { ride, vehicle } = riding;
+  if (!behind.has(ride)) return;
+  ride.sight(vehicle, sightEye, sightAt);
+  nearHold = !stopped && hides(sightEye, sightAt) ? NEAR_HOLD : Math.max(0, nearHold - dt);
+  nearing += ((nearHold > 0 ? 1 : 0) - nearing) * Math.min(1, NEAR_EASE * dt);
+  return eyeScale.set(1, 1, 1).lerp(NEAR_EYE, nearing);
+}
 // Water splashing round the wheels of the road vehicles, dinos, unicorns and cargo bikes on the
 // Rhine (src/splash.js).
 const splash = createSplash(
@@ -3213,6 +3229,7 @@ function ride(found, clientX, clientY) {
     document.body.dataset.mode = "ride";
   }
   riding = found;
+  [nearing, nearHold] = [0, 0];
   camera.fov = found.ride === droneRide ? FPV_FOV : FOV;
   camera.updateProjectionMatrix();
   const driving = found.ride === footRide || drives.some(([, ride]) => ride === found.ride);
@@ -4075,7 +4092,7 @@ renderer.setAnimationLoop((time) => {
   rockets.update(dt);
   birds.update(time / 1000);
   if (riding) {
-    riding.ride.cab(riding.vehicle, camera); // after all that moves
+    riding.ride.cab(riding.vehicle, camera, nearer(dt)); // after all that moves
     if (riding.ride === unicornRide) {
       const name = unicorns[riding.vehicle].flying ? "Land" : "Fly";
       if (fireButton.firstChild.data !== name) fireButton.firstChild.data = name;
