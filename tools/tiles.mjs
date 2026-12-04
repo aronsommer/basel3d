@@ -8,7 +8,7 @@ import sharp from "sharp";
 import { encodeToKTX2 } from "ktx2-encoder";
 import { E_MIN, E_MAX, CHUNK } from "./area.mjs";
 
-const TEXTURE = 1024; // px per tile unless given: compressed mipmaps need sizes divisible by 4
+export const TEXTURE = 1024; // px per tile unless given: compressed mipmaps need sizes divisible by 4
 
 // Encodes a square RGBA raster whose size is a power of two; quality 1 to 255 (smaller files).
 // exact: UASTC with lossless supercompression, for values that are no colors (water.ktx2).

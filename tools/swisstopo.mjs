@@ -17,36 +17,44 @@ import { createInflateRaw } from "node:zlib";
 import sharp from "sharp";
 import { BBOX_WGS84, DATA, E_MIN, E_MAX, N_MIN, N_MAX } from "./area.mjs";
 
-// SWISSIMAGE WMTS tiles in LV95 at zoom 25 (1 m per pixel, 256 px per tile), as tools/terrain.mjs
-// downloads them into PHOTO_DIR.
-export const WMTS =
-  "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/2056/25";
+// SWISSIMAGE WMTS tiles in LV95, TILE px square, as tools/terrain.mjs downloads them into
+// PHOTO_DIR: at zoom 25 for the converters, at zoom 27 for the aerial photo's textures.
+const WMTS = "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/2056";
+export const METERS_PER_PX = { 25: 1, 27: 0.25 }; // by zoom
 export const WMTS_E = 2420000; // top-left corner of the WMTS tile matrix
 export const WMTS_N = 1350000;
 export const TILE = 256;
 export const PHOTO_DIR = join(DATA, "swissimage");
-export const photoFile = (col, row) => join(PHOTO_DIR, `25_${col}_${row}.jpeg`);
+export const photoFile = (col, row, zoom = 25) => join(PHOTO_DIR, `${zoom}_${col}_${row}.jpeg`);
+// A part of the area: west e, north n, width w and height h in meters; at first all of it.
+const AREA = { e: E_MIN, n: N_MAX, w: E_MAX - E_MIN, h: N_MAX - N_MIN };
 
-// The SWISSIMAGE tiles covering the area: [{ col, row, file }].
-export function photoTiles() {
+// The tiles at a zoom covering a part of the area: [{ col, row, file, url }].
+export function photoTiles(zoom = 25, { e, n, w, h } = AREA) {
+  const span = TILE * METERS_PER_PX[zoom]; // meters per tile
   const tiles = [];
-  for (let row = Math.floor((WMTS_N - N_MAX) / TILE); row * TILE < WMTS_N - N_MIN; row++)
-    for (let col = Math.floor((E_MIN - WMTS_E) / TILE); col * TILE < E_MAX - WMTS_E; col++)
-      tiles.push({ col, row, file: photoFile(col, row) });
+  for (let row = Math.floor((WMTS_N - n) / span); row * span < WMTS_N - (n - h); row++)
+    for (let col = Math.floor((e - WMTS_E) / span); col * span < e + w - WMTS_E; col++)
+      tiles.push({
+        col,
+        row,
+        file: photoFile(col, row, zoom),
+        url: `${WMTS}/${zoom}/${col}/${row}.jpeg`,
+      });
   return tiles;
 }
 
-// The downloaded tiles as one 1 m RGB mosaic of the area, north-west corner first; gray-green
-// where there is no photo.
-export async function photoMosaic() {
-  const w = E_MAX - E_MIN;
-  const h = N_MAX - N_MIN;
+// The downloaded tiles at a zoom as one RGB mosaic of a part of the area, at the zoom's meters
+// per pixel, north-west corner first; gray-green where there is no photo.
+export async function photoMosaic(zoom = 25, part = AREA) {
+  const m = METERS_PER_PX[zoom];
+  const [w, h] = [part.w / m, part.h / m];
   const mosaic = Buffer.alloc(w * h * 3, Buffer.from([128, 132, 116]));
-  for (const t of photoTiles()) {
+  for (const t of photoTiles(zoom, part)) {
     if (!existsSync(t.file)) continue;
     const data = await sharp(t.file).removeAlpha().raw().toBuffer();
-    const dx = WMTS_E + t.col * TILE - E_MIN;
-    const dy = N_MAX - (WMTS_N - t.row * TILE);
+    const dx = (WMTS_E - part.e) / m + t.col * TILE;
+    const dy = (part.n - WMTS_N) / m + t.row * TILE;
     for (let y = Math.max(0, -dy); y < TILE && dy + y < h; y++) {
       const x0 = Math.max(0, -dx);
       const x1 = Math.min(TILE, w - dx);

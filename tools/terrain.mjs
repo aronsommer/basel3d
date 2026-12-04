@@ -1,21 +1,22 @@
-// Downloads swissALTI3D (terrain, 2 m) and SWISSIMAGE (aerial photo, 1 m) for the area into data/
-// and writes public/terrain/ (terrain.json, and terrain.bin: per 1 km tile a mesh at most MAX_ERROR
-// off swissALTI3D, read by src/terrain.js) and public/ground/photo/ (one aerial-photo KTX2 per
-// 1 km tile).
+// Downloads swissALTI3D (terrain, 2 m) and SWISSIMAGE (aerial photo, 1 m and 0.25 m) for the area
+// into data/ and writes public/terrain/ (terrain.json, and terrain.bin: per 1 km tile a mesh at
+// most MAX_ERROR off swissALTI3D, read by src/terrain.js) and public/ground/photo/ (one
+// aerial-photo KTX2 per 1 km tile).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fromArrayBuffer } from "geotiff";
+import sharp from "sharp";
 import { E_MIN, E_MAX, N_MIN, N_MAX, CHUNK, DATA, PUBLIC, toX, toZ } from "./area.mjs";
 import {
   newestTiles,
   download,
   forEachParallel,
-  WMTS,
+  METERS_PER_PX,
   PHOTO_DIR,
   photoTiles,
   photoMosaic,
 } from "./swisstopo.mjs";
-import { writeTiles } from "./tiles.mjs";
+import { TEXTURE, writeTiles } from "./tiles.mjs";
 import { Bytes } from "./pack.mjs";
 import { GRID, walk } from "../src/terrain.js";
 
@@ -144,20 +145,41 @@ function fillGaps(grid, nx, nz) {
 
 // --- Aerial photo: SWISSIMAGE (tools/swisstopo.mjs).
 
+const PHOTO_QUALITY = 128; // ETC1S, 1 to 255: about a third smaller than 255, same resolution
+const PHOTO_ZOOM = 27; // the textures' tiles: 0.25 m per pixel, scaled down to TEXTURE per tile
+
+// Downloads the tiles at zoom 25 for the other converters (tools/map.mjs, tools/buildings.mjs)
+// and at PHOTO_ZOOM, then writes the textures: each tile's PHOTO_ZOOM mosaic scaled to TEXTURE px.
 async function buildPhotos() {
   mkdirSync(PHOTO_DIR, { recursive: true });
   let missing = 0;
-  await forEachParallel(photoTiles(), 8, async (t) => {
-    if (!(await download(`${WMTS}/${t.col}/${t.row}.jpeg`, t.file))) missing++;
+  await forEachParallel([...photoTiles(), ...photoTiles(PHOTO_ZOOM)], 8, async (t) => {
+    if (!(await download(t.url, t.file))) missing++;
   });
   if (missing) console.log(`${missing} aerial tiles not available`);
-  await writeTiles(
-    await photoMosaic(),
-    E_MAX - E_MIN,
-    N_MAX - N_MIN,
-    3,
-    join(PUBLIC, "ground", "photo"),
-  );
+  const side = CHUNK / METERS_PER_PX[PHOTO_ZOOM]; // px of a tile's mosaic
+  const width = columns * TEXTURE;
+  const raster = Buffer.alloc(width * rows * TEXTURE * 3);
+  for (let iz = 0; iz < rows; iz++)
+    for (let ix = 0; ix < columns; ix++) {
+      const part = { e: E_MIN + ix * CHUNK, n: N_MAX - iz * CHUNK, w: CHUNK, h: CHUNK };
+      const tile = await sharp(await photoMosaic(PHOTO_ZOOM, part), {
+        raw: { width: side, height: side, channels: 3 },
+      })
+        .resize(TEXTURE, TEXTURE)
+        .raw()
+        .toBuffer();
+      for (let y = 0; y < TEXTURE; y++)
+        tile.copy(
+          raster,
+          ((iz * TEXTURE + y) * width + ix * TEXTURE) * 3,
+          y * TEXTURE * 3,
+          (y + 1) * TEXTURE * 3,
+        );
+    }
+  await writeTiles(raster, width, rows * TEXTURE, 3, join(PUBLIC, "ground", "photo"), {
+    quality: PHOTO_QUALITY,
+  });
 }
 
 // --- The terrain's meshes (src/terrain.js): per tile the heights on its grid, halved where the
