@@ -28,6 +28,7 @@ import { createM41s } from "./m41.js";
 import { createMotorcycles } from "./motorcycle.js";
 import { TOSS, TOSS_HAND, createCrowd, createPeople, mix } from "./people.js";
 import { applyMoves } from "./placed.js";
+import { HOMES, createPigeons } from "./pigeons.js";
 import { createPolice } from "./police.js";
 import { createQuads } from "./quad.js";
 import { createRega } from "./rega.js";
@@ -685,6 +686,14 @@ const KINDS = {
       return { objects: serpents.map(({ group }) => group), serpents };
     },
   },
+  pigeons: {
+    places: HOMES.map(([lat, lon, altitude]) => ({ ...at(lat, lon), altitude })),
+    // A home's figure only marks it: the pigeons move between them.
+    make(places, world) {
+      const pigeons = createPigeons(places, world);
+      return { objects: places.map(() => new THREE.Group()), ...pigeons };
+    },
+  },
   birds: {
     places: FLOCKS.map(([lat, lon, gulls]) => ({ ...at(lat, lon), gulls })),
     make(places, { boost, heightAt }) {
@@ -947,6 +956,7 @@ const NUMBERED = [
   ["A", "Crows, sitting", "crows"],
   ["A", "Gull flocks", "birds", (p) => p.gulls],
   ["A", "Crow flocks", "birds", (p) => !p.gulls],
+  ["A", "Pigeons", "pigeons"],
   ["A", "Basilisk", "basilisk"],
   ["A", "Dinosaur", "dinosaur"],
   ["A", "Sea serpent", "serpent"],

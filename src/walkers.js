@@ -113,6 +113,11 @@ const MEET = 2.5;
 const [CHAT_CHANCE, JOIN_CHANCE, LEAVE] = [0.08, 0.3, 1 / 120];
 const CHAT = [8, 20];
 const [MET, SPARE, MOST, DRIFT] = [40, 30, 4, 1];
+// On an errand (errand) a child or dog runs to a point, RUSH meters a second (a dog DOG times as
+// fast, trotting: walking, no bounce) in strides LONG times a walk's, stands there LINGER seconds
+// and walks back; one feeding stands tossing food towards it. Its party waits meanwhile, looking
+// on.
+const [RUSH, DOG, LONG, LINGER] = [3, 1.3, 2, 1.5];
 
 // A party of each kind (PARTIES), standing side by side, apart meters, facing south, for the
 // showroom.
@@ -243,6 +248,10 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
           play,
           roam: [0, 0], // meters ahead and right of its place, roaming now (roam)
           drift: [0, 0], // and gliding to it, after joining or leaving a party
+          // On an errand: { x, z, feed, left (seconds), back, pose, phase, fled (dodge) }.
+          errand: null,
+          away: [0, 0], // meters x, z off its place, on an errand
+          ran: 0, // radians of the walk on errands
           x: Infinity, // where it is
           z: 0,
           heading: 0,
@@ -511,9 +520,43 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
       });
       w.y = ground(x, z, Infinity);
       w.heading = Math.atan2(...spot(w, w.right, 0).slice(2));
+      for (const m of w.party) if (m.errand) end(w, m);
       return true;
     }
     return false;
+  }
+
+  // One of walker w's party (m) back from its errand; w meets others again after MET.
+  function end(w, m) {
+    [m.errand, m.away, w.met] = [null, [0, 0], MET];
+    dress(m, w.moving);
+  }
+  // One on an errand (m), its place at x, z, dt seconds on: where off it it is, its heading, phase
+  // and pose.
+  function go(w, m, x, z, dt) {
+    const e = m.errand;
+    let pose = "feed";
+    if (e.feed) {
+      m.heading = Math.atan2(e.x - x, e.z - z);
+      if ((e.left -= dt) <= 0) return end(w, m);
+    } else {
+      const dog = m.me[0] === "dog";
+      const [tx, tz] = e.back ? [x, z] : [e.x, e.z];
+      const [dx, dz] = [tx - x - m.away[0], tz - z - m.away[1]];
+      const d = Math.hypot(dx, dz);
+      const s = Math.min(d, (e.back ? PACE[1] : RUSH * (dog ? DOG : 1)) * dt);
+      if (s) {
+        m.away = [m.away[0] + (dx / d) * s, m.away[1] + (dz / d) * s];
+        m.heading = Math.atan2(dx, dz);
+        m.ran += (s * STRIDE * m.stride) / (e.back ? 1 : LONG);
+      }
+      pose = s ? (e.back || dog ? "walk" : "flee") : "stand";
+      if (s === d) {
+        if (e.back) return end(w, m);
+        e.back = (e.left -= dt) <= 0;
+      }
+    }
+    if (pose !== e.pose) crowds.get(m.me[0]).dress(m.me[1], m.look, (e.pose = pose));
   }
 
   const members = walkers.flatMap((w) => w.party); // each with x, z, heading, speed and radius
@@ -525,6 +568,18 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
       Array.from({ length: points.length / 2 }, (_, k) => [points[2 * k], points[2 * k + 1]]),
     ),
     members,
+    // Sends one of a party (m) on an errand towards x, z, if it may and its party is on none: for
+    // seconds feeding there, if one walking as most do, else, a child or dog roaming beside,
+    // running there and back. Whether it went.
+    errand(m, x, z, seconds) {
+      const w = m.group;
+      if (!w?.loop || w.chat > 0 || !w.party?.includes(m) || w.party.some((o) => o.errand))
+        return false;
+      if (seconds ? !free(m) : !m.play?.[0]) return false;
+      m.errand = { x, z, feed: !!seconds, left: seconds || LINGER, back: false, pose: null };
+      w.met = Infinity; // meeting none meanwhile (meet)
+      return true;
+    },
     // dt seconds on, around the view's center { x, z }, seen from the camera's position.
     update(dt, center, camera) {
       const shown = camera.distanceTo(center) < SHOWN;
@@ -546,14 +601,16 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
         }
         // Talking, meeting another, leaving its party (see MEET); its party gliding to their places.
         w.met -= dt;
+        const busy = w.party.find((m) => m.errand);
         if (w.chat > 0) w.chat -= dt;
         else if (w.met <= 0) meet(w);
         if (!w.party.length) return; // joined another
-        if (w.chat <= 0 && Math.random() < LEAVE * dt) leave(w);
+        if (w.chat <= 0 && !busy && Math.random() < LEAVE * dt) leave(w);
         for (const m of w.party)
           for (const k of [0, 1])
             m.drift[k] -= THREE.MathUtils.clamp(m.drift[k], -DRIFT * dt, DRIFT * dt);
         const talks = w.chat > 0;
+        const stays = talks || busy; // standing: talking or waiting for one on an errand
         // It waits while one of its party is off its way, fleeing from traffic (dodge), or
         // before a zone it cannot step round, standing still for BOW.hold before it looks again.
         const fleeing = w.party.some(dodging);
@@ -561,7 +618,7 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
         if (target === null && w.hold <= 0) w.hold = BOW.hold;
         const waits = target === null;
         // Turning back: the other way along its stretch, where it stands (its bow mirrored).
-        w.waited = waits && !fleeing ? w.waited + dt : 0;
+        w.waited = waits && !fleeing && !busy ? w.waited + dt : 0;
         if (w.waited > BOW.back) {
           const { points } = w.loop;
           const [a, b] = [w.at, next(w)];
@@ -580,10 +637,10 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
           -BOW.speed * dt,
           BOW.speed * dt,
         );
-        if (talks) sideways = 0;
-        const behind = fleeing || waits || talks ? 0 : follow(w);
-        w.behind = behind < w.pace / 10 && !talks ? w.behind + dt : 0; // seconds stopped behind
-        let forward = fleeing || waits || talks ? 0 : (w.behind > PATIENCE ? w.pace : behind) * dt;
+        if (stays) sideways = 0;
+        const behind = fleeing || waits || stays ? 0 : follow(w);
+        w.behind = behind < w.pace / 10 && !stays ? w.behind + dt : 0; // seconds stopped behind
+        let forward = fleeing || waits || stays ? 0 : (w.behind > PATIENCE ? w.pace : behind) * dt;
         // Not where one of its party would come into another (space): standing instead, but
         // squeezing past after PATIENCE seconds so.
         const before = [w.along, w.at, w.bow];
@@ -626,25 +683,33 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
           for (const one of w.party) dress(one, moving);
         }
         const [x, z, dx, dz] = spot(w, w.right + w.bow, 0);
-        // Towards where it goes, talking, towards the other, or waiting, towards the zone it watches.
+        // Towards where it goes, towards one's errand, talking, towards the other, or waiting,
+        // towards the zone it watches.
         const turn =
           (forward || sideways
             ? Math.atan2(dx * forward - dz * sideways, dz * forward + dx * sideways)
-            : talks
-              ? Math.atan2(w.talking.x - x, w.talking.z - z)
-              : waits
-                ? Math.atan2(w.watch[0] - x, w.watch[1] - z)
-                : Math.atan2(dx, dz)) - w.heading;
+            : busy
+              ? Math.atan2(busy.errand.x - x, busy.errand.z - z)
+              : talks
+                ? Math.atan2(w.talking.x - x, w.talking.z - z)
+                : waits
+                  ? Math.atan2(w.watch[0] - x, w.watch[1] - z)
+                  : Math.atan2(dx, dz)) - w.heading;
         w.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * TURN);
         Object.assign(w, { x, z, y: ground(x, z, w.y) });
         for (const m of w.party) {
-          const { me, up, size, stride, phase } = m;
+          const { me, up, size, stride } = m;
           [m.heading, m.speed] = [w.heading, w.speed];
           const [across, on] = offsets(m);
-          const off = across || on;
-          [m.x, m.z] = off ? spot(w, w.right + w.bow + across, on) : [x, z];
+          [m.x, m.z] = across || on ? spot(w, w.right + w.bow + across, on) : [x, z];
+          if (m.errand) go(w, m, m.x, m.z, dt);
+          [m.x, m.z] = [m.x + m.away[0], m.z + m.away[1]];
+          const off = across || on || m.away[0] || m.away[1];
           const y = (off ? ground(m.x, m.z, w.y) : w.y) + up;
-          crowds.get(me[0]).place(me[1], m.x, y, m.z, w.heading, w.phase * stride + phase, size);
+          const phase = w.phase * stride + m.phase + m.ran;
+          // Its arm's phase and whether it flees, for the bread tossed (src/pigeons.js).
+          if (m.errand) Object.assign(m.errand, { phase, fled: dodging(m) });
+          crowds.get(me[0]).place(me[1], m.x, y, m.z, m.heading, phase, size);
         }
       });
     },

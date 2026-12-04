@@ -1351,9 +1351,10 @@ export function createZoo(places, ground, clear, danger, open, roofed) {
 const NECK = [0, 0.2, 0.38];
 const DIP = 1.6;
 const BEAK = 0.87;
-// Seconds a piece of bread flies, meters it rises in its arc, seconds a peck takes.
-const FLY = 1;
-const ARC = 1.5;
+// A piece of bread (the pigeons' too, src/pigeons.js), seconds it flies, meters it rises in its
+// arc; seconds a peck takes.
+export const BREAD = part(box(0.12, 0.07, 0.12), 0xd9b26a, [0, 0.035, 0]);
+export const [FLY, ARC] = [1, 1.5];
 const PECK = 1;
 // Swans at places ({ x, y, z, heading, size, young: gray }), fed bread tossed from a point (a
 // Vector3) every period seconds from first on, to each in turn, while feeding() (none tossed
@@ -1362,7 +1363,6 @@ const PECK = 1;
 // { meshes, update(seconds, dt) }.
 export function createSwans(places, from, period, first, ground, danger, feeding) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  const breadShape = part(box(0.12, 0.07, 0.12), 0xd9b26a, [0, 0.035, 0]);
   const [, H, X, AT] = SWAN_LEG;
   const legShape = swanLeg();
   const shapes = [false, true].map((young) => [
@@ -1388,7 +1388,7 @@ export function createSwans(places, from, period, first, ground, danger, feeding
       y,
       z + reach * Math.cos(heading),
     );
-    const bread = new THREE.Mesh(breadShape, material);
+    const bread = new THREE.Mesh(BREAD, material);
     // Its legs' phase; its last toss and whether it was tossed.
     return { body, neck, legs, bread, target, x, y, z, heading, size, phase: 0, toss: NaN };
   });

@@ -1069,6 +1069,24 @@ const walkers = createWalkers(
   space,
 );
 scene.add(...walkers.meshes);
+// Pigeons (src/catalog.js) at their homes, never inside a house or in the Rhine; stepping aside
+// from those on foot (src/space.js), startled by oneself in any way as by the mouse; walkers'
+// children and dogs chase them, others feed them.
+const pigeons = build("pigeons", {
+  ground: walkGround,
+  free: (x, z, y) => !roofed(x, z) && !inRhine(x, z, y),
+  people: space.each,
+  // On foot or the vehicle ridden, not the camera behind it; the camera where none is known.
+  oneself: () =>
+    riding &&
+    (riding.ride === footRide
+      ? onFoot.state
+      : (drives.find(([, ride]) => ride === riding.ride)?.[0][riding.vehicle]?.group.position ??
+        camera.position)),
+  errand: walkers.errand,
+  ...{ roof, roofed, startle, danger, boost },
+});
+scene.add(pigeons.mesh);
 // The Pavillon's text field (src/pavilion.js): a click or tap on it, if in sight, or walking the
 // dot on it, lets one type; the mouse over it gets the hand cursor. Not once it is closed.
 const tickerField = createTickerField(heightAt, renderer.capabilities.getMaxAnisotropy());
@@ -2524,6 +2542,11 @@ const COPIES = {
     const around = [0, 0, 100 * NEARER];
     return { object, x: 0, y: 0, z: 0, around, look: { x, y: y + 50, z, far: 220 } };
   },
+  // The pigeons at a home now, as they move there.
+  pigeons: ({ place }) => ({
+    object: pigeons.view(place),
+    ...{ x: place.x, y: place.altitude, z: place.z, room: 1, grounded: true },
+  }),
   // The sisters riding in place, wherever they are.
   sisters({ inner }) {
     const object = madeOnce("sisters", () => inPlace(inner.children, 2));
@@ -2779,7 +2802,7 @@ const graffitiAct = (kind) =>
     ? { label: "Graffiti test", on: () => !!testing, toggle: () => testWorn(!testing) }
     : undefined;
 // Kept together in the showroom: one kind, or trams and trains, buses, those on water, those
-// flying.
+// flying, the birds (the flocks' kind is birds).
 const GROUPS = {
   ...Object.fromEntries(["trams", "trains"].map((kind) => [kind, "rails"])),
   ...Object.fromEntries(
@@ -2788,6 +2811,7 @@ const GROUPS = {
   ...Object.fromEntries(
     ["rega", "helicopter", "drone", "jet", "ufo", "airliners"].map((kind) => [kind, "air"]),
   ),
+  ...Object.fromEntries(["gulls", "crows", "pigeons"].map((kind) => [kind, "birds"])),
   buses: "buses",
 };
 const groupOf = (kind, name) => (name === "Bus" ? "buses" : (GROUPS[kind] ?? kind));
@@ -2834,6 +2858,7 @@ function still(seconds, dt) {
   bike.update(dt);
   once.get("sisters")?.userData.follow();
   for (const key of ["gulls", "crows"]) once.get(key)?.userData.update(dt);
+  pigeons.update(dt, true);
   for (const clique of cliques) {
     clique.update(dt);
     clique.carry();
@@ -3227,14 +3252,14 @@ const scare = {
   aimed: -Infinity,
   aiming: false,
 };
-// What startles perched birds (src/perched.js) at x, y, z: oneself riding or walking within STARTLE
-// meters, the mouse's ray in God mode within AIMED meters, or its way SCARE meters beside them;
-// null if nothing.
+// What startles perched birds (src/perched.js) and pigeons at x, y, z: oneself riding or walking
+// within reach (STARTLE) meters, the mouse's ray in God mode within AIMED meters, or its way SCARE
+// meters beside them; null if nothing.
 const [STARTLE, AIMED] = [35, 4];
 const [perch, aimedAt] = [new THREE.Vector3(), new THREE.Vector3()];
-function startle(x, y, z) {
+function startle(x, y, z, reach = STARTLE) {
   perch.set(x, y, z);
-  if (riding && camera.position.distanceToSquared(perch) < STARTLE ** 2) return camera.position;
+  if (riding && camera.position.distanceToSquared(perch) < reach ** 2) return camera.position;
   if (scare.aiming && scare.ray.distanceSqToPoint(perch) < AIMED ** 2)
     return scare.ray.closestPointToPoint(perch, aimedAt);
   if (scare.on && (scare.to.x - x) ** 2 + (scare.to.z - z) ** 2 < SCARE ** 2) return scare.to;
@@ -4057,6 +4082,7 @@ renderer.setAnimationLoop((time) => {
   afloat += dt;
   ferries.update(afloat, dt);
   bridgeBirds?.(dt);
+  pigeons.update(dt);
   ships.update(afloat, dt);
   animals.update(time / 1000, dt);
   feeding.update(time / 1000, dt);

@@ -22,11 +22,11 @@ const [EVEN, ROUNDS] = [3, 60]; // points each way, times, a lane is evened out
 const PIER = 4; // meters: bridge parts this low above the water are obstacles
 const CELL = 2; // meters of the obstacle grid
 const TURN_EAST = toX(2613850); // turn before the power station (E 2614070)
-// The sea serpent (A88), where src/placement-data.js puts it; about 23 m round at the water.
+// The sea serpent (A89), where src/placement-data.js puts it; about 23 m round at the water.
 const SERPENT = { x: 1717, z: 68 };
 const moved = PLACEMENTS.find(
   ({ figure, from, to }) =>
-    figure === "A88" &&
+    figure === "A89" &&
     to &&
     `${from}` === `${toWGS84(SERPENT.x, SERPENT.z).map((v) => +v.toFixed(6))}`,
 )?.to;

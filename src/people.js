@@ -74,7 +74,8 @@ const FORWARD = 0.2;
 // up over the head (UP_ARM), opened out (CHEER) and swaying together (SWAY); straddle, sitting
 // astride, the legs STRADDLE[0] radians ahead and STRADDLE[1] out to either side, hanging, the
 // arms STRADDLE[2] ahead and its phase more, turned in about the shoulders up to STRADDLE[3] the
-// further they reach on, fully from STRADDLE[4] of it.
+// further they reach on, fully from STRADDLE[4] of it; feed, standing, the right arm tossing food
+// ahead as sitting.
 const POSES = [
   "stand",
   "walk",
@@ -103,6 +104,7 @@ const POSES = [
   "steer",
   "cheer",
   "straddle",
+  "feed",
 ];
 const STRADDLE = [1, 0.6, 0.4, 0.3, 0.5];
 const SHOULDERS = [0.6, 1.2, 0.6];
@@ -116,6 +118,7 @@ const LIE = 0.12;
 // rolling), the arms of one sitting in it (walking, pushing the rims: ROW radians ahead, either way,
 // strokes per turn of the wheels).
 export const PIVOTS = [0.9, 1.41, 0.34, 0.34, 1.15];
+const DOG_HIP = 0.2; // meters ahead and back of a dog's middle its legs are
 // Meters up the knees bend, as built, and where the feet push, on the soles under the balls of the
 // feet (FOOT: [y, z]). Pedalling (ride, trike), the feet stand on their pedals round CRANKS: per
 // pose its [y, z, radius] in a body's frame, the radians its pedals are turned there (the rider's
@@ -148,7 +151,7 @@ export const WHEEL = 0.33; // meters, a wheelchair's wheels' radius
 // Meters a body sits lower than it stands: its legs, turned ahead, on the ground.
 const SEAT = 0.81;
 const LEAN = 0.45;
-// Tossing, sitting: the right arm's radians ahead, swinging either way.
+// Tossing, sitting or feeding: the right arm's radians ahead, swinging either way.
 const TOSS_ARM = [1, 0.5];
 // Where one sitting tosses from: a man's right hand, its arm furthest ahead (x, y, z as placed).
 export const TOSS_HAND = (() => {
@@ -160,6 +163,9 @@ export const TOSS_HAND = (() => {
     z * Math.cos(LEAN) - q * Math.sin(LEAN),
   ];
 })();
+// Where one feeding, standing, tosses from: a man's right hand, its arm furthest ahead (x, y, z as
+// placed), as it is when peopleTime × TOSS + its phase is π/2 (and 2π more).
+export const FEED_HAND = [-0.28, ...turnArm(-TOSS_ARM[0] - TOSS_ARM[1], HAND_Y)];
 // How much longer the arms reach while swimming upright (pose swim), to the bag ahead.
 export const REACH_ARMS = 1.4;
 // Piping (pose pipe): the piccolo's middle (y, z) under the mouth (src/fasnacht.js); meters up
@@ -467,8 +473,8 @@ const BODIES = {
   // Fur, darker ears, eyes and nose, a collar (top).
   dog: mergeGeometries([
     ...[-1, 1].flatMap((s) => [
-      piece(box(0.06, 0.34, 0.06), "skin", [s * 0.07, 0.17, 0.2], 3 * s),
-      piece(box(0.06, 0.34, 0.06), "skin", [s * 0.07, 0.17, -0.2], -3 * s),
+      piece(box(0.06, 0.34, 0.06), "skin", [s * 0.07, 0.17, DOG_HIP], 3 * s),
+      piece(box(0.06, 0.34, 0.06), "skin", [s * 0.07, 0.17, -DOG_HIP], -3 * s),
       piece(box(0.04, 0.08, 0.04), "hair", [s * 0.06, 0.66, 0.31]),
       piece(box(0.03, 0.03, 0.03), "hair", [s * 0.085, 0.59, 0.41]), // eyes
     ]),
@@ -532,6 +538,7 @@ material.onBeforeCompile = (shader) => {
           : pose == 23 ? (limb == 2 ? -${UP_ARM} : -${RUN_LEG} * sin(phase) * side)
           : pose == 22 ? -(limb == 2 ? ${SHOULDERS[0]} : ${SHOULDERS[1]})
           : pose == 26 ? -(limb == 2 ? ${STRADDLE[2].toFixed(2)} + phase : ${STRADDLE[0].toFixed(2)})
+          : pose == 27 ? (limb == 2 && side < 0.0 ? -float(${TOSS_ARM[0]}) - ${TOSS_ARM[1]} * sin(t * ${TOSS} + phase) : 0.0)
           : pose >= 19 ? (limb == 2 ? (pose == 19 ? -${PUSH}
               : -${CRUTCH[0]} - (pose == 20 ? ${CRUTCH[1]} * sin(phase) : 0.0))
             : pose == 19 ? 0.0 : side > 0.0 ? -${CAST} : pose == 20 ? ${LEG} * sin(phase) : 0.0)
@@ -589,10 +596,11 @@ material.onBeforeCompile = (shader) => {
               + vec2(${KNEE.toFixed(3)}, 0.0);
           }
         }
-        vec2 p = transformed.yz - vec2(pivot, 0.0);
+        // A dog's leg turns at its own hip, the others at the body's middle.
+        vec2 o = vec2(pivot, limb == 3 ? sign(transformed.z) * ${DOG_HIP} : 0.0);
+        vec2 p = transformed.yz - o;
         if (pose == 12 && limb == 2) p *= ${REACH_ARMS}; // swimming: reaching far to the bag
-        transformed.yz = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a))
-          + vec2(pivot, 0.0);
+        transformed.yz = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)) + o;
         if ((pose == 24 || pose == 26) && limb == 2) {
           // Opened out (or straddling, in) about the shoulder.
           float b = side * (pose == 24 ? ${STEER[1]}
