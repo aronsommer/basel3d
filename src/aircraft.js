@@ -12,6 +12,7 @@ import {
   windowShader,
 } from "./lamps.js";
 import { createFlightSound } from "./motor.js";
+import { createRotor } from "./sound.js";
 import { part, profile } from "./parts.js";
 import { riders } from "./riders.js";
 
@@ -314,7 +315,7 @@ export function createHelicopter(cx, cz, radius, height, scale, flight) {
   group.scale.setScalar(scale);
   group.rotation.order = "YXZ"; // heading first, then pitch and bank in the helicopter's frame
 
-  const rotorSound = createFlightSound("helicopter");
+  const rotorSound = createRotor();
   // Placed by flown (createFlight) while steered, else back on its circle.
   const update = (seconds, flown) => {
     rotorSound(flown);

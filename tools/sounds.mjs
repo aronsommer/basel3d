@@ -6,7 +6,7 @@ import { basename, join } from "node:path";
 import { DATA, PUBLIC } from "./area.mjs";
 
 // The loops, each with the seconds its end fades into its start, where the recording jumps.
-const LOOPS = { engine: 0, tires: 0.2, skidding: 0, helicopter: 0, jet: 0.15, ufo: 0 };
+const LOOPS = { engine: 0, tires: 0.2, skidding: 0, jet: 0.15, ufo: 0 };
 const LOUDNESS = -20; // LUFS
 const RATE = 48000;
 const LOOK = 312; // samples the encoder runs ahead: the pre-skip it writes

@@ -1,5 +1,5 @@
 // All sounds, with their gains: files (tools/sounds.mjs) and sounds made with Web Audio.
-const VOLUME = 1; // all sounds'
+const VOLUME = 0.5; // all sounds'
 // Each file's gain.
 const FILES = {
   engine: 0.86,
@@ -7,7 +7,6 @@ const FILES = {
   suspension: 0.23,
   collision: 0.49,
   skidding: 0.11, // a wheel's
-  helicopter: 0.14,
   jet: 0.13,
   ufo: 0.6,
   boost: 0.16,
@@ -16,10 +15,14 @@ const FILES = {
   horn: 0.4,
 };
 // Each made sound's gain.
-export const MADE = { boom: 1, bang: 0.32, whoosh: 0.15, zap: 0.07 };
+export const MADE = { boom: 1, bang: 0.32, whoosh: 0.15, zap: 0.07, rotor: 0.15 };
+const TURNS = 6.6; // a rotor's turns a second
+const TAIL = 20; // tail-rotor blade passes a turn
 
 let context = null;
 let noise = null; // 3 s of white noise
+let turn = null; // one rotor turn (makeTurn), made on first use
+const tinted = {}; // pink and brown noise (makeNoise), each made on first use
 let output = null; // a compressor, so many sounds at once do not get too loud
 const buffers = {}; // each file's sound, once loaded
 let locate = (path) => path; // where a file is fetched from
@@ -41,7 +44,12 @@ export function audio() {
     output.release.value = 0.25; // seconds
     const volume = context.createGain();
     volume.gain.value = VOLUME;
-    output.connect(volume).connect(context.destination);
+    // A little less of the harsh middle, where small speakers are loudest.
+    const mellow = context.createBiquadFilter();
+    mellow.type = "peaking";
+    mellow.frequency.value = 2500;
+    mellow.gain.value = -4; // dB
+    output.connect(mellow).connect(volume).connect(context.destination);
     // Silent while the page is hidden, where loops would not stop.
     document.addEventListener("visibilitychange", () =>
       document.hidden ? context.suspend() : context.resume(),
@@ -54,6 +62,13 @@ export function audio() {
           (buffer) => (buffers[name] = buffer),
           () => {},
         );
+    // The rotor's parts, each made while idle, so the first flight does not stall.
+    for (const make of [
+      () => (tinted.pink ??= makeNoise("pink")),
+      () => (tinted.brown ??= makeNoise("brown")),
+      () => (turn ??= makeTurn()),
+    ])
+      (window.requestIdleCallback ?? setTimeout)(make);
   }
   return { context, noise };
 }
@@ -147,4 +162,172 @@ export function fade(gain, until) {
   node.gain.exponentialRampToValueAtTime(0.001, now + until);
   node.connect(output);
   return node;
+}
+
+// 1 s of pink or brown noise, looping without a seam.
+function makeNoise(kind) {
+  const rate = context.sampleRate;
+  const [n, overlap] = [rate, rate / 20];
+  const x = new Float32Array(n + overlap);
+  let [b0, b1, b2] = [0, 0, 0];
+  for (let i = 0; i < x.length; i++) {
+    const w = Math.random() * 2 - 1;
+    if (kind === "brown") x[i] = b0 = (b0 + 0.02 * w) / 1.02;
+    else {
+      b0 = 0.99765 * b0 + 0.099046 * w;
+      b1 = 0.963 * b1 + 0.2965164 * w;
+      b2 = 0.57 * b2 + 1.0526913 * w;
+      x[i] = b0 + b1 + b2 + 0.1848 * w;
+    }
+  }
+  const buffer = context.createBuffer(1, n, rate);
+  const data = buffer.getChannelData(0);
+  // Its start fades in from what follows its end.
+  for (let i = 0; i < n; i++)
+    data[i] = i < overlap ? x[i] * (i / overlap) + x[n + i] * (1 - i / overlap) : x[i];
+  normal(data, true);
+  return buffer;
+}
+
+// Scales data to peaks of ±1, its mean taken away first if centered.
+function normal(data, centered) {
+  let [mean, peak] = [0, 0];
+  if (centered) {
+    for (const x of data) mean += x;
+    mean /= data.length;
+  }
+  for (const x of data) peak = Math.max(peak, Math.abs(x - mean));
+  for (let i = 0; i < data.length; i++) data[i] = (data[i] - mean) / peak;
+}
+
+// One rotor turn, looping, from its 4 blades, a little uneven as real ones: channel 0 the blades'
+// thump (a pressure dip, a slap edge, a low ring and a knock), 1 a soft swell each, 2 a sharp slap
+// each, 3 the tail rotor's buzz (TAIL passes).
+function makeTurn() {
+  const rate = context.sampleRate;
+  const n = Math.round(rate / TURNS);
+  const buffer = context.createBuffer(4, n, rate);
+  const channels = [0, 1, 2, 3].map((k) => buffer.getChannelData(k));
+  const bell = (t, width) => Math.exp(-0.5 * (t / width) ** 2);
+  const ring = (t, decay, hertz) => Math.exp(-t / decay) * Math.sin(2 * Math.PI * hertz * t);
+  // wave (seconds from a pass to its value) in length samples from the pass, those past half a
+  // turn as before it.
+  const shape = (wave, length) =>
+    Float32Array.from({ length }, (_, i) => wave((i < n / 2 ? i : i - n) / rate));
+  // Adds samples a times into channel from sample at, around the turn.
+  const add = (channel, samples, a, at) =>
+    samples.forEach((x, i) => (channel[(i + at) % n] += a * x));
+  // A blade's pass: its thump, soft swell and sharp slap, each made once.
+  const blade = [
+    (t) =>
+      (t >= 0 ? 0.6 * ring(t, 0.011, 76) + 0.42 * ring(t, 0.0048, 205) : 0) -
+      bell(t, 0.0042) -
+      0.22 * Math.exp(0.5) * (t / 0.00028) * bell(t, 0.00028),
+    (t) => (t < 0 ? bell(t, 0.003) : Math.exp(-t / 0.019)),
+    (t) => (t < 0 ? bell(t, 0.0005) : Math.exp(-t / 0.0042)),
+  ].map((wave) => shape(wave, n));
+  [1, 0.9, 0.97, 0.87].forEach((a, k) =>
+    blade.forEach((samples, c) => add(channels[c], samples, a, Math.round((k * n) / 4))),
+  );
+  const buzz = shape((t) => ring(t, 0.0021, 370) + 0.5 * ring(t, 0.0009, 1180), n / 4);
+  for (let j = 0; j < TAIL; j++) {
+    const a = [1, 0.84, 0.95, 0.8][j % 4] * [1, 0.96, 1.03, 0.97, 1.01][Math.floor(j / 4) % 5];
+    add(channels[3], buzz, a, Math.round((j * n) / TAIL));
+  }
+  channels.forEach((data, k) => normal(data, k === 0 || k === 3));
+  return buffer;
+}
+
+// The sound graph of a helicopter: its rotor and turbines, as heard from behind it, 20 m off,
+// their highs softened.
+function buildRotor() {
+  const now = context.currentTime;
+  const sources = [];
+  const gain = (value, to) => {
+    const node = context.createGain();
+    node.gain.value = value;
+    if (to) node.connect(to);
+    return node;
+  };
+  const filter = (type, frequency, q, to) => {
+    const node = context.createBiquadFilter();
+    node.type = type;
+    node.frequency.value = frequency;
+    node.Q.value = q;
+    if (to) node.connect(to);
+    return node;
+  };
+  const loop = (buffer) => {
+    const node = context.createBufferSource();
+    node.buffer = buffer;
+    node.loop = true;
+    sources.push(node);
+    return node;
+  };
+  const out = gain(0, output);
+  out.gain.setTargetAtTime(MADE.rotor, now, 0.03);
+  const rotor = gain(0.68, filter("lowpass", 3500, 0.5, out));
+  const tailRotor = gain(0.61, filter("lowpass", 3500, 0.5, out));
+  const turbines = gain(0.6, filter("lowpass", 5000, 0.5, out));
+  tinted.pink ??= makeNoise("pink");
+  tinted.brown ??= makeNoise("brown");
+  const [white, white2, pink, brown] = [noise, noise, tinted.pink, tinted.brown].map(loop);
+
+  // The rotor, as when sinking (lightly loaded): its turn looping, split into the thump and three
+  // envelopes.
+  const blades = loop((turn ??= makeTurn()));
+  const split = context.createChannelSplitter(4);
+  blades.connect(split);
+  const thump = gain(0.28);
+  split.connect(thump, 0);
+  thump.connect(filter("lowpass", 1100, 0.6, rotor));
+  // Air slapped by each blade: noise, as loud as each soft swell times slap's gain.
+  const slapSwell = gain(0, rotor);
+  white.connect(filter("bandpass", 900, 0.8, slapSwell));
+  split.connect(gain(0.42, slapSwell.gain), 1);
+  const crackSwell = gain(0, rotor);
+  white2.connect(filter("bandpass", 2200, 0.7, crackSwell));
+  split.connect(gain(0.02, crackSwell.gain), 2);
+  // Its body: low rumble, swelling with the blades.
+  const bodySwell = gain(0.5, gain(0.48, rotor));
+  brown.connect(filter("lowpass", 380, 0.7, bodySwell));
+  const swells = filter("lowpass", 45, 0.5);
+  split.connect(swells, 1);
+  swells.connect(gain(0.75, bodySwell.gain));
+  const tail = gain(0.12);
+  split.connect(tail, 3);
+  tail.connect(filter("bandpass", 560, 0.6, tailRotor));
+
+  // The turbines: a roar and a hiss.
+  pink.connect(filter("bandpass", 1350, 0.5, gain(0.15, turbines)));
+  white2.connect(filter("highpass", 5200, 0.6, gain(0.012, turbines)));
+
+  for (const source of sources) source.start(now, Math.random() * source.buffer.duration);
+  return { out, sources, blades };
+}
+
+// A helicopter, made: call it each frame with flown (createFlight's state in src/aircraft.js) while
+// it flies, else null; it fades in and out quickly. Its rotor's speed wavers a little.
+export function createRotor() {
+  let voice = null; // buildRotor's nodes while it sounds
+  let [time, waver, to, hold] = [0, 0, 0, 0]; // waver eases to, -1 to 1, a new one after hold s
+  return (flown) => {
+    if (flown && !voice) {
+      audio();
+      voice = buildRotor();
+      time = context.currentTime;
+    } else if (!flown && voice) {
+      const now = context.currentTime;
+      voice.out.gain.setTargetAtTime(0, now, 0.03);
+      for (const source of voice.sources) source.stop(now + 0.3);
+      voice = null;
+    }
+    if (!voice) return;
+    const now = context.currentTime;
+    const dt = Math.min(0.1, now - time);
+    time = now;
+    if ((hold -= dt) <= 0) [hold, to] = [0.08 + 0.18 * Math.random(), 2 * Math.random() - 1];
+    waver += (to - waver) * (1 - Math.exp(-dt / 0.09));
+    voice.blades.playbackRate.setTargetAtTime(1 + 0.0025 * waver, now, 0.04);
+  };
 }
