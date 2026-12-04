@@ -25,97 +25,109 @@
     <link rel="stylesheet" href="style.css?v=__BUILD_TIMESTAMP__" />
   </head>
   <body data-mode="loading" data-nosnippet>
+    <!-- Every icon, shown as <svg><use href="#icon-…" /></svg>. The layers, image, map, 3d_2, autorenew,
+      category and home from Material Symbols (Apache License 2.0). -->
+    <svg style="display: none">
+      <symbol id="icon-close" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3 3 13" /></symbol>
+      <symbol id="icon-menu" viewBox="0 0 16 16"><path d="M1 3h14M1 8h14M1 13h14" /></symbol>
+      <symbol id="icon-walk" viewBox="0 0 16 16">
+        <circle cx="8" cy="2.5" r="1.5" fill="currentColor" />
+        <path d="M8 6v4.5l-2.5 4M8 10.5l2.5 4M4 8l4-2 4 2" />
+      </symbol>
+      <symbol id="icon-layers" viewBox="120 -880 720 762">
+        <path
+          d="M480-118 120-398l66-50 294 228 294-228 66 50-360 280Zm0-202L120-600l360-280 360 280-360 280Zm0-280Zm0 178 230-178-230-178-230 178 230 178Z"
+        />
+      </symbol>
+      <symbol id="icon-autorenew" viewBox="40 -920 880 880">
+        <path
+          d="M204-318q-22-38-33-78t-11-82q0-134 93-228t227-94h7l-64-64 56-56 160 160-160 160-56-56 64-64h-7q-100 0-170 70.5T240-478q0 26 6 51t18 49l-60 60ZM481-40 321-200l160-160 56 56-64 64h7q100 0 170-70.5T720-482q0-26-6-51t-18-49l60-60q22 38 33 78t11 82q0 134-93 228t-227 94h-7l64 64-56 56Z"
+        />
+      </symbol>
+      <symbol id="icon-image" viewBox="120 -840 720 720">
+        <path
+          d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm40-80h480L570-480 450-320l-90-120-120 160Zm-40 80v-560 560Z"
+        />
+      </symbol>
+      <symbol id="icon-map" viewBox="120 -840 720 720">
+        <path
+          d="m600-120-240-84-186 72q-20 8-37-4.5T120-170v-560q0-13 7.5-23t20.5-15l212-72 240 84 186-72q20-8 37 4.5t17 33.5v560q0 13-7.5 23T812-192l-212 72Zm-40-98v-468l-160-56v468l160 56Zm80 0 120-40v-474l-120 46v468Zm-440-10 120-46v-468l-120 40v474Zm440-458v468-468Zm-320-56v468-468Z"
+        />
+      </symbol>
+      <symbol id="icon-3d" viewBox="137 -689 686 419">
+        <path
+          d="M490-279v-401h133q97 0 148.5 51.5T823-480q0 97-52 149t-148 52H490Zm75-72h55q66 0 97-31.5t31-97.5q0-66-31-97.5T620-609h-55v258Zm-289 81q-59 0-96-30.5T137-388l72-14q5 29 21.5 45.5T276-340q28 0 45-15.5t17-42.5q0-26-18-43t-51-17h-32v-64h30q30 0 45-14t15-37q0-23-14.5-36.5T274-623q-23 0-37.5 12T216-576l-71-8q8-53 42-79t88-26q55 0 89.5 27.5T399-581q0 30-13.5 50.5T350-496v4q30 11 46 39t16 61q0 59-37.5 90.5T276-270Z"
+        />
+      </symbol>
+      <symbol id="icon-north" viewBox="5.5 0.5 5 15">
+        <path d="M8 0.5V8H5.5Z" fill="#f44336" />
+        <path d="M8 0.5V8h2.5Z" fill="#c62828" />
+        <path d="M8 15.5V8H5.5Z" fill="#fff" />
+        <path d="M8 15.5V8h2.5Z" fill="#bdbdbd" />
+      </symbol>
+      <symbol id="icon-category" viewBox="100 -880 800 800">
+        <path
+          d="m260-520 220-360 220 360H260ZM700-80q-75 0-127.5-52.5T520-260q0-75 52.5-127.5T700-440q75 0 127.5 52.5T880-260q0 75-52.5 127.5T700-80Zm-580-20v-320h320v320H120Zm580-60q42 0 71-29t29-71q0-42-29-71t-71-29q-42 0-71 29t-29 71q0 42 29 71t71 29Zm-500-20h160v-160H200v160Zm202-420h156l-78-126-78 126Zm78 0ZM360-340Zm340 80Z"
+        />
+      </symbol>
+      <symbol id="icon-home" viewBox="4 3 16 18">
+        <path d="M4 21V9l8-6 8 6v12h-6v-7h-4v7H4Z" />
+      </symbol>
+      <symbol id="icon-bridge" viewBox="4 3 16 18">
+        <path d="M4 9h16v12h-4v-3a4 4 0 0 0-8 0v3H4Z" />
+      </symbol>
+      <symbol id="icon-move" viewBox="0 0 24 24">
+        <path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
+      </symbol>
+      <symbol id="icon-rotate" viewBox="0 0 24 24">
+        <path d="M19 9A8 8 0 0 0 5 8M5 3.5V8h4.5M5 15a8 8 0 0 0 14 1M19 20.5V16h-4.5" />
+      </symbol>
+      <symbol id="icon-scale" viewBox="0 0 24 24">
+        <path d="M4 4h16v16H4zM8 16l8-8M11 8h5v5" />
+      </symbol>
+    </svg>
     <div id="names"></div>
     <div id="badges"></div>
     <img id="loading-icon" src="img/loading.png?v=__BUILD_TIMESTAMP__" alt="" />
     <div id="loading" role="progressbar" aria-label="Loading"><div id="progress"></div></div>
     <button id="off" aria-label="Get off" title="Get off (Esc)">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg>
+      <svg aria-hidden="true"><use href="#icon-close" /></svg>
     </button>
     <button id="walk" aria-label="Walk" aria-pressed="false" title="Walk">
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="2.5" r="1.5" />
-        <path d="M8 6v4.5l-2.5 4M8 10.5l2.5 4M4 8l4-2 4 2" />
-      </svg>
+      <svg aria-hidden="true"><use href="#icon-walk" /></svg>
     </button>
-    <!-- The layers, the image, the map, the 3D and the arrows turning from Material Symbols (Apache License 2.0). -->
     <button id="layers" aria-label="Layers" aria-expanded="false" title="Layers">
-      <svg viewBox="120 -880 720 762" aria-hidden="true">
-        <path
-          d="M480-118 120-398l66-50 294 228 294-228 66 50-360 280Zm0-202L120-600l360-280 360 280-360 280Zm0-280Zm0 178 230-178-230-178-230 178 230 178Z"
-        />
-      </svg>
-      <svg class="close" viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M3 3l10 10M13 3 3 13" />
-      </svg>
-      <svg class="spin" aria-hidden="true"><use href="#autorenew" /></svg>
+      <svg aria-hidden="true"><use href="#icon-layers" /></svg>
+      <svg class="close" aria-hidden="true"><use href="#icon-close" /></svg>
+      <svg class="spin" aria-hidden="true"><use href="#icon-autorenew" /></svg>
     </button>
-    <svg style="display: none">
-      <symbol id="autorenew" viewBox="40 -920 880 880">
-        <path
-          d="M204-318q-22-38-33-78t-11-82q0-134 93-228t227-94h7l-64-64 56-56 160 160-160 160-56-56 64-64h-7q-100 0-170 70.5T240-478q0 26 6 51t18 49l-60 60ZM481-40 321-200l160-160 56 56-64 64h7q100 0 170-70.5T720-482q0-26-6-51t-18-49l60-60q22 38 33 78t11 82q0 134-93 228t-227 94h-7l64 64-56 56Z"
-        />
-      </symbol>
-    </svg>
     <div id="views" hidden>
       <button value="aerial" aria-label="Aerial" aria-pressed="false" title="Aerial">
-        <svg viewBox="120 -840 720 720" aria-hidden="true">
-          <path
-            d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm40-80h480L570-480 450-320l-90-120-120 160Zm-40 80v-560 560Z"
-          />
-        </svg>
-        <svg class="spin" aria-hidden="true">
-          <use href="#autorenew" />
-        </svg>
+        <svg aria-hidden="true"><use href="#icon-image" /></svg>
+        <svg class="spin" aria-hidden="true"><use href="#icon-autorenew" /></svg>
       </button>
       <button value="map" aria-label="Map" aria-pressed="false" title="Map">
-        <svg viewBox="120 -840 720 720" aria-hidden="true">
-          <path
-            d="m600-120-240-84-186 72q-20 8-37-4.5T120-170v-560q0-13 7.5-23t20.5-15l212-72 240 84 186-72q20-8 37 4.5t17 33.5v560q0 13-7.5 23T812-192l-212 72Zm-40-98v-468l-160-56v468l160 56Zm80 0 120-40v-474l-120 46v468Zm-440-10 120-46v-468l-120 40v474Zm440-458v468-468Zm-320-56v468-468Z"
-          />
-        </svg>
-        <svg class="spin" aria-hidden="true">
-          <use href="#autorenew" />
-        </svg>
+        <svg aria-hidden="true"><use href="#icon-map" /></svg>
+        <svg class="spin" aria-hidden="true"><use href="#icon-autorenew" /></svg>
       </button>
       <button value="city" aria-label="3D" aria-pressed="true" title="3D">
-        <svg viewBox="137 -689 686 419" aria-hidden="true">
-          <path
-            d="M490-279v-401h133q97 0 148.5 51.5T823-480q0 97-52 149t-148 52H490Zm75-72h55q66 0 97-31.5t31-97.5q0-66-31-97.5T620-609h-55v258Zm-289 81q-59 0-96-30.5T137-388l72-14q5 29 21.5 45.5T276-340q28 0 45-15.5t17-42.5q0-26-18-43t-51-17h-32v-64h30q30 0 45-14t15-37q0-23-14.5-36.5T274-623q-23 0-37.5 12T216-576l-71-8q8-53 42-79t88-26q55 0 89.5 27.5T399-581q0 30-13.5 50.5T350-496v4q30 11 46 39t16 61q0 59-37.5 90.5T276-270Z"
-          />
-        </svg>
-        <svg class="spin" aria-hidden="true">
-          <use href="#autorenew" />
-        </svg>
+        <svg aria-hidden="true"><use href="#icon-3d" /></svg>
+        <svg class="spin" aria-hidden="true"><use href="#icon-autorenew" /></svg>
       </button>
     </div>
     <button id="north" aria-label="North" title="North">
-      <svg viewBox="5.5 0.5 5 15" aria-hidden="true">
-        <path d="M8 0.5V8H5.5Z" fill="#f44336" />
-        <path d="M8 0.5V8h2.5Z" fill="#c62828" />
-        <path d="M8 15.5V8H5.5Z" fill="#fff" />
-        <path d="M8 15.5V8h2.5Z" fill="#bdbdbd" />
-      </svg>
+      <svg aria-hidden="true"><use href="#icon-north" /></svg>
     </button>
-    <!-- Its shapes ("category") from Material Symbols (Apache License 2.0). -->
     <button id="showroom-button" aria-label="Showroom" title="Showroom">
-      <svg viewBox="100 -880 800 800" aria-hidden="true">
-        <path
-          d="m260-520 220-360 220 360H260ZM700-80q-75 0-127.5-52.5T520-260q0-75 52.5-127.5T700-440q75 0 127.5 52.5T880-260q0 75-52.5 127.5T700-80Zm-580-20v-320h320v320H120Zm580-60q42 0 71-29t29-71q0-42-29-71t-71-29q-42 0-71 29t-29 71q0 42 29 71t71 29Zm-500-20h160v-160H200v160Zm202-420h156l-78-126-78 126Zm78 0ZM360-340Zm340 80Z"
-        />
-      </svg>
+      <svg aria-hidden="true"><use href="#icon-category" /></svg>
     </button>
     <div id="counter">
       <p title="Buildings">
-        <svg viewBox="4 3 16 18" aria-hidden="true">
-          <path d="M4 21V9l8-6 8 6v12h-6v-7h-4v7H4Z" />
-        </svg>
+        <svg aria-hidden="true"><use href="#icon-home" /></svg>
         <span id="Buildings"></span>
       </p>
       <p title="Bridges">
-        <svg viewBox="4 3 16 18" aria-hidden="true">
-          <path d="M4 9h16v12h-4v-3a4 4 0 0 0-8 0v3H4Z" />
-        </svg>
+        <svg aria-hidden="true"><use href="#icon-bridge" /></svg>
         <span id="Bridges"></span>
       </p>
     </div>
@@ -137,10 +149,8 @@
     </div>
     <details id="menu">
       <summary aria-label="Menu" title="Menu">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M1 3h14M1 8h14M1 13h14" />
-          <path d="M3 3l10 10M13 3 3 13" />
-        </svg>
+        <svg aria-hidden="true"><use href="#icon-menu" /></svg>
+        <svg aria-hidden="true"><use href="#icon-close" /></svg>
       </summary>
       <!-- autocomplete="off": the browser restores no box on its own, only the code sets them. -->
       <div id="entries">
@@ -218,7 +228,7 @@
       <button></button>
     </div>
     <button id="leave" aria-label="Close showroom" title="Close showroom (Esc)" hidden>
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg>
+      <svg aria-hidden="true"><use href="#icon-close" /></svg>
     </button>
     <script type="importmap">
       {

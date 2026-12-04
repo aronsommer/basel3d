@@ -3425,8 +3425,9 @@ function updateHover() {
   if (godly()) scareAt(hover.x, hover.y);
   hover = null;
   for (const ride of rides) ride.highlight(found?.ride === ride ? found.vehicle : -1);
-  renderer.domElement.style.cursor = godly() // a bold plus in God mode, as it is special
-    ? "cell"
+  renderer.domElement.classList.toggle("god", godly()); // its cursor in style.css
+  renderer.domElement.style.cursor = godly()
+    ? ""
     : aiming
       ? "crosshair"
       : found || clickable

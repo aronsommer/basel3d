@@ -154,8 +154,8 @@ p {
 /* Three lines for the menu, a cross to get off; 20px tall with their margins, as a line of
    text; the filled icons 20px themselves, lines looking bigger than shapes. Open, the menu shows
    the same cross instead, to close it. */
-#menu:not([open]) summary path:last-child,
-#menu[open] summary path:first-child {
+#menu:not([open]) summary svg:last-child,
+#menu[open] summary svg:first-child {
   display: none;
 }
 #off svg,
@@ -174,10 +174,6 @@ p {
   stroke: currentColor;
   stroke-width: 2px;
   stroke-linecap: round;
-}
-/* The walker's head filled, not a ring. */
-#walk circle {
-  fill: currentColor;
 }
 #off,
 #leave,
@@ -861,6 +857,13 @@ body[data-view] #names .landmark::after {
   background: #fff;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
   pointer-events: none;
+}
+/* The mouse in God mode: a bolt, white in a dark halo, clicking with its tip. */
+canvas.god {
+  cursor:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 -960 960 960'><path d='m320-80 40-280H160l360-520h80l-40 320h240L400-80h-80Z' fill='white' stroke='black' stroke-opacity='.5' stroke-width='80' stroke-linejoin='round' paint-order='stroke'/></svg>")
+      9 22,
+    cell;
 }
 /* The steering buttons while riding the helicopter, the UFO, a police car or a motorcycle.
    On touch screens in the bottom corners, for two thumbs: ← and → on the left; on the right

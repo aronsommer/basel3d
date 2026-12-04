@@ -14,11 +14,11 @@ const WIDTH = 100; // .prettierrc's printWidth
 const HEAD = `// Written by the Transform tool (src/placer.js). Figures: { figure, from, to: [latitude,
 // longitude, meters above sea], heading, x, z }; a number's one size: { figure, size }.
 `;
-// [name, mode, SVG icon path]
+// [name, mode]; each shows #icon-<name in lower case> (index.html).
 const TOOLS = [
-  ["Move", "translate", "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"],
-  ["Rotate", "rotate", "M19 9A8 8 0 0 0 5 8M5 3.5V8h4.5M5 15a8 8 0 0 0 14 1M19 20.5V16h-4.5"],
-  ["Scale", "scale", "M4 4h16v16H4zM8 16l8-8M11 8h5v5"],
+  ["Move", "translate"],
+  ["Rotate", "rotate"],
+  ["Scale", "scale"],
 ];
 
 // fixedAt(raycaster): what it names but does not move, the first a ray meets ({ tag: its name or a
@@ -311,9 +311,9 @@ export function createPlacer({ renderer, camera, orbit, scene, figures, fixedAt,
       buttons = box.appendChild(
         Object.assign(document.createElement("div"), { className: "row tools" }),
       );
-      for (const [name, m, icon] of TOOLS)
+      for (const [name, m] of TOOLS)
         button(buttons, name, () => use(m)).innerHTML =
-          `<svg viewBox="0 0 24 24"><path d="${icon}"/></svg>`;
+          `<svg><use href="#icon-${name.toLowerCase()}"/></svg>`;
       const row = box.appendChild(
         Object.assign(document.createElement("div"), { className: "row" }),
       );
