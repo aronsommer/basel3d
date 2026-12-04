@@ -27,8 +27,20 @@ const buffers = {}; // each file's sound, once loaded
 let locate = (path) => path; // where a file is fetched from
 // Sets where files are fetched from.
 export const soundsFrom = (where) => (locate = where);
+let muted = false; // "Sound" in the menu unticked
 
-// The audio, made on first use; the files start loading then.
+// Turns all sound on or off. Off, the audio is held, not run, and no new one-shot is kept for
+// later.
+export function soundOn(on) {
+  muted = !on;
+  if (!context) return;
+  if (!muted) load();
+  if (document.hidden) return; // resumed once shown (audio)
+  if (muted) context.suspend();
+  else context.resume();
+}
+
+// The audio, made on first use; the files start loading then, or once sound is on.
 export function audio() {
   if (!context) {
     context = new AudioContext();
@@ -49,27 +61,36 @@ export function audio() {
     mellow.frequency.value = 2500;
     mellow.gain.value = -4; // dB
     output.connect(mellow).connect(volume).connect(context.destination);
+    if (muted) context.suspend();
+    else load();
     // Silent while the page is hidden, where loops would not stop.
     document.addEventListener("visibilitychange", () =>
-      document.hidden ? context.suspend() : context.resume(),
+      document.hidden || muted ? context.suspend() : context.resume(),
     );
-    for (const name in FILES)
-      fetch(locate(`sounds/${name}.opus`))
-        .then((r) => r.arrayBuffer())
-        .then((bytes) => context.decodeAudioData(bytes))
-        .then(
-          (buffer) => (buffers[name] = buffer),
-          () => {},
-        );
-    // The rotor's parts, each made while idle, so the first flight does not stall.
-    for (const make of [
-      () => (tinted.pink ??= makeNoise("pink")),
-      () => (tinted.brown ??= makeNoise("brown")),
-      () => (turn ??= makeTurn()),
-    ])
-      (window.requestIdleCallback ?? setTimeout)(make);
   }
   return { context, noise };
+}
+
+let loading = false;
+// Loads the files and makes the rotor's parts, each while idle, so the first flight does not
+// stall; once.
+function load() {
+  if (loading) return;
+  loading = true;
+  for (const name in FILES)
+    fetch(locate(`sounds/${name}.opus`))
+      .then((r) => r.arrayBuffer())
+      .then((bytes) => context.decodeAudioData(bytes))
+      .then(
+        (buffer) => (buffers[name] = buffer),
+        () => {},
+      );
+  for (const make of [
+    () => (tinted.pink ??= makeNoise("pink")),
+    () => (tinted.brown ??= makeNoise("brown")),
+    () => (turn ??= makeTurn()),
+  ])
+    (window.requestIdleCallback ?? setTimeout)(make);
 }
 
 // A gain node to the speakers, heard from at ({ x, y, z }) if given.
@@ -108,7 +129,7 @@ export function listen(camera) {
 // Plays a file once: rate also sets its pitch, strength 0 to 1, heard from at if given.
 export function playAt(name, rate, strength, at, delay = 0) {
   const buffer = buffers[name];
-  if (!buffer) return;
+  if (!buffer || muted) return;
   const source = context.createBufferSource();
   source.buffer = buffer;
   source.playbackRate.value = rate;
@@ -143,14 +164,14 @@ export function createLoop(name, { ease = 0.05, start } = {}) {
       if (!voice) return;
       const now = context.currentTime;
       voice.node.gain.setTargetAtTime(0, now, 0.03);
-      voice.source.stop(now + 0.3);
+      voice.source.stop(muted ? now : now + 0.3); // muted, the fade would sound once on
       voice = null;
     },
   };
 }
 
-// A gain node to the speakers: from silence up to gain within 10 ms, so it does not click, then
-// fading out until seconds after now.
+// A gain node to the speakers (to none while muted): from silence up to gain within 10 ms, so it
+// does not click, then fading out until seconds after now.
 export function fade(gain, until) {
   const { context } = audio();
   const now = context.currentTime;
@@ -158,7 +179,7 @@ export function fade(gain, until) {
   node.gain.setValueAtTime(0, now);
   node.gain.linearRampToValueAtTime(gain, now + 0.01);
   node.gain.exponentialRampToValueAtTime(0.001, now + until);
-  node.connect(output);
+  if (!muted) node.connect(output);
   return node;
 }
 
@@ -305,19 +326,20 @@ function buildRotor() {
 }
 
 // A helicopter, made: call it each frame with flown (createFlight's state in src/aircraft.js) while
-// it flies, else null; it fades in and out quickly. Its rotor's speed wavers a little.
+// it flies, else null; it fades in and out quickly, and is not made while sound is off. Its rotor's
+// speed wavers a little.
 export function createRotor() {
   let voice = null; // buildRotor's nodes while it sounds
   let [time, waver, to, hold] = [0, 0, 0, 0]; // waver eases to, -1 to 1, a new one after hold s
   return (flown) => {
-    if (flown && !voice) {
+    if (flown && !voice && !muted) {
       audio();
       voice = buildRotor();
       time = context.currentTime;
     } else if (!flown && voice) {
       const now = context.currentTime;
       voice.out.gain.setTargetAtTime(0, now, 0.03);
-      for (const source of voice.sources) source.stop(now + 0.3);
+      for (const source of voice.sources) source.stop(muted ? now : now + 0.3); // as a loop's
       voice = null;
     }
     if (!voice) return;

@@ -590,9 +590,9 @@ body[data-paused] #tag {
     display: none;
   }
 }
-/* One grid for all entries: three in a row (triples), two in a row (pairs) the first and the rest;
-   the tram lines and the lines across all columns. Below the first, third and fifth of the tram
-   lines' five columns, each --column wide but the last; two hold "Swimmers". */
+/* One grid for all entries: three in a row (triples), two in a row (pairs) the first row and the
+   last; the tram lines and the lines across all columns. Below the first, third and fifth of the
+   tram lines' five columns, each --column wide but the last; two hold "Swimmers". */
 #entries {
   --column: 36px;
   display: grid;

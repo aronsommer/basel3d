@@ -47,7 +47,7 @@ import {
 import { createSprayer } from "./sprayer.js";
 import { createPlacer } from "./placer.js";
 import { createSkids } from "./skids.js";
-import { audio, listen, soundsFrom } from "./sound.js";
+import { audio, listen, soundOn, soundsFrom } from "./sound.js";
 import { createSplash } from "./splash.js";
 import { createDev } from "./dev.js";
 import HOUSE_NUMBERS from "./houses-data.js";
@@ -893,6 +893,14 @@ namesBox.addEventListener("change", () => keepOn("names", namesBox.checked));
 const aimBox = document.getElementById("aim-box");
 aimBox.checked = recallOn("aim");
 aimBox.addEventListener("change", () => keepOn("aim", aimBox.checked));
+// "Sound" in the menu: all sound, as last chosen in this browser, else on.
+const soundBox = document.getElementById("sound-box");
+soundBox.checked = recall("sound") !== "0";
+soundOn(soundBox.checked);
+soundBox.addEventListener("change", () => {
+  soundOn(soundBox.checked);
+  keepOn("sound", soundBox.checked);
+});
 
 // Fullscreen, also left with Esc. iPhone has no Fullscreen API.
 const fullscreenBox = document.getElementById("fullscreen-box");
