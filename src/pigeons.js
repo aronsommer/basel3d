@@ -531,9 +531,12 @@ export function createPigeons(places, world) {
     const [mx, mz, r] = middle(h);
     const chaser = h.errand && !h.errand.food && h.errand.b;
     const by = (reach) => chaser && Math.hypot(chaser.x - mx, chaser.z - mz) < r + reach;
+    // As far round as any stands: after feeding, some peck beyond r.
+    const list = settled(h);
+    const reach = list.reduce((m, p) => Math.max(m, Math.hypot(p.x - mx, p.z - mz)), 0);
     const coming =
-      !!danger(mx, h.y, mz, 0, false, 0, 0, r) &&
-      settled(h).some((p) => danger(p.x, p.y, p.z, 0, false));
+      !!danger(mx, h.y, mz, 0, false, 0, 0, reach) &&
+      list.some((p) => danger(p.x, p.y, p.z, 0, false));
     const startled = coming || !!startle(mx, h.y, mz, 0) || near(h) || by(BURST);
     // Back after being gone, those up in their round fly to another home.
     if (startled && !h.startled)
