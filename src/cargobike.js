@@ -15,6 +15,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { TIRE, part } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { playAt } from "./sound.js";
 import { HEAD as HEADLIGHT, TAIL, createLamps } from "./lamps.js";
 import { CRANKSET } from "./bike.js";
 import { CRANKS, HAND_Y, PIVOTS, RIDE_ARM, createCrowd, turnArm } from "./people.js";
@@ -474,10 +475,13 @@ export function createCargoBikes(places, boost, world) {
     // the following camera is turned off behind it; how far boosting shows and the view is near (0
     // to 1).
     let [rolled, pedals, heading, swing, up, near] = [0, 0, 0, 0, 0, 0];
+    let boosted = false; // boosting at the last frame
 
     // Driven by input (createDriving), else in its place.
     function update(seconds, dt, input) {
       const boosting = !!input?.fire;
+      if (boosting && !boosted) playAt("boost", 1, 1, group.position);
+      boosted = boosting;
       Object.assign(spec, boosting ? BOOST : SPEC);
       const steer = boosting ? { ...input, climb: 1 } : input; // boosting, full speed ahead
       driving.step(dt, steer);
@@ -526,7 +530,9 @@ export function createCargoBikes(places, boost, world) {
     const bike = { group, material, update, half: SPEC.half, width: SPEC.width, eye, ahead };
     // Its rear wheel alone splashes (src/splash.js), so none flies through it from the front: ahead
     // of its middle, out to either side.
-    Object.assign(bike, { fov: 0, driver, lights, wheels: [[REAR - MID, FAT]] });
+    // Its skid mark (src/skids.js).
+    const marks = [[REAR - MID, 0, 2 * FAT]];
+    Object.assign(bike, { fov: 0, driver, lights, wheels: [[REAR - MID, FAT]], marks });
     update(0, 0, null); // in place before the first frame
     return bike;
   });

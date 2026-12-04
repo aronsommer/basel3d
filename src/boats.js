@@ -19,6 +19,7 @@ import {
 } from "./lamps.js";
 import { part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { createCarSounds } from "./motor.js";
 
 const RED = 0xd8231f;
 const WHITE = 0xf2f2f0;
@@ -302,6 +303,7 @@ export function createBoats(kind, places, boost, world) {
     rocking.add(...blue.objects);
     const drive = createDriving(place, driving, world);
     const s = drive.state;
+    const sounds = createCarSounds(driving.max / 100); // as fast at full speed as a car
 
     // Driven by input (createDriving), else in its place; rocking, its lights flashing.
     function update(seconds, dt, input) {
@@ -318,6 +320,7 @@ export function createBoats(kind, places, boost, world) {
       );
       wake.update(seconds, s.speed);
       blue.update(seconds);
+      sounds(dt, s, input, group);
     }
     update(0, 0, null); // in place before the first frame
 

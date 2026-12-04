@@ -16,9 +16,14 @@ const SCATTER = 0.2; // meters
 // speed).
 const LEAVE = { carry: [0.3, 0.8], out: [-0.5, 1.2], up: [0.4, 1.6], least: 1.1, fast: 0.05 };
 
-// vehicles: [{ group, half, width, wheels? }], their groups scaled as seen (all the same in x, y,
-// z); wheels: [meters ahead of its middle, out to either side] each, as built;
-// onWater(x, z, y): whether one at x, y, z drives on the water; level: the water's scene y.
+// A vehicle's wheels: its own, or four, RIM of its half length and width out from its middle;
+// each [meters ahead of its middle, out to either side], as built.
+export const wheelsOf = ({ half, width, wheels }) =>
+  wheels ?? [1, -1].map((a) => [a * RIM[0] * half, (RIM[1] * width) / 2]);
+
+// vehicles: [{ group, half, width, wheels? }] (wheelsOf), their groups scaled as seen (all the same
+// in x, y, z); onWater(x, z, y): whether one at x, y, z drives on the water; level: the water's
+// scene y.
 export function createSplash(vehicles, onWater, level) {
   const surface = Math.fround(level); // as stored in drops, so one left there counts as in the air
   const drops = new Float32Array(3 * DROPS).fill(-1e4); // in the air: those at surface or above
@@ -35,10 +40,7 @@ export function createSplash(vehicles, onWater, level) {
   );
   points.frustumCulled = false;
   const was = vehicles.map(({ group }) => group.position.clone()); // each one's last place
-  const wheels = vehicles.map(
-    ({ half, width, wheels }) =>
-      wheels ?? [1, -1].map((a) => [a * RIM[0] * half, (RIM[1] * width) / 2]),
-  );
+  const wheels = vehicles.map(wheelsOf);
   let [next, due, flying] = [0, new Float32Array(vehicles.length), false];
   const between = ([a, b]) => a + (b - a) * Math.random();
 

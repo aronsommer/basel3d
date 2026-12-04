@@ -7,8 +7,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { glow, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { createCarSounds } from "./motor.js";
 import { HEAD, TAIL, createLamps } from "./lamps.js";
-import { audio, fade } from "./sound.js";
+import { MADE, audio, fade } from "./sound.js";
 
 const TRACK = 1.45; // meters from the middle to each track's
 const GAP = 2 * TRACK - 0.62; // meters between the tracks (0.62 m wide), the hull's width
@@ -160,12 +161,12 @@ export function createTanks(places, boost, world) {
       sound.start(now, Math.random() * 0.9); // from somewhere in the noise
       sound.stop(now + seconds);
     };
-    dull(600, 0.9, 0.8);
-    dull(220, 0.4, 2);
+    dull(600, 0.9 * MADE.boom, 0.8);
+    dull(220, 0.4 * MADE.boom, 2);
     const thump = context.createOscillator();
     thump.frequency.setValueAtTime(60, now);
     thump.frequency.exponentialRampToValueAtTime(25, now + 0.5);
-    thump.connect(fade(1, 0.6));
+    thump.connect(fade(MADE.boom, 0.6));
     thump.start(now);
     thump.stop(now + 0.6);
   }
@@ -198,6 +199,8 @@ export function createTanks(places, boost, world) {
     );
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
+    const sounds = createCarSounds(RADIUS);
+    const corners = [6, 13, 0, 7].map((k) => wheels[k]); // front and back of each track
     const shown = [0, 0]; // meters each track (left, right) is shown to have moved
     let gone = [0, 0]; // meters each track has moved, at the last frame
     let recoil = 0; // 1 when it fires, down to 0 in half a second
@@ -221,6 +224,7 @@ export function createTanks(places, boost, world) {
       now.forEach((d, k) => (shown[k] += THREE.MathUtils.clamp(d - gone[k], -SLIDE, SLIDE)));
       gone = now;
       for (const mesh of wheels) mesh.rotation.x = shown[mesh.position.x > 0 ? 0 : 1] / RADIUS;
+      sounds(dt, s, input, group, corners);
       for (let i = 0; i < 2 * LINKS; i++) {
         const k = i < LINKS ? 0 : 1;
         const u = (((((i % LINKS) * LOOP) / LINKS + shown[k]) % LOOP) + LOOP) % LOOP;
@@ -253,6 +257,7 @@ export function createTanks(places, boost, world) {
       half: SPEC.half,
       width: SPEC.width,
       lights,
+      marks: [[0, TRACK, 0.66]], // its skid marks (src/skids.js)
       // The gun is to point along a scene direction (unit); to be called every frame it is.
       train(direction) {
         wanted.copy(direction);

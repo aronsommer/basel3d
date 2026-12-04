@@ -11,6 +11,7 @@ import {
   strobe,
   windowShader,
 } from "./lamps.js";
+import { createFlightSound } from "./motor.js";
 import { part, profile } from "./parts.js";
 import { riders } from "./riders.js";
 
@@ -168,8 +169,10 @@ export function createPlanes(boost, flight, places) {
       };
       return { ...flight, mesh, lights, craft };
     });
+  const engines = createFlightSound("jet"); // of the one flown
   // Each placed by flown (createFlight) while it is the one flown (flier), else on its oval.
   const update = (seconds, flier, flown) => {
+    engines(flights.some(({ craft }) => craft === flier) ? flown : null);
     for (const { mesh, lights, height, direction, start, craft } of flights) {
       lights.update(seconds);
       mesh.scale.setScalar(boost(mesh.position));
@@ -311,8 +314,10 @@ export function createHelicopter(cx, cz, radius, height, scale, flight) {
   group.scale.setScalar(scale);
   group.rotation.order = "YXZ"; // heading first, then pitch and bank in the helicopter's frame
 
+  const rotorSound = createFlightSound("helicopter");
   // Placed by flown (createFlight) while steered, else back on its circle.
   const update = (seconds, flown) => {
+    rotorSound(flown);
     if (flown) {
       group.position.set(flown.x, flown.y, flown.z);
       group.rotation.set(flown.nose, flown.heading, -0.3 * flown.turn * flown.speed);

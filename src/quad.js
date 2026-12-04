@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { TIRE, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { createCarSounds } from "./motor.js";
 import { HEAD, TAIL, createLamps } from "./lamps.js";
 
 const AXLES = 1.25; // meters between them
@@ -233,6 +234,7 @@ export function createQuads(places, boost, world) {
     );
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
+    const sounds = createCarSounds(WHEELS[1].radius);
     let lift = 0; // radians the front is up
     let rolled = 0; // s.rolled at the last frame
 
@@ -257,10 +259,13 @@ export function createQuads(places, boost, world) {
         if (k < 2) wheel.rotation.y = s.steer;
       });
       rolled = s.rolled;
+      sounds(dt, s, input, group, wheels);
     }
     update(0, 0, null); // in place before the first frame
 
     driver.visible = false;
-    return { group, material, update, half: SPEC.half, width: SPEC.width, driver, lights };
+    // Its skid marks (src/skids.js).
+    const marks = WHEELS.map(({ x, width }, k) => [((k ? -1 : 1) * AXLES) / 2, x, width]);
+    return { group, material, update, half: SPEC.half, width: SPEC.width, driver, lights, marks };
   }
 }

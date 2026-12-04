@@ -38,6 +38,7 @@ All OpenStreetMap data is as of `OSM_DATE` in `tools/osm.mjs`.
 - The viewer loads each file in `public/` with its hash from `public/size.json`: after changing one by hand, run `node tools/size.mjs`.
 - The deploy (`.github/workflows/deploy.yml`) bundles `src/main.js` and the two workers; a new worker needs its own line there.
 - The converters read each other's output: terrain first, then buildings, bridges and trees, then the rest.
+- Sounds: `npm run sounds` (needs ffmpeg) turns `data/sounds/<name>.flac` into `public/sounds/<name>.opus`; how loud each one plays is set in `src/sound.js`.
 
 ## License
 

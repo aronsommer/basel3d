@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { TIRE, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { createCarSounds } from "./motor.js";
 import { HEAD, createLamps } from "./lamps.js";
 
 // Built in units of 100 mm of the model (Traxxas: 798 × 595 × 258 mm, wheelbase 480 mm, ground
@@ -555,6 +556,7 @@ export function createXrts(places, boost, world) {
     });
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
+    const sounds = createCarSounds(WHEEL * SIZE);
     let lift = 0; // radians the front is up
     let squat = 0; // radians the body is nose up on its springs
     let swing = 0; // radians a second it turns so
@@ -621,6 +623,7 @@ export function createXrts(places, boost, world) {
         if (k < 2) wheel.rotation.y = s.steer;
       });
       rolled = s.rolled;
+      sounds(dt, s, input, group, wheels);
     }
     update(0, 0, null); // in place before the first frame
 
@@ -636,6 +639,8 @@ export function createXrts(places, boost, world) {
       view.lookAt(at(AHEAD, ahead));
     }
 
-    return { group, material, update, look, half: SPEC.half, width: SPEC.width, lights };
+    // Its skid marks (src/skids.js).
+    const marks = [AXLE, -AXLE].map((z) => [z * SIZE, TRACK * SIZE, TREAD * SIZE]);
+    return { group, material, update, look, half: SPEC.half, width: SPEC.width, lights, marks };
   }
 }

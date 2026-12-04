@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { TIRE, part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { createCarSounds } from "./motor.js";
 import { HEAD, LEFT, RIGHT, TAIL, createLamps } from "./lamps.js";
 
 // Front, back: radius, width and z of the axle in meters; the front one at the fork's foot.
@@ -211,6 +212,7 @@ export function createMotorcycles(places, boost, world) {
     });
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
+    const sounds = createCarSounds(WHEELS[1].radius);
     let lift = 0; // radians the front is up
     let rolled = 0; // s.rolled at the last frame
 
@@ -236,10 +238,13 @@ export function createMotorcycles(places, boost, world) {
       });
       rolled = s.rolled;
       wheels[0].rotation.y = s.steer;
+      sounds(dt, s, input, group, wheels);
     }
     update(0, 0, null); // in place before the first frame
 
     driver.visible = false;
-    return { group, material, update, half: SPEC.half, width: SPEC.width, driver, lights };
+    // Its skid mark (src/skids.js).
+    const marks = [[WHEELS[1].z, 0, WHEELS[1].width]];
+    return { group, material, update, half: SPEC.half, width: SPEC.width, driver, lights, marks };
   }
 }

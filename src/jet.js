@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CLEAR, PORT, STARBOARD, createFlightLights, strobe } from "./lamps.js";
+import { createFlightSound } from "./motor.js";
 import { glow, part, profile } from "./parts.js";
 
 const SCALE = 2;
@@ -154,7 +155,9 @@ export function createJet({ x, y, z, heading }, boost, level) {
 
   // Placed by flown while flown, its fire growing with its speed and flickering, else parked on its
   // legs.
+  const engines = createFlightSound("jet");
   const update = (seconds, flown) => {
+    engines(flown);
     if (flown) {
       group.position.set(flown.x, flown.y, flown.z);
       group.rotation.set(flown.nose - level, flown.heading, -0.9 * flown.turn * flown.speed);

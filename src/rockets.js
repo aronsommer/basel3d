@@ -5,7 +5,7 @@
 // shots fly so too.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { audio, fade, play } from "./sound.js";
+import { MADE, audio, fade, playAt } from "./sound.js";
 
 // Meters per second each kind starts at, the meters per second² it speeds up by and the speed it
 // reaches: a rocket; a shell, fast from the gun; a plane's, from the speed it drops at; a fireball.
@@ -28,8 +28,8 @@ const MAX = 256; // rockets in flight at most
 const SHELL = 0.35; // a shell's size, of a rocket's
 
 // structures: from buildings.js; heightAt(x, z): the terrain height; camera: where the whoosh is
-// heard; fireSound: a promise of the fire shot's sound file (its bytes).
-export function createRockets(scene, structures, heightAt, camera, onHit, fireSound) {
+// heard.
+export function createRockets(scene, structures, heightAt, camera, onHit) {
   // A dark body with a glowing tail, and a fading smoke trail behind, the nose along +z; meters.
   // All rockets are instances of these two, in two draw calls.
   const colored = (geometry, color) => {
@@ -125,27 +125,15 @@ export function createRockets(scene, structures, heightAt, camera, onHit, fireSo
     filter.frequency.setValueAtTime(long ? 300 : 700, now);
     if (long) filter.frequency.exponentialRampToValueAtTime(2500, now + 0.25);
     filter.frequency.exponentialRampToValueAtTime(150, now + length);
-    const volume = 0.15 * THREE.MathUtils.clamp(200 / Math.max(distance, 1), 0.05, 1);
+    const volume = MADE.whoosh * THREE.MathUtils.clamp(200 / Math.max(distance, 1), 0.05, 1);
     sound.connect(filter).connect(fade(volume, length));
     sound.start(now, Math.random() * 2); // from somewhere in the noise, so each is a bit different
     sound.stop(now + length);
   }
 
-  // A fire shot's sound, quieter far away, at most VOICES at once.
-  const VOICES = 3;
-  let decoded = null;
-  let ends = []; // when those playing end (seconds)
-  function roar(distance) {
-    const { context } = audio();
-    decoded ??= fireSound.then((bytes) => context.decodeAudioData(bytes.slice(0)));
-    const volume = 0.15 * THREE.MathUtils.clamp(200 / Math.max(distance, 1), 0.05, 1);
-    decoded.then((buffer) => {
-      ends = ends.filter((end) => end > context.currentTime);
-      if (ends.length >= VOICES) return;
-      ends.push(context.currentTime + buffer.duration);
-      play(buffer, volume);
-    });
-  }
+  // A fire shot's sound, quieter far away.
+  const roar = (distance) =>
+    playAt("fireball", 1, THREE.MathUtils.clamp(200 / Math.max(distance, 1), 0.05, 1));
 
   return {
     // The first point on the line from origin along direction (unit) that meets a building or

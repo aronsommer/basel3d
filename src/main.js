@@ -46,6 +46,8 @@ import {
 } from "./graffiti.js";
 import { createSprayer } from "./sprayer.js";
 import { createPlacer } from "./placer.js";
+import { createSkids } from "./skids.js";
+import { audio, listen, soundsFrom } from "./sound.js";
 import { createSplash } from "./splash.js";
 import { createDev } from "./dev.js";
 import HOUSE_NUMBERS from "./houses-data.js";
@@ -260,6 +262,10 @@ for (const type of ["pointerup", "pointercancel"])
 // measured against the sizes in public/size.json (tools/size.mjs). Each file is requested with
 // ?v=<content hash>, size.json with the deploy's timestamp (.github/workflows/deploy.yml).
 const files = await fetch("public/size.json?v=__BUILD_TIMESTAMP__").then((r) => r.json());
+// Sounds (src/sound.js), from the first click or key press, as browsers ask.
+soundsFrom((path) => `public/${path}?v=${files[path]?.hash}`); // one missing stays silent
+for (const type of ["pointerdown", "keydown"])
+  addEventListener(type, () => audio(), { once: true, capture: true });
 function load(paths, show) {
   const total = paths.reduce((sum, path) => sum + files[path].size, 0);
   let loaded = 0;
@@ -604,13 +610,11 @@ function destroy(number) {
 function save(numbers) {
   return keep("destroyed", JSON.stringify({ models: MODELS, numbers }));
 }
-// The basilisk's fire shot sound.
-const fireSound = load(["fireball.mp3"], () => {}).then(([bytes]) => bytes);
 // What a shot does where it arrives, by what it was aimed at (rockets.aim): a building or bridge
 // is destroyed, the ground gets a small blast.
 const strike = (met, at) =>
   met === "ground" ? explosions.burst(at) : met.group ? targets.hit(met, pilot()) : destroy(met);
-const rockets = createRockets(scene, structures, heightAt, camera, strike, fireSound);
+const rockets = createRockets(scene, structures, heightAt, camera, strike);
 
 // Shows the map or the aerial photo as the ground (showView) once ready, if still the last asked
 // for; the photo is loaded on first use, once, again only if that failed. Only the shown textures
@@ -2156,6 +2160,14 @@ const splash = createSplash(
   WATER,
 );
 scene.add(splash.points);
+// Tires screeching and leaving marks on the road vehicles' hard turns and braking, not on the
+// Rhine (src/skids.js).
+const skids = createSkids(
+  [police, ambulances, fireTrucks, motorcycles, quads, catCars, xrts, tanks, cargoBikes].flat(),
+  world.ground,
+  inRhine,
+);
+scene.add(skids.mesh);
 // People and animals flee (src/people.js: dodge, createFlight; the girl on her bike, the cyclists
 // ride out of the way) from what moves on the ground or water, in the Rhine swimming: the
 // cars of trams, trains and road vehicles that go and their ways WARN seconds ahead (traffic), and
@@ -4077,6 +4089,7 @@ renderer.setAnimationLoop((time) => {
   drive(dt, oneself());
   flee(dt);
   splash.update(dt);
+  skids.update(dt);
   for (const clique of cliques) clique.carry();
   if (riding?.ride.away?.(riding.vehicle)) getOff();
   afloat += dt;
@@ -4104,6 +4117,7 @@ renderer.setAnimationLoop((time) => {
     turnHead();
   }
   camera.updateMatrixWorld(); // this frame's view for onScreen, not the last one rendered
+  listen(camera); // the vehicles' sounds heard from there (src/sound.js)
   const beaming = pilot()?.search ?? (riding?.ride.beam ? riding.ride : searchlight());
   shine(beaming, riding?.vehicle, camera);
   shoot(time / 1000);

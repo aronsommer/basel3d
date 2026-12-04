@@ -19,6 +19,7 @@ import {
   strobe,
 } from "./lamps.js";
 import { night } from "./daylight.js";
+import { createFlightSound } from "./motor.js";
 import { bulb, glow, part } from "./parts.js";
 
 const RED = 0xd8231f;
@@ -311,8 +312,10 @@ export function createRega({ x, y, z, heading }, model, boost) {
   );
   const parked = new THREE.Vector3(x, y + 0.3 + floor, z);
 
+  const rotorSound = createFlightSound("helicopter");
   // Placed by flown while flown, else parked on its pad; its lights flashing.
   const update = (seconds, flown) => {
+    rotorSound(flown);
     if (flown) {
       group.position.set(flown.x, flown.y, flown.z);
       group.rotation.set(flown.nose, flown.heading, -0.3 * flown.turn * flown.speed);

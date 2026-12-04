@@ -14,6 +14,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { part } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { createCarSounds } from "./motor.js";
 import { createWake } from "./boats.js";
 import { AFLOAT, HEAD, createLamps } from "./lamps.js";
 import {
@@ -612,6 +613,7 @@ export function createM41s(places, boost, world) {
     let [next, due, flying] = [0, 0, false];
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
+    const sounds = createCarSounds(SPEC.max / 100); // as fast at full speed as a car
 
     // A drop thrown from lx, ly, lz in the boat (meters, as drawn), with speed share carry along
     // its heading, out meters a second to its side (lx's) and up.
@@ -653,6 +655,7 @@ export function createM41s(places, boost, world) {
         -s.turn * BANK * Math.min(1, speed / FIRM) + 0.02 * rest * Math.sin(seconds * 1.1);
       rudder.rotation.y = -s.turn * RUDDER; // its back edge to the side it turns to
       wake.update(seconds, s.speed);
+      sounds(dt, s, input, group);
       // New drops, as many as its speed asks.
       const strength = speed > SLOW ? Math.min(1, speed / STRONG) : 0;
       if (!dt || (!strength && !flying)) return;

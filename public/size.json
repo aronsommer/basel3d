@@ -51,10 +51,6 @@
   "size": 13332,
   "hash": "a4a976ef"
  },
- "fireball.mp3": {
-  "size": 3943,
-  "hash": "4899c214"
- },
  "ground/map.bin": {
   "size": 886418,
   "hash": "d13d12de"
@@ -414,6 +410,54 @@
  "ships.bin": {
   "size": 30672,
   "hash": "bfbbe582"
+ },
+ "sounds/bell.opus": {
+  "size": 15277,
+  "hash": "614d3319"
+ },
+ "sounds/boost.opus": {
+  "size": 35677,
+  "hash": "4aa99339"
+ },
+ "sounds/collision.opus": {
+  "size": 7125,
+  "hash": "746ec21e"
+ },
+ "sounds/engine.opus": {
+  "size": 18162,
+  "hash": "ac939b50"
+ },
+ "sounds/fireball.opus": {
+  "size": 5270,
+  "hash": "c71e7983"
+ },
+ "sounds/helicopter.opus": {
+  "size": 15631,
+  "hash": "e0bd3f7e"
+ },
+ "sounds/horn.opus": {
+  "size": 9035,
+  "hash": "1fe51920"
+ },
+ "sounds/jet.opus": {
+  "size": 18607,
+  "hash": "72dab7a4"
+ },
+ "sounds/skidding.opus": {
+  "size": 9869,
+  "hash": "d4df0d22"
+ },
+ "sounds/suspension.opus": {
+  "size": 3521,
+  "hash": "947820a9"
+ },
+ "sounds/tires.opus": {
+  "size": 31823,
+  "hash": "84b45092"
+ },
+ "sounds/ufo.opus": {
+  "size": 63535,
+  "hash": "e310a261"
  },
  "streetmap.bin": {
   "size": 1246085,

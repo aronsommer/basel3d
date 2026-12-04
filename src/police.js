@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { createCarSounds } from "./motor.js";
 import { HEAD, LEFT, RIGHT, TAIL, createBlueLights, createLamps } from "./lamps.js";
 
 const WIDTH = 1.9; // meters
@@ -274,6 +275,7 @@ export function createPolice(places, boost, world) {
     );
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
+    const sounds = createCarSounds(WHEEL);
 
     // Driven by input (createDriving), else in its place; its lights flashing.
     function update(seconds, dt, input) {
@@ -286,10 +288,13 @@ export function createPolice(places, boost, world) {
         wheel.rotation.x = s.rolled / WHEEL;
         if (k < 2) wheel.rotation.y = s.steer;
       });
+      sounds(dt, s, input, group, wheels);
       blue.update(seconds);
     }
     update(0, 0, null); // in place before the first frame
 
-    return { group, material, update, half: SPEC.half, width: SPEC.width, lights };
+    // Its skid marks (src/skids.js).
+    const marks = [AXLES / 2, -AXLES / 2].map((z) => [z, 0.87, 0.22]);
+    return { group, material, update, half: SPEC.half, width: SPEC.width, lights, marks };
   }
 }

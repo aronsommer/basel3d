@@ -15,9 +15,20 @@ const GRAVITY = 9.81;
 // ({ ground(x, z, y): the scene y of the top under a point at y, blocked(from, to): whether a
 // building is in the way, intoArea(x, z): [x, z] moved into the terrain's area }). Its state:
 // { x, y, z, heading, speed, turn (the input eased, -1 to 1), steer (the front wheel's angle),
-// pitch, rolled (meters, for the wheels), fall }.
+// pitch, rolled (meters, for the wheels), fall, landed (meters per second it came down at this
+// step, else 0), hit (meters per second a wall took off its speed this step) }.
 export function createDriving(place, spec, { ground, blocked, intoArea }) {
-  const parked = { ...place, speed: 0, fall: 0, turn: 0, steer: 0, pitch: 0, rolled: 0 };
+  const parked = {
+    ...place,
+    speed: 0,
+    fall: 0,
+    turn: 0,
+    steer: 0,
+    pitch: 0,
+    rolled: 0,
+    landed: 0,
+    hit: 0,
+  };
   const state = { ...parked };
   const from = new THREE.Vector3();
   const to = new THREE.Vector3();
@@ -57,6 +68,7 @@ export function createDriving(place, spec, { ground, blocked, intoArea }) {
     const [fx, fz] = [Math.sin(s.heading), Math.cos(s.heading)];
     const travel = s.speed * dt;
     const [dx, dz] = [fx * travel, fz * travel];
+    const before = s.speed;
     if (travel && !free(dx, dz)) {
       // Slides along a wall, slowing down; head on, it stops.
       if (free(dx, 0)) s.x += dx;
@@ -64,13 +76,15 @@ export function createDriving(place, spec, { ground, blocked, intoArea }) {
       else s.speed = 0;
       s.speed *= 1 - Math.min(1, dt * 3);
     } else [s.x, s.z] = [s.x + dx, s.z + dz];
+    s.hit = Math.abs(before - s.speed);
     [s.x, s.z] = intoArea(s.x, s.z);
     s.rolled += travel;
 
     s.fall += GRAVITY * dt;
     s.y -= s.fall * dt;
     const below = ground(s.x, s.z, s.y);
-    if (s.y <= below) [s.y, s.fall] = [below, 0];
+    s.landed = 0;
+    if (s.y <= below) [s.y, s.landed, s.fall] = [below, s.fall, 0];
     // Tilted by the ground under its axles, nose down where the front is lower.
     const half = spec.axles / 2;
     const front = ground(s.x + fx * half, s.z + fz * half, s.y);

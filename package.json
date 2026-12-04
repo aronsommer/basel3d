@@ -17,6 +17,7 @@
     "walks": "node tools/walks.mjs && node tools/size.mjs && node tools/data.mjs",
     "names": "node tools/names.mjs && node tools/size.mjs && node tools/data.mjs",
     "streetmap": "node tools/streetmap.mjs && node tools/size.mjs && node tools/data.mjs",
+    "sounds": "node tools/sounds.mjs && node tools/size.mjs && node tools/data.mjs",
     "sites": "node tools/sites.mjs && npx prettier --write src/sites-data.js && node tools/data.mjs",
     "accept-data": "node tools/data.mjs accept",
     "obstacles": "node tools/obstacles.mjs && npx prettier --write src/obstacles-data.js src/cranes-data.js tools/obstacles.json",

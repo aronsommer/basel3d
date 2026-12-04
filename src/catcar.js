@@ -7,6 +7,7 @@ import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometr
 import { MAGENTA } from "./lines.js";
 import { TIRE, part } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { createCarSounds } from "./motor.js";
 import { EYE, createLamps } from "./lamps.js";
 
 const GOLD = 0xca982a; // the body texture's mean
@@ -221,6 +222,7 @@ export function createCatCars(places, boost, world) {
     );
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
+    const sounds = createCarSounds(radius);
     let rolled = 0; // s.rolled at the last frame
 
     // Driven by input (createDriving), else in its place; the tail rising and sinking.
@@ -240,9 +242,12 @@ export function createCatCars(places, boost, world) {
         if (k < 2) wheel.rotation.y = s.steer;
       });
       rolled = s.rolled;
+      sounds(dt, s, input, group, wheels);
     }
     update(0, 0, null); // in place before the first frame
 
-    return { group, material, update, half: SPEC.half, width: SPEC.width, lights };
+    // Its skid marks (src/skids.js).
+    const marks = [AXLES / 2, -AXLES / 2].map((z) => [z, WHEEL.x, WHEEL.width]);
+    return { group, material, update, half: SPEC.half, width: SPEC.width, lights, marks };
   }
 }

@@ -2,7 +2,7 @@
 // faces (walls, roof planes), cut into pieces, fly apart, fall and sink into the ground, with a
 // fireball, smoke and a bang. A building leaves scorched ground, where flames keep burning.
 import * as THREE from "three";
-import { audio, fade } from "./sound.js";
+import { MADE, audio, fade } from "./sound.js";
 import { PAVILION_BLACK, PAVILION_CENTER, PAVILION_RADIUS } from "./pavilion.js";
 
 const GRAVITY = 30; // m/s², three times real, so the pieces are down within about a second
@@ -457,16 +457,19 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
   }
 
   // A bang, dull, not a shot's crack: a low thump and a deep rumble swelling up within SWELL
-  // seconds and fading out, about 0.32 as loud as the speakers allow (the thump a third louder),
-  // quieter far away and by loudness (0 to 1); each different: louder or softer (± 20 %), in its
-  // thump's pitch, its rumble duller or clearer (± 30 %), and a little in length (± 15 %).
+  // seconds and fading out, at MADE.bang (the thump a third louder), quieter far away and by
+  // loudness (0 to 1); each different: louder or softer (± 20 %), in its thump's pitch, its rumble
+  // duller or clearer (± 30 %), and a little in length (± 15 %).
   const SWELL = 0.09;
   function bang(distance, scale, loudness = 1) {
     const { context, noise } = audio();
     const now = context.currentTime;
     const vary = (by = 0.15) => 1 - by + Math.random() * 2 * by; // 1 ± by
     const volume =
-      0.32 * vary(0.2) * loudness * THREE.MathUtils.clamp(500 / Math.max(distance, 1), 0.05, 1);
+      MADE.bang *
+      vary(0.2) *
+      loudness *
+      THREE.MathUtils.clamp(500 / Math.max(distance, 1), 0.05, 1);
     const length = (1.3 + scale) * vary();
     const rumble = context.createBufferSource();
     rumble.buffer = noise;

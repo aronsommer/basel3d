@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { part, profile } from "./parts.js";
 import { createDriving } from "./drive.js";
+import { createCarSounds } from "./motor.js";
 import { HEAD, LEFT, RIGHT, TAIL, createBlueLights, createLamps } from "./lamps.js";
 
 const WIDTH = 2.5; // meters
@@ -338,6 +339,7 @@ export function createFireTrucks(places, boost, world) {
     let [nextDrop, due, sprayed] = [0, 0, -Infinity]; // the drop to send next, how many, when last
     const from = new THREE.Vector3();
     const driving = createDriving(place, SPEC, world);
+    const sounds = createCarSounds(WHEEL);
     const s = driving.state;
     let setup = 0; // 0 all in, to 1 all up
     let [yaw, reach] = [0, START]; // the ladder's, all up: turned, and how far out (0 to 1)
@@ -388,6 +390,7 @@ export function createFireTrucks(places, boost, world) {
         wheel.rotation.x = s.rolled / WHEEL;
         if (k < 2) wheel.rotation.y = s.steer;
       });
+      sounds(dt, s, steer, group, wheels);
       // Outriggers in the first quarter, raising up to 0.6, extending to the end.
       const out = clamp01(setup * 4);
       legs.forEach((leg, k) => {
@@ -467,6 +470,11 @@ export function createFireTrucks(places, boost, world) {
       half: SPEC.half,
       width: SPEC.width,
       lights,
+      // Its skid marks (src/skids.js).
+      marks: [
+        [AXLES[0], 1.05, 0.32],
+        [AXLES[1], 0.95, 0.55],
+      ],
     };
   }
 }

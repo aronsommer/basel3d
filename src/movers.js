@@ -14,6 +14,7 @@ import {
 } from "./lamps.js";
 import { BUS, ROAD, SIGN, STROKES, TRAINS, articulatedBus, signOf, trams } from "./vehicles.js";
 import { checkLines } from "./lines.js";
+import { playAt } from "./sound.js";
 
 export const CELL = 20; // meters of the grids of the traffic's car points
 export const cell = (x, z) => (Math.floor(x / CELL) + 1000) * 4096 + Math.floor(z / CELL) + 1000;
@@ -593,8 +594,9 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
   };
   // Those going towards one walking or driving (walker: scene x, y, z and half its width; null:
   // none), at most FLASH_AHEAD seconds away on their way, flash thrice in FLASH_FOR seconds, again
-  // only once they have had none ahead for REST seconds.
-  const [FLASH_AHEAD, FLASH_FOR, REST] = [4, 0.75, 3];
+  // only once they have had none ahead for REST seconds; close by, trams ring and cars honk, once.
+  const [FLASH_AHEAD, FLASH_FOR, REST, CLOSE] = [4, 0.75, 3, 20];
+  const call = { tram: "bell", car: "horn" }[kind];
   const REACH = SPEED * FLASH_AHEAD; // meters
   const ASIDE = 0.5; // meters beside a vehicle that still count
   const LEVEL = 3; // meters higher or lower, at most
@@ -610,7 +612,11 @@ export function createMovers({ routes }, points, kind, traffic, { boost, camera,
         at(line, d + s, front);
         const off = Math.hypot(walker.x - front.x, walker.z - front.z);
         if (off > HALF + ASIDE + walker.half || Math.abs(walker.y - front.y) > LEVEL) continue;
-        if (!(vehicle.seen > 0)) vehicle.flash = FLASH_FOR;
+        if (!(vehicle.seen > 0)) [vehicle.flash, vehicle.called] = [FLASH_FOR, false];
+        if (call && s <= CLOSE && !vehicle.called) {
+          vehicle.called = true;
+          playAt(call, 1, 1, at(line, d, front)); // from its front
+        }
         vehicle.seen = REST;
         return;
       }
