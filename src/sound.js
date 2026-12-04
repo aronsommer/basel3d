@@ -8,7 +8,6 @@ const FILES = {
   collision: 0.49,
   skidding: 0.11, // a wheel's
   jet: 0.13,
-  ufo: 0.6,
   boost: 0.16,
   fireball: 0.15,
   bell: 0.5,

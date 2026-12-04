@@ -6,7 +6,6 @@ import * as THREE from "three";
 import { PAVILION_BLACK, pavilionLights } from "./pavilion.js";
 import { createSearchlight } from "./lamps.js";
 import { MADE, fade, audio } from "./sound.js";
-import { createFlightSound } from "./motor.js";
 
 export const PLACE = [-201.4, -1885.9]; // scene x, z of its place
 const ABOVE = 7; // meters between its underside and what is below its place
@@ -150,10 +149,8 @@ export function createUfo(boost, roof, [cx, cz] = PLACE) {
 
   const place = new THREE.Vector3(); // its place
   let nextRoof = 0; // when to look up the roof again (seconds), in case it was blown up
-  const hum = createFlightSound("ufo");
   // flown (createFlight in src/main.js) while ridden, else null.
   function update(seconds, dt, flown) {
-    hum(flown);
     if (seconds >= nextRoof) {
       nextRoof = seconds + 5;
       place.set(cx, roof(cx, cz) + ABOVE, cz);
