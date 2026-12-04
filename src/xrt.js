@@ -25,8 +25,8 @@ const RIM = 0.55; // the wheels' radius
 const LUGS = 18; // tread blocks around a tire in each of its two rows
 // Radians a wheel is shown turning per frame at most: turning faster, its tread blocks (10° apart,
 // the rows staggered) would seem to stand or turn back, as wheels in films.
-const SPIN = 0.06;
-const ROLL = 0.03; // radians the body rolls out of a turn at most, steering fully at speed
+const SPIN = 0.08;
+const ROLL = 0.1; // radians the body rolls out of a turn at most, steering fully at speed, on its springs
 const FIRM = 8; // meters per second below which it rolls less, the slower the less
 // Radians the front rises about the back wheels while speeding up: from WHEELIE at a standstill,
 // where with the body's squat the wheelie bar's wheels come down to the ground, down to LIFT at
@@ -560,6 +560,8 @@ export function createXrts(places, boost, world) {
     let lift = 0; // radians the front is up
     let squat = 0; // radians the body is nose up on its springs
     let swing = 0; // radians a second it turns so
+    let roll = 0; // radians the body rolls to the right
+    let sway = 0; // radians a second it rolls so
     let speed = 0; // s.speed at the last frame
     let rolled = 0; // s.rolled at the last frame
     let flip = -1; // seconds into a backflip, or -1
@@ -572,8 +574,6 @@ export function createXrts(places, boost, world) {
     function update(seconds, dt, input) {
       driving.step(dt, input);
       lights.update(input);
-      // Rolling out of the turn as far as it steers; positive to the right.
-      model.rotation.z = s.turn * ROLL * Math.min(1, Math.max(0, s.speed) / FIRM);
       // Speeding up, the front rises about where the back wheels stand, most from a standstill;
       // pressing the gas again while slow, it rises again.
       const rising = input?.climb > 0 && s.speed >= 0 && s.speed < SPEC.max;
@@ -587,6 +587,10 @@ export function createXrts(places, boost, world) {
       speed = s.speed;
       swing += (STIFF * (SQUAT * THREE.MathUtils.clamp(push, -0.6, 1) - squat) - DAMP * swing) * dt;
       squat += swing * dt;
+      // Rolling out of the turn as far as it steers, on the same springs.
+      const out = s.turn * ROLL * Math.min(1, Math.max(0, s.speed) / FIRM);
+      sway += (STIFF * (out - roll) - DAMP * sway) * dt;
+      roll += sway * dt;
       if (input?.fire && !fired && flip < 0) flip = 0;
       fired = !!input?.fire;
       flip = input && flip >= 0 && flip + dt < FLIP ? flip + dt : -1;
@@ -599,12 +603,18 @@ export function createXrts(places, boost, world) {
         model.rotation.x = -turn;
         model.position.set(0, c - c * Math.cos(turn) + 4 * HOP * t * (1 - t), c * Math.sin(turn));
       }
-      // Turned nose up about its middle at the axles' height; each corner swings about its axle
-      // carrier so its inner end follows the body there.
-      body.rotation.x = -squat;
-      body.position.set(0, WHEEL * (1 - Math.cos(squat)), WHEEL * Math.sin(squat));
+      // Turned nose up and rolled about its middle at the axles' height; each corner swings about
+      // its axle carrier so its inner end follows the body there.
+      body.rotation.set(-squat, 0, roll);
+      body.position.set(
+        WHEEL * Math.sin(roll),
+        WHEEL * (1 - Math.cos(roll) * Math.cos(squat)),
+        WHEEL * Math.cos(roll) * Math.sin(squat),
+      );
       suspension.forEach((corner, k) => {
-        const up = (k < 2 ? AXLE : -AXLE) * Math.sin(squat);
+        const up =
+          (k < 2 ? AXLE : -AXLE) * Math.sin(squat) +
+          (k % 2 ? 1 : -1) * (HUB - REACH) * Math.sin(roll);
         corner.rotation.z = (k % 2 ? -1 : 1) * Math.asin(up / REACH);
       });
       const d = s.heading - seen;
