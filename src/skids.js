@@ -13,7 +13,8 @@ const WIDTH = 0.22; // meters, a mark's where its tire's is not given
 const LIFT = 0.03; // meters a mark lies above the ground
 
 // vehicles: as for createSplash (src/splash.js), with marks in place of wheels if given, each
-// [meters ahead of its middle, out to either side (0: one in the middle), tire width];
+// [meters ahead of its middle, out to either side (0: one in the middle), tire width], in marksIn
+// if given (an object whose world matrix is current after its update), else in its group;
 // ground(x, z, y): the height under a point; onWater(x, z, y): whether it is on water, where none
 // skids.
 export function createSkids(vehicles, ground, onWater) {
@@ -47,6 +48,7 @@ export function createSkids(vehicles, ground, onWater) {
   const squeals = [0, 1, 2, 3].map((n) =>
     createLoop("skidding", { ease: 0.1, release: 0.1, start: (n + Math.random()) / 4 }),
   );
+  const point = new THREE.Vector3();
   let [next, laid] = [0, 0]; // the piece to lay next, how many there are
   // A piece of mark from a to b ({ x, y, z }), width meters wide.
   function lay(a, b, width) {
@@ -75,7 +77,7 @@ export function createSkids(vehicles, ground, onWater) {
     update(dt) {
       if (!dt) return;
       let skidding = false;
-      vehicles.forEach(({ group }, v) => {
+      vehicles.forEach(({ group, marksIn }, v) => {
         const { position: p, rotation, scale } = group;
         const w = was[v];
         const [fx, fz] = [Math.sin(rotation.y), Math.cos(rotation.y)];
@@ -97,8 +99,9 @@ export function createSkids(vehicles, ground, onWater) {
         for (const [ahead, aside, width = WIDTH] of wheels[v])
           for (const side of aside ? [1, -1] : [0]) {
             const [along, across] = [ahead * scale.x, side * aside * scale.x];
-            const x = p.x + fx * along + fz * across;
-            const z = p.z + fz * along - fx * across;
+            let [x, z] = [p.x + fx * along + fz * across, p.z + fz * along - fx * across];
+            if (marksIn)
+              ({ x, z } = point.set(side * aside, 0, ahead).applyMatrix4(marksIn.matrixWorld));
             const at = on ? { x, y: ground(x, z, p.y + 0.5) + LIFT, z } : null;
             if (at && last[v][k]) lay(last[v][k], at, width * scale.x);
             if (at) squeals[k]?.run(0.5, 1, at);

@@ -530,9 +530,16 @@ export function createCargoBikes(places, boost, world) {
     const bike = { group, material, update, half: SPEC.half, width: SPEC.width, eye, ahead };
     // Its rear wheel alone splashes (src/splash.js), so none flies through it from the front: ahead
     // of its middle, out to either side.
-    // Its skid mark (src/skids.js).
+    // Its skid mark (src/skids.js), in model, so it follows the tail sliding out.
     const marks = [[REAR - MID, 0, 2 * FAT]];
-    Object.assign(bike, { fov: 0, driver, lights, wheels: [[REAR - MID, FAT]], marks });
+    Object.assign(bike, {
+      fov: 0,
+      driver,
+      lights,
+      wheels: [[REAR - MID, FAT]],
+      marks,
+      marksIn: model,
+    });
     update(0, 0, null); // in place before the first frame
     return bike;
   });
