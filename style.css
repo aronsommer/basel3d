@@ -524,10 +524,10 @@ body[data-paused] #spray,
 body[data-paused] #tag {
   display: none;
 }
+/* Links underlined, as browsers draw them, in the text's color. */
 #credits a,
 #about a {
   color: inherit;
-  text-decoration: none;
 }
 /* Open: as wide as its entries need, left-aligned; above all else (nothing
    else has a z-index but within #badges). */
