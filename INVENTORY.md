@@ -20,7 +20,7 @@ placed in the city gets a number too.
 | Trees (single and from the photo's crowns), none at UNTREED and by fountains | whole area           | `trees.js`, `main.js`                     |
 | Sky, sun, day and night                                                      |                      | `sky.js`, `daylight.js`                   |
 | Names of quarters, towns and landmarks                                       | whole area           | `main.js`                                 |
-| Street map (menu): on the terrain, the roofs as the buildings                | whole area           | `streetmap.js`, `main.js`                 |
+| Street map (layers): on the terrain, the roofs as the buildings              | whole area           | `streetmap.js`, `main.js`                 |
 
 ## Landmarks and decorations
 

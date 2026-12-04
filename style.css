@@ -48,7 +48,8 @@ p {
 #off,
 #leave,
 #walk,
-#streetmap,
+#layers,
+#views button,
 #north,
 #showroom-button,
 #menu,
@@ -96,7 +97,8 @@ p {
 #off,
 #leave,
 #walk,
-#streetmap,
+#layers,
+#views button,
 #north,
 #showroom-button,
 #menu,
@@ -112,15 +114,16 @@ p {
   text-align: center;
   border: 0;
 }
-/* Right: the closed menu; below it, riding, the button to get off; else the one to switch the
-   street map on and off, below it the one to look straight down, north up, below that the one to
-   open the showroom and below that, but on the street map, the one to walk; each only an icon in a square, as the steering buttons;
-   the open menu covers them. Left: the counter. All out of the notch and the rounded corners
-   (viewport-fit=cover in index.html). */
+/* Right: the closed menu; below it, riding, the button to get off; else the one for the layers,
+   their choices opening to its left, below it the one to look straight down, north up, below
+   that the one to open the showroom and below that, but on the map or aerial, the one
+   to walk; each only an icon in a square, as the steering buttons; the open menu covers them.
+   Left: the counter. All out of the notch and the rounded corners (viewport-fit=cover in
+   index.html). */
 #off,
 #leave,
 #walk,
-#streetmap,
+#layers,
 #north,
 #showroom-button,
 #menu,
@@ -132,7 +135,8 @@ p {
 #off,
 #leave,
 #walk,
-#streetmap,
+#layers,
+#views button,
 #north,
 #showroom-button,
 #menu {
@@ -141,7 +145,8 @@ p {
 #off,
 #leave,
 #walk,
-#streetmap,
+#layers,
+#views button,
 #north,
 #showroom-button {
   padding-inline: 8px; /* 20px for the icon, its widest */
@@ -156,7 +161,8 @@ p {
 #off svg,
 #leave svg,
 #walk svg,
-#streetmap svg,
+#layers svg,
+#views svg,
 #north svg,
 #showroom-button svg,
 #menu summary svg {
@@ -176,7 +182,7 @@ p {
 #off,
 #leave,
 #walk,
-#streetmap,
+#layers,
 #north,
 #showroom-button,
 #menu {
@@ -195,13 +201,14 @@ p {
   top: calc(env(safe-area-inset-top) + 6px);
 }
 #off,
-#streetmap {
+#layers {
   top: calc(env(safe-area-inset-top) + var(--edge) + var(--button) + var(--gap));
   cursor: pointer;
 }
-/* The map's, the cube's and the showroom's icons filled, as drawn; each where it leads: the map
-   in the city, the cube on the street map. */
-#streetmap svg,
+/* The layers', the choices' and the showroom's icons filled, as drawn. */
+#layers svg:first-child,
+#layers .spin,
+#views svg,
 #showroom-button svg {
   width: 20px;
   height: 20px;
@@ -209,12 +216,46 @@ p {
   fill: currentColor;
   stroke: none;
 }
-body[data-streetmap] #streetmap .to-map,
-body:not([data-streetmap]) #streetmap .to-city {
+/* While the layer chosen loads, its button shows the arrows turning instead. */
+#views button:not([aria-pressed="true"][data-loading]) .spin,
+#views [aria-pressed="true"][data-loading] svg:first-child {
   display: none;
 }
-/* Pressed: the next click or tap sets one down. */
-#walk[aria-pressed="true"] {
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+/* Open, the layers' button shows a cross instead, to close them, as the menu; closed while the
+   layer chosen loads, the arrows turning. */
+#layers[aria-expanded="true"] svg:first-child,
+#layers[aria-expanded="false"] .close,
+#layers .spin {
+  display: none;
+}
+#layers[aria-expanded="false"]:has(~ #views [aria-pressed="true"][data-loading]) .spin {
+  display: block;
+}
+#layers[aria-expanded="false"]:has(~ #views [aria-pressed="true"][data-loading]) svg:first-child {
+  display: none;
+}
+/* The choices of layer in a row left of the button, the one shown pressed. */
+#views {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--edge) + var(--button) + var(--gap));
+  right: calc(env(safe-area-inset-right) + var(--edge) + var(--button) + var(--gap));
+  display: flex;
+  gap: var(--gap);
+}
+#views button {
+  cursor: pointer;
+}
+/* Pressed: the next click or tap sets one down; or the layer shown. */
+#walk[aria-pressed="true"],
+#views [aria-pressed="true"] {
   background: var(--blue);
 }
 /* Something pinned in the showroom. */
@@ -662,16 +703,16 @@ body[data-paused] #tag {
   background: #1d242b;
   box-shadow: 0 0 0 2px #fff;
 }
-/* On the street map the names as its labels: dark letters with a white halo 2px wide, no plate;
-   the dots alike, dark in their white ring. */
-body[data-streetmap] #names div {
+/* On the map and aerial the names as the map's labels: dark letters with a white halo 2px wide,
+   no plate; the dots alike, dark in their white ring. */
+body[data-view] #names div {
   background: none;
   box-shadow: none;
   color: #222;
   -webkit-text-stroke: 4px #fff; /* centered on the outline: 2px outside */
   paint-order: stroke fill; /* the halo behind the letters */
 }
-body[data-streetmap] #names .landmark::after {
+body[data-view] #names .landmark::after {
   background: #222;
 }
 /* The trams' line numbers (updateBadges in src/main.js), below the buttons and the menu. */
@@ -954,8 +995,10 @@ body:not([data-mode="loading"]) #loading-icon,
 body[data-mode="loading"] #menu,
 body:not([data-mode="ride"]) #off,
 body:not([data-mode="orbit"]) #walk,
-body[data-streetmap] #walk,
-body:not([data-mode="orbit"]) #streetmap,
+body[data-view] #walk,
+body:not([data-mode="orbit"]) #layers,
+body:not([data-mode="orbit"]) #views,
+#views[hidden],
 body:not([data-mode="orbit"]) #north,
 body:not([data-mode="orbit"]) #showroom-button,
 body[data-mode="loading"] #counter {

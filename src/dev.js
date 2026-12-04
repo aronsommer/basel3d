@@ -4,9 +4,9 @@
 // where the screen's refresh rate caps the frames), split into the CPU's part (render, handing the
 // work to the GPU) and the wait for the GPU to finish, timed every SAMPLE-th frame only, so the
 // others run as usual; the triangles drawn and the draw calls. Below, a button steps through the
-// SCALES of the resolution; a box per part hides and shows it, to see what it costs; then "Aerial"
-// shows the aerial photo as the ground, "Riders", "Axes" (src/axes.js) and "Arrows" (src/lines.js,
-// which way what moves along the menu's lines goes). "Tools" holds the click modes Transform
+// SCALES of the resolution; a box per part hides and shows it, to see what it costs; then
+// "Riders", "Axes" (src/axes.js) and "Arrows" (src/lines.js, which way what moves along the menu's
+// lines goes). "Tools" holds the click modes Transform
 // (src/placer.js), Graffiti and God mode. All of it lives here, the menu entry in index.html and
 // the styles in style.css (#dev-box, #dev), so it can be taken out whole (but
 // godAt, showRiders, src/sprayer.js, src/placer.js, src/axes.js and src/lines.js's showArrows).
@@ -18,11 +18,10 @@ const SAMPLE = 5;
 const SCALES = [1, 0.75, 0.5]; // of the pixel ratio
 
 // A function drawing a frame with render(), timed while ticked; parts: [[name, objects()], …];
-// aerial(on): shows the aerial photo or the map again, its promise done when it does; god(on):
-// turns God mode on or off; riders(on): shows the riders on all vehicles or only on the one ridden;
-// axes(on): shows the axes or hides them; graffiti(on, box): turns the graffiti editor on or off,
-// its panel in box (an element); placer: src/placer.js's. Its view() shows the View page.
-export function createDev(renderer, render, parts, aerial, god, riders, axes, graffiti, placer) {
+// god(on): turns God mode on or off; riders(on): shows the riders on all vehicles or only on the
+// one ridden; axes(on): shows the axes or hides them; graffiti(on, box): turns the graffiti editor
+// on or off, its panel in box (an element); placer: src/placer.js's. Its view() shows the View page.
+export function createDev(renderer, render, parts, god, riders, axes, graffiti, placer) {
   const box = document.getElementById("dev-box");
   box.checked = recallOn("devPanel");
   // Counted by hand while ticked, over all passes of render().
@@ -91,11 +90,6 @@ export function createDev(renderer, render, parts, aerial, god, riders, axes, gr
     input.addEventListener("change", () => change(input.checked));
     return input;
   };
-  const photo = toggle("Aerial", async (on) => {
-    photo.disabled = true; // until it is shown
-    await aerial(on);
-    photo.disabled = false;
-  });
   const editor = element("div", { id: "spray", hidden: true });
   document.getElementById("panels").after(editor); // bottom right (style.css)
   const spraying = (on) => {

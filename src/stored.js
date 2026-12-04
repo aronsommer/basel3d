@@ -1,6 +1,7 @@
 // All this browser keeps between visits (localStorage), each under "basel3d." and its name:
-// devPanel, pointsPanel, names, aim, night and streetmap "1" (on) or "0"; points the Points panel's
-// marks (src/points.js); destroyed { models, numbers } and lastHash the view's URL (src/main.js).
+// devPanel, pointsPanel, names, aim and night "1" (on) or "0"; view the layer shown (city, map or
+// aerial); points the Points panel's marks (src/points.js); destroyed { models, numbers } and
+// lastHash the view's URL (src/main.js).
 // Where storage is blocked nothing is kept and nothing read.
 const PREFIX = "basel3d.";
 // Its value, or null.

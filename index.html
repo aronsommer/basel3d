@@ -38,19 +38,57 @@
         <path d="M8 6v4.5l-2.5 4M8 10.5l2.5 4M4 8l4-2 4 2" />
       </svg>
     </button>
-    <!-- The map and the cube from Material Symbols (Apache License 2.0). -->
-    <button id="streetmap" aria-label="Map" aria-pressed="false" title="Map">
-      <svg class="to-map" viewBox="120 -840 720 720" aria-hidden="true">
+    <!-- The layers, the plane, the map, the 3D and the arrows turning from Material Symbols (Apache License 2.0). -->
+    <button id="layers" aria-label="Layers" aria-expanded="false" title="Layers">
+      <svg viewBox="120 -880 720 762" aria-hidden="true">
         <path
-          d="m600-120-240-84-186 72q-20 8-37-4.5T120-170v-560q0-13 7.5-23t20.5-15l212-72 240 84 186-72q20-8 37 4.5t17 33.5v560q0 13-7.5 23T812-192l-212 72Zm-40-98v-468l-160-56v468l160 56Zm80 0 120-40v-474l-120 46v468Zm-440-10 120-46v-468l-120 40v474Zm440-458v468-468Zm-320-56v468-468Z"
+          d="M480-118 120-398l66-50 294 228 294-228 66 50-360 280Zm0-202L120-600l360-280 360 280-360 280Zm0-280Zm0 178 230-178-230-178-230 178 230 178Z"
         />
       </svg>
-      <svg class="to-city" viewBox="120 -880 720 800" aria-hidden="true">
-        <path
-          d="M440-183v-274L200-596v274l240 139Zm80 0 240-139v-274L520-457v274Zm-40-343 237-137-237-137-237 137 237 137ZM160-252q-19-11-29.5-29T120-321v-318q0-22 10.5-40t29.5-29l280-161q19-11 40-11t40 11l280 161q19 11 29.5 29t10.5 40v318q0 22-10.5 40T800-252L520-91q-19 11-40 11t-40-11L160-252Zm320-228Z"
-        />
+      <svg class="close" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3 3l10 10M13 3 3 13" />
       </svg>
+      <svg class="spin" aria-hidden="true"><use href="#autorenew" /></svg>
     </button>
+    <svg style="display: none">
+      <symbol id="autorenew" viewBox="40 -920 880 880">
+        <path
+          d="M204-318q-22-38-33-78t-11-82q0-134 93-228t227-94h7l-64-64 56-56 160 160-160 160-56-56 64-64h-7q-100 0-170 70.5T240-478q0 26 6 51t18 49l-60 60ZM481-40 321-200l160-160 56 56-64 64h7q100 0 170-70.5T720-482q0-26-6-51t-18-49l60-60q22 38 33 78t11 82q0 134-93 228t-227 94h-7l64 64-56 56Z"
+        />
+      </symbol>
+    </svg>
+    <div id="views" hidden>
+      <button value="aerial" aria-label="Aerial" aria-pressed="false" title="Aerial">
+        <svg viewBox="80 -880 800 800" aria-hidden="true">
+          <path
+            d="M340-80v-60l80-60v-220L80-320v-80l340-200v-220q0-25 17.5-42.5T480-880q25 0 42.5 17.5T540-820v220l340 200v80L540-420v220l80 60v60l-140-40-140 40Z"
+          />
+        </svg>
+        <svg class="spin" aria-hidden="true">
+          <use href="#autorenew" />
+        </svg>
+      </button>
+      <button value="map" aria-label="Map" aria-pressed="false" title="Map">
+        <svg viewBox="120 -840 720 720" aria-hidden="true">
+          <path
+            d="m600-120-240-84-186 72q-20 8-37-4.5T120-170v-560q0-13 7.5-23t20.5-15l212-72 240 84 186-72q20-8 37 4.5t17 33.5v560q0 13-7.5 23T812-192l-212 72Zm-40-98v-468l-160-56v468l160 56Zm80 0 120-40v-474l-120 46v468Zm-440-10 120-46v-468l-120 40v474Zm440-458v468-468Zm-320-56v468-468Z"
+          />
+        </svg>
+        <svg class="spin" aria-hidden="true">
+          <use href="#autorenew" />
+        </svg>
+      </button>
+      <button value="city" aria-label="3D" aria-pressed="true" title="3D">
+        <svg viewBox="137 -689 686 419" aria-hidden="true">
+          <path
+            d="M490-279v-401h133q97 0 148.5 51.5T823-480q0 97-52 149t-148 52H490Zm75-72h55q66 0 97-31.5t31-97.5q0-66-31-97.5T620-609h-55v258Zm-289 81q-59 0-96-30.5T137-388l72-14q5 29 21.5 45.5T276-340q28 0 45-15.5t17-42.5q0-26-18-43t-51-17h-32v-64h30q30 0 45-14t15-37q0-23-14.5-36.5T274-623q-23 0-37.5 12T216-576l-71-8q8-53 42-79t88-26q55 0 89.5 27.5T399-581q0 30-13.5 50.5T350-496v4q30 11 46 39t16 61q0 59-37.5 90.5T276-270Z"
+          />
+        </svg>
+        <svg class="spin" aria-hidden="true">
+          <use href="#autorenew" />
+        </svg>
+      </button>
+    </div>
     <button id="north" aria-label="North" title="North">
       <svg viewBox="5.5 0.5 5 15" aria-hidden="true">
         <path d="M8 0.5V8H5.5Z" fill="#f44336" />

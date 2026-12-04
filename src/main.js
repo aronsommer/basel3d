@@ -9,7 +9,7 @@ import { createGround } from "./ground.js";
 import { createRails } from "./rails.js";
 import { unpackPoints } from "./pack.js";
 import { readTerrain } from "./terrain.js";
-import { PASSAGE } from "./passage.js";
+import { PASSAGE, createPassage } from "./passage.js";
 import { RHEINWEG, RHEINRUNDE } from "./rheinweg.js";
 import { createSwimmers } from "./swimmers.js";
 import { facadeShader } from "./facade.js";
@@ -377,26 +377,10 @@ startMap(groundBuffers);
 // The terrain (src/terrain.js): its tiles' meshes and its height at a scene position.
 const land = readTerrain(terrainBuffer, terrainInfo);
 const terrainAt = land.heightAt;
-// The passage (src/passage.js) in scene meters, whose ground (passageGround) replaces the terrain
-// (addWater, createPassage): its first end's middle a, its direction (ux, uz) and length, the
-// terrain's heights y0 and y1 at its ends, per bank point [along, meters from the middle towards
-// the Rhine] (at least to the wall) and the Rhine's surface beside it.
-const passage = (() => {
-  const [a, b] = PASSAGE.ends.map(([lat, lon]) => fromWGS84(lat, lon));
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const [ux, uz] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
-  // A scene position's [along, across]: meters from a along the middle and towards the street.
-  const local = (x, z) => [(x - a[0]) * ux + (z - a[1]) * uz, (x - a[0]) * uz - (z - a[1]) * ux];
-  const point = (t, s) => [a[0] + ux * t + uz * s, a[1] + uz * t - ux * s];
-  const half = PASSAGE.width / 2;
-  const bank = PASSAGE.bank.map(([lat, lon]) => {
-    const [t, s] = local(...fromWGS84(lat, lon));
-    return [t, Math.max(-s, half)];
-  });
-  const [y0, y1] = [a, b].map(([x, z]) => terrainAt(x, z));
-  const river = terrainAt(...point(length / 2, -PASSAGE.reach));
-  return { a, ux, uz, length, half, bank, y0, y1, river, local, point };
-})();
+// The passage (src/passage.js), whose ground replaces the terrain in its area (addWater), and the
+// ground's height at a scene position: the passage's in its area, else the terrain's.
+const passage = createPassage(terrainAt);
+const heightAt = passage.heightAt;
 // The single trees but those within CLEARED meters of a Basiliskbrunnen (src/catalog.js), which
 // they would hide, or of a spot of UNTREED ([latitude, longitude]).
 const UNTREED = [
@@ -435,6 +419,7 @@ const water = {
   waterArea: { value: new THREE.Vector4() }, // x0, z0, width, depth of the mask
   waterDark: { value: new THREE.Color(0x225d8a) },
   waterLight: { value: new THREE.Color(0x74b4de) },
+  waterShown: { value: true }, // not on the aerial (showView)
 };
 
 // The GLBs have no normals; flat shading derives them per pixel.
@@ -627,24 +612,41 @@ const strike = (met, at) =>
   met === "ground" ? explosions.burst(at) : met.group ? targets.hit(met, pilot()) : destroy(met);
 const rockets = createRockets(scene, structures, heightAt, camera, strike, fireSound);
 
-// Shows the map or the aerial photo ("Aerial" in the Dev panel, src/dev.js) as the ground; the
-// photo is loaded on first use. Only the shown textures stay in GPU memory: the photo's are
-// re-uploaded when shown again, the map's drawn again.
+// Shows the map or the aerial photo as the ground (showView) once ready, if still the last asked
+// for; the photo is loaded on first use, once, again only if that failed. Only the shown textures
+// stay in GPU memory: the photo's are re-uploaded when shown again, the map's drawn again.
+let groundWanted = "map";
+let mapDrawn = true; // whether the map draws its tiles (map.show, map.hide)
+let photoLoaded = null; // a promise of ground.photo
 async function showGround(kind) {
+  groundWanted = kind;
   if (kind === "map") {
-    map.show();
+    if (!mapDrawn) map.show();
+    mapDrawn = true;
     await map.ready;
-  } else if (!ground.photo) {
+  } else {
     const paths = groundPaths("photo");
-    ground.photo = await groundTextures(paths, await load(paths, () => {}));
+    photoLoaded ??= load(paths, () => {})
+      .then((buffers) => groundTextures(paths, buffers))
+      .catch((error) => {
+        photoLoaded = null;
+        throw error;
+      });
+    ground.photo = await photoLoaded;
   }
-  const before = groundKind;
-  groundKind = kind;
-  for (const mesh of terrain.children) mesh.material.map = ground[kind].get(mesh.name);
-  for (const [name, deck] of deckMaps) deck.value = deckTexture(kind, name);
-  if (before === "map") map.hide();
-  else for (const texture of ground[before].values()) texture.dispose();
-  rails.visible = kind === "map";
+  if (kind !== groundWanted) return;
+  if (kind !== groundKind) {
+    const before = groundKind;
+    groundKind = kind;
+    for (const mesh of terrain.children) mesh.material.map = ground[kind].get(mesh.name);
+    for (const [name, deck] of deckMaps) deck.value = deckTexture(kind, name);
+    if (before === "photo") for (const texture of ground.photo.values()) texture.dispose();
+    rails.visible = kind === "map";
+  }
+  if (kind === "photo" && mapDrawn) {
+    map.hide();
+    mapDrawn = false;
+  }
 }
 const tree = createTrees(treePositions, canopyTrees, terrainInfo, heightAt);
 scene.add(...tree.meshes);
@@ -927,8 +929,8 @@ const labels = [
   })),
 ].map(({ name, kind, x, z, range = kind === "place" ? Infinity : LANDMARK_RANGE }) => {
   // A landmark's on what is highest there: the ground, or a roof or bridge.
-  const foot = new THREE.Vector3(x, heightAt(x, z), z); // where it is on the street map
-  const at = foot.clone();
+  const foot = new THREE.Vector3(x, terrainAt(x, z), z); // where it is on the map or aerial
+  const at = new THREE.Vector3(x, heightAt(x, z), z);
   if (kind === "landmark") at.y = Math.max(at.y, structures.top(x, z, Infinity, -Infinity, true));
   const element = Object.assign(document.createElement("div"), {
     textContent: name,
@@ -944,7 +946,16 @@ const labels = [
 const roof = (x, z) => Math.max(heightAt(x, z), structures.top(x, z, Infinity));
 const ufos = build("ufo", { boost, roof }).vehicles;
 scene.add(...ufos.flatMap(({ shots }) => shots)); // in the scene, not moved with it
-scene.add(...createPassage());
+// The passage's ground, drawn like its terrain tile (its map, also when changed, and water) but
+// not cut, and its wall.
+scene.add(
+  ...passage.meshes(
+    terrainInfo,
+    (name) => terrain.getObjectByName(name).material,
+    (shader) => addWater(shader, { value: false }),
+    materials.bridge.color,
+  ),
+);
 // The map's rails (src/rails.js), on the ground and on the decks, but those of destroyed bridges.
 function addRails() {
   rails = createRails(tracks, terrainInfo, terrainAt, (x, z) =>
@@ -1544,7 +1555,7 @@ function updateNames() {
   if (!on && !namesOn) return; // all hidden already
   namesOn = on;
   for (const label of labels) {
-    const at = shownLayer ? label.foot : label.at; // on the ground on the street map
+    const at = inCity() ? label.at : label.foot; // on the ground on the map or aerial
     const { x, y, inside } = onScreen(at);
     const far = camera.position.distanceTo(at);
     Object.assign(label, { x, y, far, wanted: on && inside && far < label.range });
@@ -1635,11 +1646,14 @@ const WATER_SURFACE = /* glsl */ `
     return mix(waterDark, waterLight, shade) + 0.35 * smoothstep(0.66, 0.8, shade);
   }`;
 
-// cut: whether it leaves out the terrain in the passage's area, where createPassage lays its own.
+// The terrain leaves out the passage's area, where the passage lays its own, but on the aerial
+// (showView).
+const passageCut = { value: true };
+// cut: the uniform whether it leaves out the terrain in the passage's area.
 function addWater(shader, cut) {
   const { a, ux, uz, length, half } = passage;
   const f = (v) => v.toFixed(3);
-  shader.uniforms.passageCut = { value: cut };
+  shader.uniforms.passageCut = cut;
   Object.assign(shader.uniforms, water);
   squares.maps.forEach((map, i) => (shader.uniforms[`squareMap${i}`] = map));
   squares.rects.forEach((rect, i) => (shader.uniforms[`squareRect${i}`] = rect));
@@ -1653,7 +1667,7 @@ function addWater(shader, cut) {
     .replace(
       "void main() {",
       `${WATER_SURFACE}
-      uniform bool passageCut;
+      uniform bool passageCut, waterShown;
       uniform sampler2D squareMap0, squareMap1, squareMap2;
       uniform vec4 squareRect0, squareRect1, squareRect2;
       varying vec3 vWorld;
@@ -1691,7 +1705,7 @@ function addWater(shader, cut) {
       // or a pixel if that is wider.
       float edge = (mask.r * 255.0 - 128.0) / 16.0;
       float wet = clamp(edge / max(${SHORE.toFixed(1)}, fwidth(edge)) + 0.5, 0.0, 1.0);
-      if (wet > 0.0) {
+      if (waterShown && wet > 0.0) {
         vec3 surface = waterSurface(vWorld, mask);
         outgoingLight = mix(outgoingLight, surface, wet);
         diffuseColor.rgb = mix(diffuseColor.rgb, 1.5 * surface + 0.35, wet); // glinting in a beam
@@ -1892,7 +1906,7 @@ function createTerrain({ x0, z0, chunk, columns, rows }) {
       const material = new THREE.MeshLambertMaterial({
         map: ground[groundKind].get(`${ix}_${iz}`),
       });
-      material.onBeforeCompile = (shader) => addWater(shader, true);
+      material.onBeforeCompile = (shader) => addWater(shader, passageCut);
       material.customProgramCacheKey = () => "water"; // all chunks share one program
       const mesh = new THREE.Mesh(fine, material);
       mesh.name = `${ix}_${iz}`;
@@ -1900,70 +1914,6 @@ function createTerrain({ x0, z0, chunk, columns, rows }) {
       group.add(mesh);
     }
   return group;
-}
-
-// The passage's ground (passageGround), every meter, and a wall on the street's side from there up
-// to the terrain.
-function createPassage() {
-  const { x0, z0, chunk } = terrainInfo;
-  const { length, half, point } = passage;
-  const { reach } = PASSAGE;
-  const [ix, iz] = point(length / 2, 0).map((d, k) => Math.floor((d - [x0, z0][k]) / chunk));
-  // Beyond its ends and its edge in the water it reaches UNDER meters on, DROP below the terrain,
-  // so no seam shows between them.
-  const [UNDER, DROP] = [1, 0.02];
-  const [nt, ns] = [Math.ceil(length + 2 * UNDER), Math.ceil(half + reach + UNDER)];
-  const position = [];
-  const uv = [];
-  for (let i = 0; i <= nt; i++)
-    for (let j = 0; j <= ns; j++) {
-      const t = -UNDER + ((length + 2 * UNDER) * i) / nt;
-      const s = half - ((half + reach + UNDER) * j) / ns;
-      const [x, z] = point(t, s);
-      const inside = t >= 0 && t <= length && s >= -reach;
-      position.push(x, inside ? passageGround(t, s) : terrainAt(x, z) - DROP, z);
-      uv.push((x - x0) / chunk - ix, 1 - ((z - z0) / chunk - iz));
-    }
-  const index = [];
-  for (let i = 0; i < nt; i++)
-    for (let j = 0; j < ns; j++) {
-      const k = i * (ns + 1) + j;
-      index.push(k, k + 1, k + ns + 1, k + 1, k + ns + 2, k + ns + 1);
-    }
-  const ground = new THREE.BufferGeometry();
-  ground.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-  ground.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  ground.setIndex(index);
-  ground.computeVertexNormals();
-  // Along the street's side every meter, from its ground up to the terrain; elsewhere it turns
-  // into the terrain (passageGround).
-  const walls = [];
-  const steps = Math.ceil(length);
-  for (let i = 1; i <= steps; i++) {
-    const [[xa, za], [xb, zb]] = [i - 1, i].map((k) => point((length * k) / steps, half));
-    const [ya, yb] = [i - 1, i].map((k) => passageGround((length * k) / steps, half));
-    const [ta, tb] = [terrainAt(xa, za), terrainAt(xb, zb)];
-    walls.push(xa, ya, za, xb, yb, zb, xa, ta, za, xb, yb, zb, xb, tb, zb, xa, ta, za);
-  }
-  const wall = new THREE.BufferGeometry();
-  wall.setAttribute("position", new THREE.Float32BufferAttribute(walls, 3));
-  // Drawn like its terrain tile (its map, also when changed, and water), but not cut (addWater).
-  const tile = terrain.getObjectByName(`${ix}_${iz}`).material;
-  const material = new THREE.MeshLambertMaterial({ map: tile.map });
-  Object.defineProperty(material, "map", { get: () => tile.map });
-  material.onBeforeCompile = (shader) => addWater(shader, false);
-  material.customProgramCacheKey = tile.customProgramCacheKey;
-  return [
-    new THREE.Mesh(ground, material),
-    new THREE.Mesh(
-      wall,
-      new THREE.MeshLambertMaterial({
-        color: materials.bridge.color,
-        flatShading: true,
-        side: THREE.DoubleSide,
-      }),
-    ),
-  ];
 }
 
 // The coarse terrain for the chunks TERRAIN_DETAIL meters or more from the camera, the map as
@@ -2038,34 +1988,6 @@ function intoArea(x, z) {
   const { x0, z0, chunk, columns, rows } = terrainInfo;
   const { clamp } = THREE.MathUtils;
   return [clamp(x, x0, x0 + columns * chunk), clamp(z, z0, z0 + rows * chunk)];
-}
-
-// The ground's height at a scene position: the passage's (passageGround) in its area, else the
-// terrain's.
-function heightAt(x, z) {
-  const [t, s] = passage.local(x, z);
-  return t >= 0 && t <= passage.length && s <= passage.half && s >= -PASSAGE.reach
-    ? passageGround(t, s)
-    : terrainAt(x, z);
-}
-
-// The passage's ground at [along, across] (passage.local): level from the street's wall to the
-// bank's edge, from there falling evenly to the Rhine's surface at its edge; towards its ends and
-// its edge in the water it turns into the terrain.
-function passageGround(t, s) {
-  const { bank, y0, y1, length, river, point } = passage;
-  let edge = bank[0][1];
-  for (let i = 1; i < bank.length; i++)
-    if (t > bank[i - 1][0])
-      edge =
-        bank[i - 1][1] +
-        (bank[i][1] - bank[i - 1][1]) *
-          Math.min((t - bank[i - 1][0]) / (bank[i][0] - bank[i - 1][0]), 1);
-  const level = y0 + ((y1 - y0) * t) / length;
-  const y =
-    level + (river - level) * Math.min(Math.max((-s - edge) / (PASSAGE.water - edge), 0), 1);
-  const blend = Math.max(0, 1 - Math.min(t, length - t, s + PASSAGE.reach) / PASSAGE.blend);
-  return blend ? y + (terrainAt(...point(t, s)) - y) * blend : y;
 }
 
 // Flies the craft piloted, if any, on by dt seconds and returns it; but where its underside or
@@ -2839,7 +2761,7 @@ function showPlace({ position: eye, target }) {
     at.copy(eye).addScaledVector(way, d);
   }
   const [x, z] = intoArea(at.x, at.z);
-  if (onStreetMap()) showStreetMap(false);
+  if (!inCity()) showView("city");
   orbit.target.set(x, heightAt(x, z) + CENTER, z);
   camera.position.copy(eye);
   fling.set(0, 0, 0);
@@ -3222,7 +3144,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
     held = null;
     return;
   }
-  if (pointsPanel.click(e.clientX, e.clientY) || onStreetMap()) return;
+  if (pointsPanel.click(e.clientX, e.clientY) || !inCity()) return;
   if (placing) {
     setDown(e.clientX, e.clientY);
     if (mouse && riding?.ride === footRide) captureMouse();
@@ -3284,7 +3206,7 @@ function godAt(clientX, clientY) {
 }
 // Rides found ({ ride, vehicle }), clicked or tapped at a screen point.
 function ride(found, clientX, clientY) {
-  if (onStreetMap()) return;
+  if (!inCity()) return;
   if (!riding) {
     before = { position: camera.position.clone(), target: orbit.target.clone() };
     orbit.enabled = false;
@@ -3497,7 +3419,7 @@ function updateHover() {
   if (mouseLook()) hover = { x: innerWidth / 2, y: innerHeight / 2 };
   if (!hover) return;
   const aiming = placing || godly() || pointsPanel.editing(); // clicks pick a point, not a vehicle
-  const free = !pointers.size && !steered() && !aiming && !placer.active() && !onStreetMap();
+  const free = !pointers.size && !steered() && !aiming && !placer.active() && inCity();
   // The field goes before a vehicle, as a click does.
   const clickable = free && fieldAt(hover.x, hover.y);
   const found = free && !clickable ? vehicleAt(hover.x, hover.y) : null;
@@ -3652,13 +3574,13 @@ document.body.dataset.mode = "orbit";
 // layer TRAMS, with the lights).
 const EXPOSURE = renderer.toneMappingExposure;
 const TRAMS = 1;
-let shownLayer = 0; // the layer drawn: 0, or STREET_MAP while the street map is shown
-// Whether the street map is shown: then nothing is ridden, walked, pressed or highlighted (ride,
-// the clicks, updateHover), as none of it is seen.
-const onStreetMap = () => shownLayer !== 0;
+let shownLayer = 0; // the layer drawn: 0, or STREET_MAP or AERIAL (showView)
+// Whether the city is shown: else nothing is ridden, walked, pressed or highlighted (ride, the
+// clicks, updateHover), as none of it is seen.
+const inCity = () => shownLayer === 0;
 // Whether the Dev tools wait: clicks mark points (src/points.js) or set one down, one rides or
-// walks, or the street map is shown.
-const paused = () => pointsPanel.editing() || placing || riding !== null || onStreetMap();
+// walks, or the city is not shown.
+const paused = () => pointsPanel.editing() || placing || riding !== null || !inCity();
 for (const object of [...trams.meshes, hemisphere, sun]) object.layers.enable(TRAMS);
 const lighten = new FullScreenQuad(
   new THREE.MeshBasicMaterial({
@@ -3820,7 +3742,6 @@ const drawFrame = createDev(
         ),
     ],
   ],
-  (on) => showGround(on ? "photo" : "map"),
   (on) => (god = on),
   (on) => (showRiders = on),
   axes.show,
@@ -3900,54 +3821,114 @@ nightBox.addEventListener("change", () => {
   keepOn("night", nightBox.checked);
 });
 
-// The button "Street map" (#streetmap): the street map of src/streetmap.js on the terrain, built on
-// first use, with the single trees as dots, the roofs flat on it as the buildings and the names on
-// the ground (updateNames); of the rest only the sky and the lights (all on layer STREET_MAP). As
-// last chosen in this browser, else not.
-const STREET_MAP = 2;
-const streetMapButton = document.getElementById("streetmap");
-let streetMapWanted = false; // the last choice, kept while the street map loads and in this browser
-for (const o of [hemisphere, sun, sky]) o.layers.enable(STREET_MAP);
-let [streetMap, treeDots] = [null, null];
-async function showStreetMap(on) {
-  streetMapWanted = on;
-  keepOn("streetmap", on);
-  if (on && !streetMap) {
-    const { x0, z0, chunk, columns, rows } = terrainInfo;
-    const area = [x0, z0, columns * chunk, rows * chunk];
-    const heights = streetMapHeights(area, heightAt);
-    const [bytes] = await load(["streetmap.bin"], () => {});
-    streetMap = createStreetMap(bytes, area, heights, (path) =>
-      load([path], () => {}).then(([file]) => file),
-    );
-    // The single trees (not those set on the photo's crowns) as dots with the rows of trees.
-    const singles = Array.from(treePositions, (v, i) => (i % 2 ? z0 : x0) + v / 8);
-    treeDots = streetMapTrees(singles, streetMap.userData.tree, heights, area);
-    Object.assign(treeDots, { renderOrder: streetMap.userData.treeOrder });
-    treeDots.layers.set(STREET_MAP);
-    scene.add(treeDots);
-    // The roofs' own geometry, flat on the terrain in the buildings' color, as its buildings.
-    const flat = streetMapMaterial(streetMap.userData.building, heights, area);
-    buildings.scene.traverse((o) => {
-      if (!o.isMesh || o.material !== materials.roof) return;
-      const roofs = new THREE.Mesh(o.geometry, flat);
-      Object.assign(roofs, { renderOrder: streetMap.userData.roofOrder, frustumCulled: false });
-      roofs.layers.set(STREET_MAP);
-      o.add(roofs);
-    });
-    for (const mesh of streetMap.children) mesh.layers.set(STREET_MAP);
-    scene.add(streetMap);
-  }
-  const shown = streetMapWanted;
-  streetMapButton.setAttribute("aria-pressed", shown);
-  streetMapButton.title = streetMapButton.ariaLabel = shown ? "3D" : "Map"; // where it leads
-  if (shown && riding) getOff();
-  if (shown) setPlacing(false);
-  document.body.toggleAttribute("data-streetmap", shown); // no button to walk (style.css)
-  camera.layers.set((shownLayer = shown ? STREET_MAP : 0));
+// The button "Layers" (#layers) opens and closes its choices (#views) to its left: the city in 3D;
+// the street map of src/streetmap.js on the terrain, built on first use, with the single trees as
+// dots and the roofs flat on it as the buildings (layer STREET_MAP); or the terrain with the aerial
+// photo, without the water (layer AERIAL). On both of these only the sky, the lights and the
+// names on the ground (updateNames) besides; neither shows the passage. As last chosen in this
+// browser, else the city.
+const [STREET_MAP, AERIAL] = [2, 3];
+const LAYERS = { city: 0, map: STREET_MAP, aerial: AERIAL };
+const layersButton = document.getElementById("layers");
+const views = document.getElementById("views");
+const openViews = (open) => {
+  views.hidden = !open;
+  layersButton.setAttribute("aria-expanded", open);
+};
+for (const o of [hemisphere, sun, sky]) {
+  o.layers.enable(STREET_MAP);
+  o.layers.enable(AERIAL);
 }
-if (recallOn("streetmap")) showStreetMap(true);
-streetMapButton.addEventListener("click", () => showStreetMap(!streetMapWanted));
+for (const o of terrain.children) o.layers.enable(AERIAL);
+let [streetMap, treeDots] = [null, null];
+let viewWanted = "city"; // the last choice, kept while it loads and in this browser
+let viewOn = "city"; // the one shown
+let streetMapBuilt = null; // a promise, once asked for (buildStreetMap)
+// Marks a view chosen: its button pressed, kept in this browser.
+function choose(view) {
+  viewWanted = view;
+  keep("view", view);
+  for (const button of views.children) button.setAttribute("aria-pressed", button.value === view);
+}
+// Each change starts at once, also while another loads; only the last chosen is shown. Its button
+// shows it loading (style.css) until then, which is not seen where it shows at once (no frame
+// between). If it fails, the one shown is chosen again.
+async function showView(view) {
+  choose(view);
+  const button = views.querySelector(`[value="${view}"]`);
+  button.dataset.loading = "";
+  try {
+    await changeView(view);
+  } catch (error) {
+    if (view === viewWanted) choose(viewOn);
+    throw error;
+  } finally {
+    delete button.dataset.loading;
+  }
+}
+// Shows a view (showView) once loaded, unless another was chosen meanwhile.
+async function changeView(view) {
+  if (view === "map") {
+    streetMapBuilt ??= buildStreetMap().catch((error) => {
+      streetMapBuilt = null;
+      throw error;
+    });
+    await streetMapBuilt;
+    if (view !== viewWanted) return;
+  }
+  // The street map hides the terrain, so it shows at once while the map is drawn for 3D.
+  const grounded = showGround(view === "aerial" ? "photo" : "map");
+  if (view !== "map") await grounded;
+  if (view !== viewWanted) return;
+  passageCut.value = water.waterShown.value = view !== "aerial";
+  if (view === "city") delete document.body.dataset.view;
+  else {
+    if (riding) getOff();
+    setPlacing(false);
+    document.body.dataset.view = view; // no button to walk (style.css)
+  }
+  camera.layers.set((shownLayer = LAYERS[view]));
+  viewOn = view;
+}
+// The street map, its tree dots and flat roofs (layer STREET_MAP).
+async function buildStreetMap() {
+  const { x0, z0, chunk, columns, rows } = terrainInfo;
+  const area = [x0, z0, columns * chunk, rows * chunk];
+  const heights = streetMapHeights(area, terrainAt);
+  const [bytes] = await load(["streetmap.bin"], () => {});
+  streetMap = createStreetMap(bytes, area, heights, (path) =>
+    load([path], () => {}).then(([file]) => file),
+  );
+  // The single trees (not those set on the photo's crowns) as dots with the rows of trees.
+  const singles = Array.from(treePositions, (v, i) => (i % 2 ? z0 : x0) + v / 8);
+  treeDots = streetMapTrees(singles, streetMap.userData.tree, heights, area);
+  Object.assign(treeDots, { renderOrder: streetMap.userData.treeOrder });
+  treeDots.layers.set(STREET_MAP);
+  scene.add(treeDots);
+  // The roofs' own geometry, flat on the terrain in the buildings' color, as its buildings.
+  const flat = streetMapMaterial(streetMap.userData.building, heights, area);
+  buildings.scene.traverse((o) => {
+    if (!o.isMesh || o.material !== materials.roof) return;
+    const roofs = new THREE.Mesh(o.geometry, flat);
+    Object.assign(roofs, { renderOrder: streetMap.userData.roofOrder, frustumCulled: false });
+    roofs.layers.set(STREET_MAP);
+    o.add(roofs);
+  });
+  for (const mesh of streetMap.children) mesh.layers.set(STREET_MAP);
+  scene.add(streetMap);
+}
+const recalled = recall("view");
+if (recalled === "map" || recalled === "aerial") showView(recalled);
+layersButton.addEventListener("click", () => openViews(views.hidden));
+// As the menu, they close on a press outside them and the button.
+addEventListener("pointerdown", (e) => {
+  if (!views.hidden && !views.contains(e.target) && !layersButton.contains(e.target))
+    openViews(false);
+});
+views.addEventListener("click", (e) => {
+  const button = e.target.closest("button");
+  if (button) showView(button.value);
+});
 
 let last = performance.now();
 let afloat = 0; // seconds the ferries and ships have moved
