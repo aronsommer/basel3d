@@ -46,7 +46,7 @@ export function createSkids(vehicles, ground, onWater) {
   const last = wheels.map((list) => list.flatMap(() => [null, null])); // each mark's end
   const slip = new Float32Array(vehicles.length).fill(DELAY); // seconds each still has to slip
   const squeals = [0, 1, 2, 3].map((n) =>
-    createLoop("skidding", { ease: 0.1, release: 0.1, start: (n + Math.random()) / 4 }),
+    createLoop("skidding", { ease: 0.1, start: (n + Math.random()) / 4 }),
   );
   const point = new THREE.Vector3();
   let [next, laid] = [0, 0]; // the piece to lay next, how many there are

@@ -17,8 +17,8 @@ export function createCarSounds(radius) {
   let hit = null; // { timeout (seconds it holds), impulse }: the last hit heard
   return (dt, s, input, group, wheels = []) => {
     if (!input) {
-      engine.stop(0.7);
-      for (const tire of tires) tire.stop(0.3);
+      engine.stop();
+      for (const tire of tires) tire.stop();
       spin = 0;
       return;
     }
@@ -35,7 +35,7 @@ export function createCarSounds(radius) {
     const revs = 0.7 + Math.cbrt(Math.abs(spin)) / 3;
     const gas = input.climb > 0 || (input.climb < 0 && !braking);
     const rate = Math.max(0.7, gas ? (grounded ? 1 : 1.15) * revs : revs / 2);
-    if (!s.speed && !input.climb) engine.stop(0.7);
+    if (!s.speed && !input.climb) engine.stop();
     else engine.run(rate, rate / 4, group.position);
 
     const kmh = Math.abs(s.speed) * 3.6;
@@ -58,8 +58,9 @@ export function createCarSounds(radius) {
   };
 }
 
-// The sound of what flies: call it each frame, with null when no one flies it.
-export function createFlightSound(name) {
+// The sound of what flies, played at rate (also its pitch): call it each frame, with null when no
+// one flies it.
+export function createFlightSound(name, rate = 1) {
   const loop = createLoop(name);
-  return (flown) => (flown ? loop.run(1, 1) : loop.stop());
+  return (flown) => (flown ? loop.run(rate, 1) : loop.stop());
 }

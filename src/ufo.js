@@ -270,7 +270,7 @@ function zap() {
   high.type = "highpass";
   high.frequency.value = 3000;
   const level = context.createGain();
-  level.gain.setValueAtTime(0.6, now);
+  level.gain.setValueAtTime(0.3, now);
   level.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
   crack.connect(high).connect(level).connect(out);
   tone.start(now);

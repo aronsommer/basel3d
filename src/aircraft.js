@@ -170,7 +170,7 @@ export function createPlanes(boost, flight, places) {
       };
       return { ...flight, mesh, lights, craft };
     });
-  const engines = createFlightSound("jet"); // of the one flown
+  const engines = createFlightSound("jet", 0.88); // of the one flown: a little lower than a jet's
   // Each placed by flown (createFlight) while it is the one flown (flier), else on its oval.
   const update = (seconds, flier, flown) => {
     engines(flights.some(({ craft }) => craft === flier) ? flown : null);

@@ -2,7 +2,7 @@
 const VOLUME = 0.5; // all sounds'
 // Each file's gain.
 const FILES = {
-  engine: 0.86,
+  engine: 0.6,
   tires: 0.43,
   suspension: 0.23,
   collision: 0.49,
@@ -10,11 +10,11 @@ const FILES = {
   jet: 0.13,
   boost: 0.16,
   fireball: 0.15,
-  bell: 0.5,
-  horn: 0.4,
+  bell: 0.35,
+  horn: 0.28,
 };
 // Each made sound's gain.
-export const MADE = { boom: 1, bang: 0.32, whoosh: 0.15, zap: 0.07, rotor: 0.15 };
+export const MADE = { boom: 1, bang: 0.32, whoosh: 0.15, zap: 0.025, rotor: 0.15 };
 const TURNS = 6.6; // a rotor's turns a second
 const TAIL = 20; // tail-rotor blade passes a turn
 
@@ -117,8 +117,8 @@ export function playAt(name, rate, strength, at, delay = 0) {
 }
 
 // A file looping while run each frame (as playAt), from start (a share of its length, random if
-// not given); stop fades it out.
-export function createLoop(name, { ease = 0.05, release = 0.15, start } = {}) {
+// not given); stop silences it at once, fading out only so it does not click.
+export function createLoop(name, { ease = 0.05, start } = {}) {
   let voice = null;
   return {
     run(rate, strength, at) {
@@ -139,12 +139,11 @@ export function createLoop(name, { ease = 0.05, release = 0.15, start } = {}) {
       voice.node.gain.setTargetAtTime(FILES[name] * strength, now, ease);
       if (voice.panner) place(voice.panner, at);
     },
-    stop(rate) {
+    stop() {
       if (!voice) return;
       const now = context.currentTime;
-      if (rate) voice.source.playbackRate.setTargetAtTime(rate, now, release);
-      voice.node.gain.setTargetAtTime(0, now, release);
-      voice.source.stop(now + 8 * release);
+      voice.node.gain.setTargetAtTime(0, now, 0.03);
+      voice.source.stop(now + 0.3);
       voice = null;
     },
   };
