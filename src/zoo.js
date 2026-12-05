@@ -1033,6 +1033,9 @@ const GRAZE = [6, 25];
 // So it never gets stuck: it starts CLEAR meters clear of trees; after TRIES ways in vain it goes
 // through trees, after twice as many through walls; AWAY seconds off its way fleeing, it stays there.
 const [CLEAR, TRIES, AWAY] = [15, 120, 60];
+// A shy one (shy) runs from anyone within SHY meters, looked for every WARY seconds, FLIGHT meters
+// away from the nearest, as near that way as its edge, trees and walls let it.
+const [SHY, WARY, FLIGHT] = [25, 0.25, [25, 50]];
 const random = ([a, b]) => a + Math.random() * (b - a);
 // Whether x, z lies within an edge of [x, z].
 const within = (edge, x, z) =>
@@ -1044,14 +1047,15 @@ const within = (edge, x, z) =>
 // The groups at their places ({ group, x, z, heading, scale, roam: the edge, if any, its animals
 // roam within }); ground(x, z): the height there; clear(x, z, r): whether no tree reaches within r
 // meters; danger: what they flee from (createFlight); open(x, y, z, tx, tz): whether one may walk
-// straight there; roofed(x, z): whether a house is there. Each animal stands at the nearest spot
-// clear of trees (a ring's middle so the whole ring is), one moved for them also clear of its herd;
-// returns { meshes, roamers (a roaming place → where its first is), rings (a place with a ring →
-// its middle x, z and the meters round it), update(seconds, dt) }: per place, per body and per neck
-// geometry one mesh, its instances the animals with it, in one draw call. Fleeing, one stands on
-// its legs (those in the water put them down), its head up, its legs swinging as it goes; its tail
-// wags all the while.
-export function createZoo(places, ground, clear, danger, open, roofed) {
+// straight there; roofed(x, z): whether a house is there; shy(x, z, r): [x, z] of the nearest one
+// on foot or wheels within r meters, if any, whom those roaming run from. Each animal stands at
+// the nearest spot clear of trees (a ring's middle so the whole ring is), one moved for them also
+// clear of its herd; returns { meshes, roamers (a roaming place → where its first is), rings (a
+// place with a ring → its middle x, z and the meters round it), update(seconds, dt) }: per place,
+// per body and per neck geometry one mesh, its instances the animals with it, in one draw call.
+// Fleeing, one stands on its legs (those in the water put them down), its head up, its legs
+// swinging as it goes; its tail wags all the while.
+export function createZoo(places, ground, clear, danger, open, roofed, shy) {
   const free = (x, z, r, wide = 0, mates = []) => {
     for (let d = 0; d <= 40; d += 2)
       for (let k = 0; k < (d ? 8 : 1); k++) {
@@ -1128,37 +1132,56 @@ export function createZoo(places, ground, clear, danger, open, roofed) {
         rest: 0, // seconds it still grazes
         tries: 0, // ways sought in vain
         away: 0, // seconds off its way, fleeing
+        wary: 0, // seconds till it looks round again (shy)
+        shied: false, // whether it runs from someone
       };
     });
   });
+  // Where a roaming one goes d meters along a (radians): within its edge, clear of trees (but after
+  // TRIES ways in vain) and walls (after twice as many); null if it may not.
+  const goal = (animal, a, d) => {
+    const { center, roam, reach, tries } = animal;
+    const [sin, cos] = [Math.sin(a), Math.cos(a)];
+    for (let m = 2; m < d + 2; m += 2) {
+      const [x, z] = [center.x + m * sin, center.z + m * cos];
+      if (!within(roam, x, z) || (tries < TRIES && !clear(x, z, reach))) return null;
+    }
+    const [x, z] = [center.x + d * sin, center.z + d * cos];
+    return tries < 2 * TRIES && !open(center.x, center.y, center.z, x, z) ? null : [x, z];
+  };
   // A roaming one dt seconds on, unless it flees; whether it walks.
   const wander = (animal, dt) => {
-    const { center, roam, reach, gait, mesh, to } = animal;
+    const { center, roam, gait, mesh } = animal;
     if (gait.off) {
       const { x, z } = mesh.position;
       if ((animal.away += dt) < AWAY || !within(roam, x, z)) return false;
       Object.assign(center, { x, y: ground(x, z), z });
-      Object.assign(animal, { facing: gait.off[2], to: null, away: 0 });
+      Object.assign(animal, { facing: gait.off[2], to: null, away: 0, shied: false });
       gait.off.fill(0);
       return false;
     }
     animal.away = 0;
-    if ((animal.rest -= dt) > 0) return false;
-    if (!to) {
-      animal.tries++;
-      const [a, d] = [2 * Math.PI * Math.random(), random(FAR)];
-      const [sin, cos] = [Math.sin(a), Math.cos(a)];
-      for (let m = 2; m < d + 2; m += 2) {
-        const [x, z] = [center.x + m * sin, center.z + m * cos];
-        if (!within(roam, x, z) || (animal.tries < TRIES && !clear(x, z, reach))) return false;
+    if (shy && !animal.shied && (animal.wary -= dt) <= 0) {
+      animal.wary = WARY;
+      const near = shy(center.x, center.z, SHY);
+      const away = near && Math.atan2(center.x - near[0], center.z - near[1]);
+      // Straight away, else ever more to either side.
+      for (let k = 0; near && k < 9 && !animal.shied; k++) {
+        const to = goal(animal, away + Math.ceil(k / 2) * (k % 2 ? 0.35 : -0.35), random(FLIGHT));
+        if (to) Object.assign(animal, { to, speed: SPRINT, rest: 0, shied: true });
       }
-      const [x, z] = [center.x + d * sin, center.z + d * cos];
-      if (animal.tries < 2 * TRIES && !open(center.x, center.y, center.z, x, z)) return false;
-      animal.to = [x, z];
+    }
+    if ((animal.rest -= dt) > 0) return false;
+    if (!animal.to) {
+      animal.tries++;
+      const to = goal(animal, 2 * Math.PI * Math.random(), random(FAR));
+      if (!to) return false;
+      animal.to = to;
       animal.tries = 0;
       animal.speed = Math.random() < 1 / SPRINTS ? SPRINT : STROLL;
       return false;
     }
+    const { to } = animal;
     const [dx, dz] = [to[0] - center.x, to[1] - center.z];
     const left = Math.hypot(dx, dz);
     const off = Math.atan2(dx, dz) - animal.facing;
@@ -1166,7 +1189,7 @@ export function createZoo(places, ground, clear, danger, open, roofed) {
     animal.facing += Math.sign(turn) * Math.min(Math.abs(turn), TURN * dt);
     if (Math.abs(turn) > STRAIGHT) return true;
     const step = Math.min(left, animal.speed * dt);
-    if (step === left) [animal.to, animal.rest] = [null, random(GRAZE)];
+    if (step === left) [animal.to, animal.rest, animal.shied] = [null, random(GRAZE), false];
     center.x += left && (dx / left) * step;
     center.z += left && (dz / left) * step;
     center.y = ground(center.x, center.z);

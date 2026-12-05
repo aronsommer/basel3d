@@ -29,12 +29,14 @@ const RIGHT = [0.45, 0.9]; // meters right of the loop, least and most, of a par
 const GAP = [1, 2.5];
 const SAME_WAY = Math.PI / 4;
 const STANDS = 0.2; // meters a second, below which a party ahead is stepped round, not followed
+const NARROW = 1; // meters wide, below which a slower party ahead may be passed (pass)
 const WIDE = 0.6;
 const NEAR = 8;
-const STRIDE = 4.5; // radians of the walk per meter
+export const STRIDE = 4.5; // radians of the walk per meter
 const TURN = 6; // per second, how fast one turns to where it walks
 const CELL = 10; // meters per cell of the grid of the loops' stretches
 const SAMPLE = 5; // meters between the points of a stretch noted in the grid
+const CLIMB = 4; // meters per step of the height carried along a loop, as its line (src/main.js)
 const CHILD = 0.6; // of an adult's size
 const SLOW = 0.6; // of the pace, on crutches
 // Who walks together, by kind, the first leading: per member its look (0: the walker's, 1 and 2:
@@ -44,7 +46,7 @@ const SLOW = 0.6; // of the pace, on crutches
 // [meters ahead and back, right and left] (dogs and children, roam); the SHARES of the walkers of
 // each kind, the rest alone. Side by side 0.9 meters apart, an adult with its arms 0.7 wide.
 const ROLL = 1 / (WHEEL * STRIDE); // a wheelchair's stride: its wheels' radians per radian
-const PARTIES = {
+export const PARTIES = {
   alone: [{}],
   two: [{}, { look: 1, at: [0.9, 0.3] }],
   three: [{}, { look: 1, at: [0.9, -0.2] }, { look: 2, at: [0.45, 1.1] }],
@@ -118,25 +120,33 @@ const [MET, SPARE, MOST, DRIFT] = [40, 30, 4, 1];
 // and walks back; one feeding stands tossing food towards it. Its party waits meanwhile, looking
 // on.
 const [RUSH, DOG, LONG, LINGER] = [3, 1.3, 2, 1.5];
+const SIT = 1.5; // seconds a party stands before its dogs that sit do (squat)
 
-// A party of each kind (PARTIES), standing side by side, apart meters, facing south, for the
-// showroom.
-export function createParties({ people, dogs }, apart) {
+// A party of each kind (parties, as PARTIES), standing side by side, apart meters, facing south,
+// for the showroom; looks as createWalkers takes them.
+export function createParties({ people, dogs, joggers }, apart, parties = PARTIES) {
   const group = new THREE.Group();
-  let next = 0; // each person a look of its own, in turn
-  const members = Object.values(PARTIES).flatMap((party, n) =>
-    party.map(({ look: k = 0, wear, body, at = [0, 0], up = 0, size = 1, poses }) => {
-      const look = k === "dog" ? dogs[n % dogs.length] : people[next++ % people.length];
+  let [next, jog] = [0, 0]; // each person and jogger a look of its own, in turn
+  const members = Object.values(parties).flatMap((party, n) =>
+    party.map(({ look: k = 0, wear, body, at = [0, 0], up = 0, size = 1, poses }, j) => {
+      const look =
+        k === "dog"
+          ? dogs[(n + Math.max(j, 1) - 1) % dogs.length]
+          : k === "jogger"
+            ? joggers[jog++ % joggers.length]
+            : people[next++ % people.length];
       body ??= k === "dog" ? "dog" : look.body;
       // Facing south its right is west.
       const place = [n * apart - at[0], up, at[1]];
-      return { body, look: { ...look, ...wear }, pose: poses?.[1] ?? "stand", place, size };
+      const pose = poses?.[1] ?? "stand";
+      return { body, look: { ...look, ...wear }, pose, place, size: size * (look.size ?? 1) };
     }),
   );
   for (const [body, list] of Map.groupBy(members, (m) => m.body)) {
     const crowd = createCrowd(body, list.length, false);
     list.forEach(({ look, pose, place, size }, i) => {
       crowd.dress(i, look, pose);
+      if (look.shape) crowd.shape(i, look.shape);
       crowd.place(i, ...place, 0, i, size);
     });
     crowd.mesh.frustumCulled = false; // limbs move beyond it
@@ -146,22 +156,37 @@ export function createParties({ people, dogs }, apart) {
 }
 
 // buffer: walks.bin; x0, z0: the scene point of the area's north-west corner; people: looks in
-// turn (bodies "man" and "woman"), the children's too; dogs: theirs in turn; ground(x, z, y): the
-// height walked on there, from near y, the highest there for y = Infinity, where one appears;
+// turn (bodies "man" and "woman"), the children's too; dogs: theirs in turn (a dog's look may have
+// a size and a shape, src/people.js); joggers: theirs, with their body; ground(x, z, y): the
+// height walked on there, from near y, the highest there for y = Infinity (a loop's start);
 // zones: lists of those kept off, each back x, z, way x, z (unit), length and half width;
 // obstacles(near): [x, z, radius] of the round ones standing where near(x, z) (trees, fountains);
-// space: src/space.js's, where they are and keep room.
-export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, obstacles, space) {
+// space: src/space.js's, where they are and keep room. own, elsewhere than the inner city: loops
+// ([x, z] points round, instead of buffer's), count, radius (instead of COUNT, RADIUS), spare
+// (SPARE), parties and shares (PARTIES, SHARES), pass: of its pace below which one going its way
+// ahead is passed, not followed (else only those standing), under(m): meters one of a party is
+// lower than the ground (as swimming), patience: seconds one waits on end before going on anyway
+// (instead of PATIENCE).
+export function createWalkers(
+  buffer,
+  x0,
+  z0,
+  { people, dogs, joggers },
+  ground,
+  zones,
+  obstacles,
+  space,
+  own = {},
+) {
+  const { count = COUNT, radius = RADIUS, spare = SPARE, pass = 0, under } = own;
+  const { patience = PATIENCE } = own;
+  const { parties = PARTIES, shares = SHARES } = own;
   // Each loop's points as x, z, and the offset of each point to the right of the loop's way, so
   // that, scaled, the lines between them stay that far right of the loop's (mitred).
-  const data = new Uint16Array(buffer);
+  const data = own.loops ? [] : new Uint16Array(buffer);
   const loops = [];
-  for (let i = 0; i < data.length; i += 1 + 2 * (data[i] & 0x3fff)) {
-    const n = data[i] & 0x3fff;
-    const points = Float32Array.from(
-      data.subarray(i + 1, i + 1 + 2 * n),
-      (v, k) => (k % 2 ? z0 : x0) + v / 8,
-    );
+  const add = (points, busy, apart) => {
+    const n = points.length / 2;
     const right = new Float32Array(2 * n);
     for (let k = 0; k < n; k++) {
       const [a, b, c] = [k - 1 + n, k, k + 1].map((m) => 2 * (m % n));
@@ -175,10 +200,20 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
       const mitre = along < 0.1 ? 1 : Math.min(3, along / (mx * r2[0] + mz * r2[1])) / along;
       right.set(along < 0.1 ? r2 : [mx * mitre, mz * mitre], 2 * k);
     }
-    loops.push({ points, right, busy: data[i] >> 15, apart: data[i] & 0x4000 ? QUIET : APART });
+    loops.push({ points, right, busy, apart });
+  };
+  for (let i = 0; i < data.length; i += 1 + 2 * (data[i] & 0x3fff)) {
+    const n = data[i] & 0x3fff;
+    const points = Float32Array.from(
+      data.subarray(i + 1, i + 1 + 2 * n),
+      (v, k) => (k % 2 ? z0 : x0) + v / 8,
+    );
+    add(points, data[i] >> 15, data[i] & 0x4000 ? QUIET : APART);
   }
-  // Cell → [loop, point] of the stretches passing it, about once per SAMPLE meters (BUSY times as
-  // often on busy loops), so one picked at random there is as likely as its length.
+  for (const loop of own.loops ?? []) add(Float32Array.from(loop.flat()), 0, APART);
+  // Cell → [loop, point, lo, hi] of the stretches passing it, about once per SAMPLE meters (BUSY
+  // times as often on busy loops), lo to hi: the part of it (0 to 1) sampled there, so one picked
+  // at random there is as likely as its length.
   const key = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL);
   const grid = new Map();
   loops.forEach(({ points, busy }, l) => {
@@ -188,7 +223,7 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
       const n = Math.ceil((Math.hypot(dx, dz) / SAMPLE) * (busy ? BUSY : 1));
       for (let s = 0; s < n; s++) {
         const k = key(points[i] + (dx * s) / n, points[i + 1] + (dz * s) / n);
-        (grid.get(k) ?? grid.set(k, []).get(k)).push([l, i]);
+        (grid.get(k) ?? grid.set(k, []).get(k)).push([l, i, s / n, (s + 1) / n]);
       }
     }
   });
@@ -217,25 +252,36 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
   // The walkers, each with its party (PARTIES), the first leading: per member its look, figure
   // [crowd body, index], [right, ahead], size, stride, poses and its phase beyond the walker's.
   const counts = new Map();
-  const walkers = Array.from({ length: COUNT + SPARE }, (_, i) => {
-    if (i >= COUNT) return shape({ party: [], slow: 1 }); // spare, for those leaving a party
+  const walkers = Array.from({ length: count + spare }, (_, i) => {
+    if (i >= count) return shape({ party: [], slow: 1 }); // spare, for those leaving a party
     let r = Math.random();
-    const kind = Object.keys(SHARES).find((k) => (r -= SHARES[k]) < 0) ?? "alone";
-    const party = PARTIES[kind].map(
-      ({
-        look: k = 0,
-        wear,
-        body,
-        at = [0, 0],
-        up = 0,
-        size = 1,
-        stride = 1,
-        poses = ["walk", "stand"],
-        play = [0, 0],
-      }) => {
-        const look = k === "dog" ? dogs[i % dogs.length] : people[(i + k) % people.length];
+    const kind = Object.keys(shares).find((k) => (r -= shares[k]) < 0) ?? "alone";
+    const party = parties[kind].map(
+      (
+        {
+          look: k = 0,
+          wear,
+          body,
+          at = [0, 0],
+          up = 0,
+          size = 1,
+          stride = 1,
+          poses = ["walk", "stand"],
+          play = [0, 0],
+          lean = 0,
+          room,
+        },
+        j,
+      ) => {
+        const look =
+          k === "dog"
+            ? dogs[(i + Math.max(j, 1) - 1) % dogs.length]
+            : k === "jogger"
+              ? joggers[(i + j) % joggers.length]
+              : people[(i + k) % people.length];
         body ??= k === "dog" ? "dog" : look.body;
         const me = [body, counts.set(body, (counts.get(body) ?? 0) + 1).get(body) - 1];
+        size *= look.size ?? 1;
         return {
           look: wear ? { ...look, ...wear } : look,
           me,
@@ -243,7 +289,7 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
           ahead: at[1],
           up,
           size,
-          radius: ROOM[body] ?? ROOM.other * size,
+          radius: room ?? ROOM[body] ?? ROOM.other * size,
           shift: 0, // meters right of its place, stepping aside (aim)
           play,
           roam: [0, 0], // meters ahead and right of its place, roaming now (roam)
@@ -256,18 +302,30 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
           z: 0,
           heading: 0,
           speed: 0, // meters per second
-          stride,
+          stride: stride / (look.size ?? 1),
           poses,
+          lean,
+          lag: 0, // seconds it did not roam (roam), sitting or on a careful errand
           phase: 6.3 * Math.random(),
         };
       },
     );
-    return shape({ party, slow: PARTIES[kind][0].pace ?? 1 });
+    const { pace = 1, quiet = false } = parties[kind][0];
+    return shape({ party, slow: pace, quiet });
   });
   const crowds = new Map([...counts].map(([body, count]) => [body, createCrowd(body, count)]));
   for (const crowd of crowds.values()) crowd.mesh.frustumCulled = false; // they move
-  const dress = ({ look, me: [body, i], poses }, moving) =>
-    crowds.get(body).dress(i, look, poses[moving ? 0 : 1]);
+  for (const { party } of walkers)
+    for (const { look, me } of party) if (look.shape) crowds.get(me[0]).shape(me[1], look.shape);
+  // Standing, a dog that sits (squat) does so once its party stood SIT seconds.
+  const dress = ({ look, me: [body, i], poses, group }, moving) =>
+    crowds
+      .get(body)
+      .dress(
+        i,
+        look,
+        moving ? poses[0] : poses[1] === "squat" && !(group?.still > SIT) ? "stand" : poses[1],
+      );
   const hide = (one) => {
     crowds.get(one.me[0]).hide(one.me[1]);
     one.x = Infinity; // nowhere, for the cyclists
@@ -288,6 +346,7 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
       held: 0, // seconds blocked by others on end (space)
       behind: 0,
       chat: 0, // seconds left talking with another party (talking)
+      still: 0, // seconds standing on end
       talking: null,
       met: Math.random() * MET, // seconds till it may meet another
       speed: 0, // meters per second along its way, this frame
@@ -397,8 +456,9 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
   }
   // Walker w meets another party nearby, if any: they talk, or one alone joins the other.
   function meet(w) {
+    if (w.quiet) return;
     for (const o of walkers) {
-      if (o === w || !o.loop || o.met > 0 || o.chat > 0) continue;
+      if (o === w || !o.loop || o.met > 0 || o.chat > 0 || o.quiet) continue;
       if (Math.abs(o.x - w.x) + Math.abs(o.z - w.z) > MEET) continue;
       w.met = o.met = MET;
       const same = Math.cos(o.heading - w.heading) > Math.cos(SAME_WAY);
@@ -441,6 +501,9 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
     [m.roam[0], m.roam[1]] = [a * ahead, r * Math.sin(0.9 * seconds + 3 * p)];
   };
   let clock = 0; // seconds, for roaming
+  // Whether walker w steps round one ahead going its way at speed, its party width wide: if it
+  // stands, or (pass) is slower and narrow.
+  const passes = (w, speed, width) => speed <= STANDS || (speed < w.pace * pass && width < NARROW);
   // Where right of its place one of a walker's party (m) would step aside to (see SHIFT).
   function aim(w, m) {
     const [right, ahead] = offsets(m, 0);
@@ -450,7 +513,8 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
     let [nearest, want] = [AHEAD, 0];
     space.each(x + (ux * AHEAD) / 2, z + (uz * AHEAD) / 2, AHEAD / 2 + 1, (b) => {
       if (b.group === w || b.gone) return;
-      if (b.speed > STANDS && Math.sin(b.heading) * ux + Math.cos(b.heading) * uz > 0.5) return;
+      const ahead = Math.sin(b.heading) * ux + Math.cos(b.heading) * uz > 0.5; // going its way
+      if (ahead && !passes(w, b.speed, b.group?.width)) return;
       const [ox, oz] = [b.x - x, b.z - z];
       const along = ox * ux + oz * uz;
       const across = oz * ux - ox * uz; // its right of the place
@@ -471,7 +535,7 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
       if (o === w || !o.loop || Math.abs(ox) + Math.abs(oz) > NEAR || ox * hx + oz * hz <= 0)
         continue;
       if (Math.sin(o.heading) * hx + Math.cos(o.heading) * hz < Math.cos(SAME_WAY)) continue;
-      if (o.speed < STANDS) continue; // stepped round (aim), not followed
+      if (passes(w, o.speed, o.width)) continue; // stepped round (aim), not followed
       for (const { x, z } of o.party) {
         const [dx, dz] = [x - w.x, z - w.z];
         const [ahead, right] = [dx * hx + dz * hz - w.front, dz * hx - dx * hz];
@@ -481,22 +545,39 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
     }
     return speed;
   }
-  // Puts a walker on a loop near (cx, cz), from `from` to RADIUS away and not within APART of
+  // The height from y at (ax, az) carried to (bx, bz) in CLIMB steps.
+  function climb(y, ax, az, bx, bz) {
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / CLIMB);
+    for (let k = 1; k <= n; k++) y = ground(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, y);
+    return y;
+  }
+  // A loop's height at each point, carried from its start as its line's, so one appears there
+  // (not on a deck above); made when first needed.
+  function heightsOf(loop) {
+    if (loop.heights) return loop.heights;
+    const p = loop.points;
+    const heights = new Float32Array(p.length / 2);
+    heights[0] = ground(p[0], p[1], Infinity);
+    for (let k = 1; k < heights.length; k++)
+      heights[k] = climb(heights[k - 1], p[2 * k - 2], p[2 * k - 1], p[2 * k], p[2 * k + 1]);
+    return (loop.heights = heights);
+  }
+  // Puts a walker on a loop near (cx, cz), from `from` to radius away and not within APART of
   // another; false if no such place was found.
   function appear(w, cx, cz, from) {
     for (let tries = 0; tries < 20; tries++) {
       const angle = random(0, 2 * Math.PI);
-      const r = RADIUS * Math.sqrt(random(from, 1));
+      const r = radius * Math.sqrt(random(from, 1));
       const near = grid.get(key(cx + r * Math.cos(angle), cz + r * Math.sin(angle)));
       if (!near) continue;
-      const [l, i] = near[Math.floor(Math.random() * near.length)];
+      const [l, i, lo, hi] = near[Math.floor(Math.random() * near.length)];
       const loop = loops[l];
       const j = (i + 2) % loop.points.length;
       const length = Math.hypot(
         loop.points[j] - loop.points[i],
         loop.points[j + 1] - loop.points[i + 1],
       );
-      const along = random(0, length);
+      const along = random(lo, hi) * length; // within the cell, not further along
       const [x, z] = [
         loop.points[i] + ((loop.points[j] - loop.points[i]) * along) / length,
         loop.points[i + 1] + ((loop.points[j + 1] - loop.points[i + 1]) * along) / length,
@@ -518,7 +599,7 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
         hold: 0,
         waited: 0,
       });
-      w.y = ground(x, z, Infinity);
+      w.y = climb(heightsOf(loop)[i / 2], loop.points[i], loop.points[i + 1], x, z);
       w.heading = Math.atan2(...spot(w, w.right, 0).slice(2));
       for (const m of w.party) if (m.errand) end(w, m);
       return true;
@@ -528,13 +609,16 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
 
   // One of walker w's party (m) back from its errand; w meets others again after MET.
   function end(w, m) {
+    const e = m.errand;
     [m.errand, m.away, w.met] = [null, [0, 0], MET];
     dress(m, w.moving);
+    e.ended?.(m);
   }
-  // One on an errand (m), its place at x, z, dt seconds on: where off it it is, its heading, phase
-  // and pose.
-  function go(w, m, x, z, dt) {
+  // One on an errand (m), its place at x, z, dt seconds on, where it was px, pz: where off it it
+  // is, its heading, phase and pose. One careful stays where it was as its place moves.
+  function go(w, m, x, z, dt, px, pz) {
     const e = m.errand;
+    if (e.careful && Number.isFinite(px)) m.away = [px - x, pz - z];
     let pose = "feed";
     if (e.feed) {
       m.heading = Math.atan2(e.x - x, e.z - z);
@@ -544,7 +628,14 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
       const [tx, tz] = e.back ? [x, z] : [e.x, e.z];
       const [dx, dz] = [tx - x - m.away[0], tz - z - m.away[1]];
       const d = Math.hypot(dx, dz);
-      const s = Math.min(d, (e.back ? PACE[1] : RUSH * (dog ? DOG : 1)) * dt);
+      let s = Math.min(d, (e.back ? (e.home ?? PACE[1]) : RUSH * (dog ? DOG : 1)) * dt);
+      if (e.careful && s) {
+        // Not into another (space), but squeezing past after patience seconds so.
+        const [ax, az] = [x + m.away[0], z + m.away[1]];
+        const blocked = space.blocked(w, m.radius, ax, az, ax + (dx / d) * s, az + (dz / d) * s);
+        e.held = blocked ? (e.held ?? 0) + dt : 0;
+        if (blocked && e.held < patience) s = 0;
+      }
       if (s) {
         m.away = [m.away[0] + (dx / d) * s, m.away[1] + (dz / d) * s];
         m.heading = Math.atan2(dx, dz);
@@ -554,6 +645,7 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
       if (s === d) {
         if (e.back) return end(w, m);
         e.back = (e.left -= dt) <= 0;
+        if (e.back) e.turned?.(m);
       }
     }
     if (pose !== e.pose) crowds.get(m.me[0]).dress(m.me[1], m.look, (e.pose = pose));
@@ -568,15 +660,21 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
       Array.from({ length: points.length / 2 }, (_, k) => [points[2 * k], points[2 * k + 1]]),
     ),
     members,
+    groups: walkers, // each { party, chat, talking, moving, x, z, heading, … }
     // Sends one of a party (m) on an errand towards x, z, if it may and its party is on none: for
     // seconds feeding there, if one walking as most do, else, a child or dog roaming beside,
-    // running there and back. Whether it went.
-    errand(m, x, z, seconds) {
+    // running there and back. Whether it went. more (none in the inner city): talk, whether it may
+    // go while its party talks; careful, whether it keeps room (space) on its way; on, whether its
+    // party walks on meanwhile; home: meters a second back (instead of PACE[1]); linger, seconds
+    // there instead of LINGER; turned(m) as it turns back, ended(m) once back; and what else under
+    // (createWalkers) reads.
+    errand(m, x, z, seconds, more = {}) {
       const w = m.group;
-      if (!w?.loop || w.chat > 0 || !w.party?.includes(m) || w.party.some((o) => o.errand))
-        return false;
+      if (!w?.loop || (w.chat > 0 && !more.talk) || !w.party?.includes(m)) return false;
+      if (w.party.some((o) => o.errand)) return false;
       if (seconds ? !free(m) : !m.play?.[0]) return false;
-      m.errand = { x, z, feed: !!seconds, left: seconds || LINGER, back: false, pose: null };
+      const left = seconds || (more.linger ?? LINGER);
+      m.errand = { ...more, x, z, feed: !!seconds, left, back: false, pose: null };
       w.met = Infinity; // meeting none meanwhile (meet)
       return true;
     },
@@ -589,10 +687,11 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
       walkers.forEach((w) => {
         if (!w.party.length) return; // spare
         const away = Math.hypot(w.x - center.x, w.z - center.z);
-        if (!w.loop || away > RADIUS) {
+        if (!w.loop || away > radius) {
           if (!w.loop && clock < w.retry) return; // found no place a moment ago
-          const from = w.loop && away < 2 * RADIUS ? 0.8 : 0; // near the edge, unless it jumped
-          if (!appear(w, center.x, center.z, from)) {
+          // Near the edge, unless it jumped; there too when it tries again, having found no place.
+          if (w.loop) w.edge = away < 2 * radius;
+          if (!appear(w, center.x, center.z, w.edge ? 0.8 : 0)) {
             w.loop = null;
             w.retry = clock + RETRY;
             for (const one of w.party) hide(one);
@@ -601,7 +700,7 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
         }
         // Talking, meeting another, leaving its party (see MEET); its party gliding to their places.
         w.met -= dt;
-        const busy = w.party.find((m) => m.errand);
+        const busy = w.party.find((m) => m.errand && !m.errand.on);
         if (w.chat > 0) w.chat -= dt;
         else if (w.met <= 0) meet(w);
         if (!w.party.length) return; // joined another
@@ -640,9 +739,9 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
         if (stays) sideways = 0;
         const behind = fleeing || waits || stays ? 0 : follow(w);
         w.behind = behind < w.pace / 10 && !stays ? w.behind + dt : 0; // seconds stopped behind
-        let forward = fleeing || waits || stays ? 0 : (w.behind > PATIENCE ? w.pace : behind) * dt;
+        let forward = fleeing || waits || stays ? 0 : (w.behind > patience ? w.pace : behind) * dt;
         // Not where one of its party would come into another (space): standing instead, but
-        // squeezing past after PATIENCE seconds so.
+        // squeezing past after patience seconds so.
         const before = [w.along, w.at, w.bow];
         w.bow += sideways;
         w.along += forward;
@@ -658,7 +757,11 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
           w.along -= length;
           w.at = next(w);
         }
-        for (const m of w.party) if (m.play[0]) roam(m, clock);
+        for (const m of w.party) {
+          // Not roaming: a dog that sits (squat) while its party stands, one on a careful errand.
+          if (m.errand?.careful || (!w.moving && m.poses[1] === "squat" && !m.errand)) m.lag += dt;
+          else if (m.play[0]) roam(m, clock - m.lag);
+        }
         const step = SIDESTEP * dt;
         const shifts = w.party.map(
           (m) => m.shift + THREE.MathUtils.clamp(aim(w, m) - m.shift, -step, step),
@@ -671,7 +774,7 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
             return space.blocked(w, m.radius, m.x, m.z, nx, nz);
           });
         w.held = blocked ? w.held + dt : 0;
-        if (blocked && w.held < PATIENCE) {
+        if (blocked && w.held < patience) {
           [w.along, w.at, w.bow] = before;
           forward = sideways = 0;
         } else w.party.forEach((m, k) => (m.shift = shifts[k]));
@@ -682,6 +785,10 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
           w.moving = moving;
           for (const one of w.party) dress(one, moving);
         }
+        const still = moving ? 0 : w.still + dt;
+        if (w.still <= SIT && still > SIT && !fleeing)
+          for (const one of w.party) if (one.poses[1] === "squat" && !one.errand) dress(one, false);
+        w.still = still;
         const [x, z, dx, dz] = spot(w, w.right + w.bow, 0);
         // Towards where it goes, towards one's errand, talking, towards the other, or waiting,
         // towards the zone it watches.
@@ -701,15 +808,17 @@ export function createWalkers(buffer, x0, z0, { people, dogs }, ground, zones, o
           const { me, up, size, stride } = m;
           [m.heading, m.speed] = [w.heading, w.speed];
           const [across, on] = offsets(m);
+          const [px, pz] = [m.x, m.z];
           [m.x, m.z] = across || on ? spot(w, w.right + w.bow + across, on) : [x, z];
-          if (m.errand) go(w, m, m.x, m.z, dt);
+          if (m.errand) go(w, m, m.x, m.z, dt, px, pz);
           [m.x, m.z] = [m.x + m.away[0], m.z + m.away[1]];
           const off = across || on || m.away[0] || m.away[1];
-          const y = (off ? ground(m.x, m.z, w.y) : w.y) + up;
+          const y = (off ? ground(m.x, m.z, w.y) : w.y) + up - (under?.(m) ?? 0);
           const phase = w.phase * stride + m.phase + m.ran;
           // Its arm's phase and whether it flees, for the bread tossed (src/pigeons.js).
           if (m.errand) Object.assign(m.errand, { phase, fled: dodging(m) });
-          crowds.get(me[0]).place(me[1], m.x, y, m.z, m.heading, phase, size);
+          const lean = w.moving ? m.lean : 0;
+          crowds.get(me[0]).place(me[1], m.x, y, m.z, m.heading, phase, size, lean);
         }
       });
     },

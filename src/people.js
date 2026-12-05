@@ -12,7 +12,9 @@ const SLOTS = ["skin", "hair", "top", "bottom", "shoes", "hat", "white", "black"
 // What a look may have: its head (short hair, long hair, a cap with its peak ahead or back, or a
 // beanie, all of hat color, or longcap: a higher cap with long hair below it), a long dress (of
 // bottom color) and its face (glasses or sunglasses, black) and forearm crutches with a plaster
-// cast on the right lower leg.
+// cast on the right lower leg. A dog's: upright ears (hair) or floppy ones (long), and its extras:
+// a patch on its back (bottom), a little dress (bottom, its frill hat), a big stick or a ball in
+// its mouth (shoes), a wagging tail, white eyes with black pupils over its own.
 const OPTIONS = [
   "hair",
   "long",
@@ -24,6 +26,12 @@ const OPTIONS = [
   "shades",
   "crutches",
   "longcap",
+  "patch",
+  "coat",
+  "stick",
+  "ball",
+  "wag",
+  "eyes",
 ];
 // Radians: the legs and arms swing by LEG and ARM each way while walking; standing, the arms by
 // SWING each way around FORWARD ahead.
@@ -75,7 +83,7 @@ const FORWARD = 0.2;
 // astride, the legs STRADDLE[0] radians ahead and STRADDLE[1] out to either side, hanging, the
 // arms STRADDLE[2] ahead and its phase more, turned in about the shoulders up to STRADDLE[3] the
 // further they reach on, fully from STRADDLE[4] of it; feed, standing, the right arm tossing food
-// ahead as sitting.
+// ahead as sitting; squat, a dog sitting on its haunches, looking up.
 const POSES = [
   "stand",
   "walk",
@@ -105,6 +113,7 @@ const POSES = [
   "cheer",
   "straddle",
   "feed",
+  "squat",
 ];
 const STRADDLE = [1, 0.6, 0.4, 0.3, 0.5];
 const SHOULDERS = [0.6, 1.2, 0.6];
@@ -119,6 +128,14 @@ const LIE = 0.12;
 // strokes per turn of the wheels).
 export const PIVOTS = [0.9, 1.41, 0.34, 0.34, 1.15];
 const DOG_HIP = 0.2; // meters ahead and back of a dog's middle its legs are
+// A dog squatting: radians its body tilts nose up about its hind hips, meters it is lowered so its
+// rump is on the ground, radians its front and hind legs turn back in it (so the front ones
+// stand upright, the hind ones lie ahead) and times as far out the hind ones are.
+const [SQUAT_TILT, SQUAT_DOWN, SQUAT_LEGS, SQUAT_SPREAD] = [0.8, 0.27, [0.8, -0.4], 1.6];
+const SQUAT = POSES.indexOf("squat");
+// A dog's tail wagging: radians either way and radians a second; meters behind its middle its
+// base is.
+const [WAG, TAIL_BASE] = [[0.6, 11], -0.25];
 // Meters up the knees bend, as built, and where the feet push, on the soles under the balls of the
 // feet (FOOT: [y, z]). Pedalling (ride, trike), the feet stand on their pedals round CRANKS: per
 // pose its [y, z, radius] in a body's frame, the radians its pedals are turned there (the rider's
@@ -470,19 +487,31 @@ const BODIES = {
     piece(box(0.22, 0.4, 0.08), "hair", [0, 1.6, -0.1]),
     piece(box(0.06, 0.16, 0.22), "top", [0.31, 0.98, 0]),
   ]),
-  // Fur, darker ears, eyes and nose, a collar (top).
+  // Fur, darker ears, eyes and nose, a collar (top); its extras (OPTIONS).
   dog: mergeGeometries([
     ...[-1, 1].flatMap((s) => [
       piece(box(0.06, 0.34, 0.06), "skin", [s * 0.07, 0.17, DOG_HIP], 3 * s),
       piece(box(0.06, 0.34, 0.06), "skin", [s * 0.07, 0.17, -DOG_HIP], -3 * s),
-      piece(box(0.04, 0.08, 0.04), "hair", [s * 0.06, 0.66, 0.31]),
+      piece(box(0.04, 0.08, 0.04), "hair", [s * 0.06, 0.66, 0.31], 0, ["hair"]),
+      // Floppy ears, their tops over the head's.
+      piece(box(0.04, 0.15, 0.09), "hair", [s * 0.095, 0.565, 0.31], 0, ["long"]),
       piece(box(0.03, 0.03, 0.03), "hair", [s * 0.085, 0.59, 0.41]), // eyes
     ]),
     piece(box(0.2, 0.2, 0.55), "skin", [0, 0.42, 0]),
     piece(box(0.17, 0.17, 0.2), "skin", [0, 0.55, 0.34]),
     piece(box(0.09, 0.08, 0.12), "hair", [0, 0.51, 0.48]),
     piece(box(0.21, 0.05, 0.06), "top", [0, 0.5, 0.25]),
-    piece(box(0.04, 0.04, 0.22), "skin", [0, 0.52, -0.36]),
+    piece(box(0.04, 0.04, 0.22), "skin", [0, 0.52, -0.36], 6),
+    piece(box(0.21, 0.03, 0.3), "bottom", [0, 0.52, -0.05], 0, ["patch"]),
+    piece(box(0.24, 0.18, 0.4), "bottom", [0, 0.44, -0.03], 0, ["coat"]),
+    piece(box(0.28, 0.05, 0.42), "hat", [0, 0.36, -0.03], 0, ["coat"]), // frill
+    piece(box(1.1, 0.05, 0.05), "shoes", [0, 0.5, 0.46], 0, ["stick"]),
+    piece(box(0.04, 0.2, 0.04).rotateZ(0.6), "shoes", [0.38, 0.57, 0.46], 0, ["stick"]), // twig
+    piece(new THREE.SphereGeometry(0.055, 6, 4), "shoes", [0, 0.5, 0.56], 0, ["ball"]),
+    ...[-1, 1].flatMap((s) => [
+      piece(box(0.03, 0.045, 0.045), "white", [s * 0.095, 0.595, 0.415], 0, ["eyes"]),
+      piece(box(0.012, 0.022, 0.022), "black", [s * 0.112, 0.595, 0.425], 0, ["eyes"]),
+    ]),
   ]),
 };
 
@@ -531,7 +560,9 @@ material.onBeforeCompile = (shader) => {
         int pose = int(more.w + 0.5);
         float t = peopleTime;
         bool dressed = (int(more.z) & ${1 << OPTIONS.indexOf("dress")}) != 0;
-        float a = limb == 4 ? phase
+        float a = limb == 6 ? 0.0
+          : limb == 4 ? phase
+          : pose == ${SQUAT} ? (limb == 3 ? (transformed.z > 0.0 ? ${SQUAT_LEGS[0]} : ${SQUAT_LEGS[1]}) : 0.0)
           : limb == 5 ? (pose == 1 ? -${ROW[0]} - ${ROW[1]} * sin(phase * ${ROW[2]}.0) : 0.0)
           : pose == 25 ? (limb == 2 ? -${UP_ARM} : 0.0)
           : pose == 24 ? (limb == 2 ? -${STEER[0]} : -0.4)
@@ -601,6 +632,14 @@ material.onBeforeCompile = (shader) => {
         vec2 p = transformed.yz - o;
         if (pose == 12 && limb == 2) p *= ${REACH_ARMS}; // swimming: reaching far to the bag
         transformed.yz = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)) + o;
+        if (pose == ${SQUAT} && limb == 3 && o.y < 0.0) transformed.x *= ${SQUAT_SPREAD}; // haunches
+        if (limb == 6 && (int(more.z) & ${1 << OPTIONS.indexOf("wag")}) != 0) {
+          // A dog's tail wagging about its base.
+          float w = ${WAG[0]} * sin(t * ${WAG[1].toFixed(1)} + phase);
+          vec2 q = transformed.xz - vec2(0.0, ${TAIL_BASE});
+          transformed.xz = vec2(q.x * cos(w) + q.y * sin(w), q.y * cos(w) - q.x * sin(w))
+            + vec2(0.0, ${TAIL_BASE});
+        }
         if ((pose == 24 || pose == 26) && limb == 2) {
           // Opened out (or straddling, in) about the shoulder.
           float b = side * (pose == 24 ? ${STEER[1]}
@@ -641,6 +680,13 @@ material.onBeforeCompile = (shader) => {
       }
       if (int(more.w + 0.5) == 10 || int(more.w + 0.5) == 17)
         transformed.y += ${BOUNCE} * abs(sin(phase));
+      if (int(more.w + 0.5) == ${SQUAT}) {
+        // A dog sitting: nose up about its hind hips, lowered onto its rump.
+        float b = -${SQUAT_TILT};
+        vec2 q = transformed.yz - vec2(${PIVOTS[2]}, -${DOG_HIP});
+        transformed.yz = vec2(q.x * cos(b) - q.y * sin(b), q.x * sin(b) + q.y * cos(b))
+          + vec2(${(PIVOTS[2] - SQUAT_DOWN).toFixed(3)}, -${DOG_HIP});
+      }
       if (int(more.w + 0.5) == 9) {
         if (int(abs(piece.y)) != 1) {
           // All but the legs back about the hips.
@@ -690,9 +736,10 @@ export const SWIM_FLEE = 0.4; // swimming, times as fast as running
 const SWIM_BACK = 2; // swimming, times as fast going back
 
 // count of a body (BODIES): { mesh, dress(i, look, pose), place(i, x, y, z, heading, phase, size,
-// tilt: radians about its own x after the heading), hide(i), away(i): whether off its place
-// (dodge), offset(i) }; a look's head is short hair unless given, its face (OPTIONS: glasses or
-// shades) bare, without crutches unless given. Its figures flee from traffic (dodge) unless flee is false; if it is "march", only from
+// tilt: radians about its own x after the heading), shape(i, [x, y, z]), hide(i), away(i): whether
+// off its place (dodge), offset(i) }; a look's head is short hair unless given, its face (OPTIONS:
+// glasses or shades) bare, without crutches unless given, its extras (OPTIONS) a list. Its figures
+// flee from traffic (dodge) unless flee is false; if it is "march", only from
 // vehicles, keeping their pose (the marching clique, src/fasnacht.js); if it is "roof", running
 // round their places (circling), keeping their height (on a roof, which dodge's ground does not
 // know).
@@ -711,9 +758,11 @@ export function createCrowd(body, count, flee = true) {
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const [matrix, tilted, scale] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Vector3()];
+  const shapes = new Float32Array(3 * count).fill(1); // times as wide, high and long (shape)
   const put = (i, x, y, z, heading, phase, size, tilt) => {
     matrix.makeRotationY(heading).multiply(tilted.makeRotationX(tilt));
-    matrix.scale(scale.setScalar(size)).setPosition(x, y, z);
+    scale.fromArray(shapes, 3 * i).multiplyScalar(size);
+    matrix.scale(scale).setPosition(x, y, z);
     mesh.setMatrixAt(i, matrix);
     phases.array[i] = phase;
     mesh.instanceMatrix.needsUpdate = phases.needsUpdate = true;
@@ -740,10 +789,22 @@ export function createCrowd(body, count, flee = true) {
     mesh,
     dress(
       i,
-      { skin, hair, top = 0, bottom = 0, shoes = 0, hat = 0, head = "hair", dress, face, crutches },
+      {
+        skin,
+        hair,
+        top = 0,
+        bottom = 0,
+        shoes = 0,
+        hat = 0,
+        head = "hair",
+        dress,
+        face,
+        crutches,
+        extras = [],
+      },
       pose,
     ) {
-      const options = [head, dress && "dress", face, crutches && "crutches"]
+      const options = [head, dress && "dress", face, crutches && "crutches", ...extras]
         .filter(Boolean)
         .reduce((m, option) => m | (1 << OPTIONS.indexOf(option)), 0);
       look.set([skin, hair, top, bottom], 4 * i);
@@ -753,6 +814,10 @@ export function createCrowd(body, count, flee = true) {
     place(i, x, y, z, heading, phase, size = 1, tilt = 0) {
       home.set([x, y, z, heading, phase, size, tilt], 8 * i);
       put(i, x, y, z, heading, phase, size, tilt);
+    },
+    // Times as wide, high and long as made, from its next placing on.
+    shape(i, [x, y, z]) {
+      shapes.set([x, y, z], 3 * i);
     },
     // Out of sight, no longer fleeing.
     hide(i) {

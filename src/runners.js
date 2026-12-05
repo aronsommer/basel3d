@@ -267,8 +267,9 @@ function move(m, wanted, dt, ground, space, reach) {
 // The cyclists and e-scooter riders there and back along these paths (each [x, z] points); ground(x, z):
 // the height there; danger(x, y, z, reach): null if no traffic is there, else the shortest way out
 // of it ([x, z]) within reach meters (src/main.js); space: src/space.js's. { meshes, frames, loops:
-// their loops' points, update(dt, people) }: people as for among.
-export function createRunners(paths, ground, danger, space) {
+// their loops' points, update(dt, people) }: people as for among. counts: how many of each kind
+// (RIDES) instead, an even number, none left out.
+export function createRunners(paths, ground, danger, space, counts = {}) {
   const loops = paths.map(loopOf);
   const stretches = loops.map(stretchOf);
   const total = stretches.reduce((sum, { length }) => sum + length, 0);
@@ -289,8 +290,10 @@ export function createRunners(paths, ground, danger, space) {
   // bikes their wheels in another and their cranks in a third.
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const color = new THREE.Color();
-  const kinds = Object.values(RIDES).map((ride) => {
-    const { speed, lane, frame, colors, pose, lamps, count } = ride;
+  const kinds = Object.entries(RIDES).flatMap(([name, ride]) => {
+    const { speed, lane, frame, colors, pose, lamps } = ride;
+    const count = counts[name] ?? ride.count;
+    if (!count) return [];
     const frames = new THREE.InstancedMesh(frame, material, count);
     const crowds = { man: createCrowd("man", count / 2, false) };
     crowds.woman = createCrowd("woman", count / 2, false);
@@ -334,7 +337,7 @@ export function createRunners(paths, ground, danger, space) {
       crowds.woman.mesh,
       ...(wheels ? [wheels, cranks] : []),
     ];
-    return { ride, riders, frames, wheels, cranks, lights, meshes };
+    return [{ ride, riders, frames, wheels, cranks, lights, meshes }];
   });
   const meshes = kinds.flatMap((kind) => kind.meshes);
   for (const mesh of meshes) mesh.frustumCulled = false; // they move

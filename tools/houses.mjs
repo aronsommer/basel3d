@@ -82,7 +82,7 @@ set(
 );
 // Its green roof gray as another's (LV95 2612855.8, 1267667.0).
 set({ roof: "#655d5a" }, "ID_BFD97138-DDB5-48EB-A5E4-D5D165F358A2");
-// Its towers, the friends dancing on their roofs (src/catalog.js, P07 and P08).
+// Its towers, the friends dancing on their roofs (src/catalog.js, P08 and P09).
 set({ name: "rocheTowerWest" }, "ID_1FF8D30D-39F2-4996-B8F4-03C843F8A425");
 set({ name: "rocheTowerEast" }, "ID_69B758A4-250C-4F0D-8D68-1CB028B0F380");
 

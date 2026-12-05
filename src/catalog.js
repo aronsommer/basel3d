@@ -61,7 +61,7 @@ function moved(points, middle, { x, z, turn = 0 }) {
   });
 }
 
-// The old man in a cap sitting on a cloth (P11), tilted forward with the slope, tossing bread to
+// The old man in a cap sitting on a cloth (P12), tilted forward with the slope, tossing bread to
 // a swan family that looks at him: a cygnet among its parents. Each swan meters east and south of
 // him, as on the Rhine's bank in St. Johann, and its size; elsewhere turned by turn radians about
 // him.
@@ -129,7 +129,7 @@ function feeder({ x, z, turn = 0 }, { heightAt, towel, TOWEL, danger }) {
 // up, SLIDE meters back on it from its foot, two dancing facing each other. Each [LV95 east,
 // north, heading, pose, look, its towel's color if on one], made meters east and south of their
 // middle (PARK); elsewhere all turned by turn radians about it. The friends' looks (FRIENDS) are
-// those of the women dancing on the Roche towers too (P07, P08).
+// those of the women dancing on the Roche towers too (P08, P09).
 const BIKINI = {
   body: "swim",
   skin: 0xe8b996,
@@ -213,7 +213,7 @@ function park({ x, z, turn = 0 }, { parked, towel, TOWEL }) {
   ];
 }
 
-// Black men in Kleinbasel (P06), each in other clothes, some with a cap or beanie, some
+// Black men in Kleinbasel (P07), each in other clothes, some with a cap or beanie, some
 // facing a point of their own.
 const MEN = [
   [2611652.0, 1267913.7],
@@ -260,7 +260,7 @@ const MEN_LOOKS = mix(
   },
   MEN.length,
 );
-// Sex workers in a lane in Kleinbasel (P05), from the top down, facing up it, each in other
+// Sex workers in a lane in Kleinbasel (P06), from the top down, facing up it, each in other
 // clothes.
 const WOMEN = [
   [2611561.3, 1267979.2],
@@ -326,7 +326,7 @@ function standing(points, looks, toward) {
 }
 
 // Four women dressed as the park's friends (FRIENDS) dancing 2 m round the middle of each Roche
-// tower's roof (P07, P08), each looking out another way (north-east, south-east, south-west,
+// tower's roof (P08, P09), each looking out another way (north-east, south-east, south-west,
 // north-west); house(name, at): its tower's building (tools/houses.mjs) and the point on its roof
 // there (none if the tower is destroyed); fleeing there round their places, staying on it. With
 // them their tower's building number (roofs), so they go with it.
@@ -362,7 +362,7 @@ function dancing(places, { house }) {
 const BIKE_PATH = [at(47.571823, 7.599983), at(47.571541, 7.601609)];
 
 // A training game on St. Jakob-Park's pitch (src/football.js) between goals at LV95 2613704.8,
-// 1265649.7 and 2613621.4, 1265686.0 (P13): goalkeepers in green, two teams in the club's kit, one
+// 1265649.7 and 2613621.4, 1265686.0 (P14): goalkeepers in green, two teams in the club's kit, one
 // in orange bibs; eleven against eleven, then aside: the head coach and his assistant at the north
 // touchline, the third goalkeeper and the goalkeeping coach facing each other behind the first
 // goal, throwing a ball; elsewhere the pitch moved there.
@@ -401,7 +401,7 @@ const ASIDE = [
 const DRILL = [3, 2]; // the goalkeeping coach throws, the third goalkeeper catches
 
 // A Fasnacht clique (src/fasnacht.js) marching round the Marktplatz, along its middle east of the
-// tram tracks, 8 m or more from them (P10); elsewhere its loop moved there. With them all cliques
+// tram tracks, 8 m or more from them (P11); elsewhere its loop moved there. With them all cliques
 // (cliques), whose zones others keep off.
 const MARCH = [at(47.558425, 7.587577), at(47.55793, 7.587957)];
 
@@ -667,8 +667,8 @@ const KINDS = {
     ground: true,
     sized: true,
     places: ANIMALS,
-    make(places, { heightAt, clear, danger, open, roofed }) {
-      const { meshes, ...zoo } = createZoo(places, heightAt, clear, danger, open, roofed);
+    make(places, { heightAt, clear, danger, open, roofed, shy }) {
+      const { meshes, ...zoo } = createZoo(places, heightAt, clear, danger, open, roofed, shy);
       return { objects: meshes, ...zoo };
     },
   },
@@ -940,6 +940,7 @@ const NUMBERED = [
   ["P", "Cyclists", "riders"],
   ["P", "Scooters", "riders"],
   ["P", "Pedestrians", "pedestrians"],
+  ["P", "Joggers", "joggers"],
   ["P", "Women in Kleinbasel", "women"],
   ["P", "Men in Kleinbasel", "men"],
   ["P", "Friends dancing on Roche Bau 1", "dancers", (p) => p.tower === 1],
@@ -949,6 +950,8 @@ const NUMBERED = [
   ["P", "Old man feeding swans", "feeder"],
   ["P", "Rhine swimmers", "swimmers"],
   ["P", "Football training", "training"],
+  ["P", "Dogs", "dogs"],
+  ["P", "Dog walkers", "dogWalkers"],
   ...ZOO.slice(0, 5).map(zoo),
   ["A", "Whales", "whales"], // in the showroom right beside A05
   ...ZOO.slice(5).map(zoo),

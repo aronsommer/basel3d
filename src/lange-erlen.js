@@ -1,6 +1,16 @@
-// The Lange Erlen's ways for people with dogs and joggers (WGS84 points), on OSM's paths within
-// a meter, each from a junction to the next, which shares its point; no tree stands on them.
+// The Lange Erlen's ways (WGS84 points), on OSM's paths within a meter, each from a junction to
+// the next, which shares its point; no tree stands on them. On them people walking their dogs, in
+// parties as in the inner city (src/walkers.js), with one dog up to many, dogs of all kinds (some
+// in a little dress), joggers (the Rhine swimmers', src/swimmers.js) and a few cyclists (the
+// Rhine's, src/runners.js). Their dogs play: fetch a ball or stick thrown for them (swimming for it
+// in the water now and then) and keep it till thrown again, run off between the ways and back
+// (never into the water), greet the dogs of parties theirs meets or passes, now and then running
+// off together, sit while their party stands.
+import * as THREE from "three";
 import { fromWGS84 } from "./geo.js";
+import { createRunners } from "./runners.js";
+import { JOGGING } from "./swimmers.js";
+import { PARTIES, STRIDE, createParties, createWalkers } from "./walkers.js";
 
 const LANGE_ERLEN = [
   [
@@ -811,4 +821,541 @@ export function onLangeErlen(x, z) {
     if ((x - ax - t * dx) ** 2 + (z - az - t * dz) ** 2 < CLEAR ** 2) return true;
   }
   return false;
+}
+
+// The ways as one loop round them all, each way there and back: from a junction along each way not
+// yet taken, on from its end unless reached before, then back. Where it turns back it turns TURN
+// meters before the end, so those on it cross to their other side there.
+const TURN = 1;
+const key = ([x, z]) => `${x} ${z}`;
+// Junction → [way, whether the way starts there] of each way at it.
+function junctions(ways) {
+  const ends = new Map();
+  ways.forEach((way, i) => {
+    for (const [end, starts] of [
+      [way[0], true],
+      [way.at(-1), false],
+    ])
+      (ends.get(key(end)) ?? ends.set(key(end), []).get(key(end))).push([i, starts]);
+  });
+  return ends;
+}
+const along = (way, starts) => (starts ? way : way.toReversed());
+function tourOf(ways) {
+  const ends = junctions(ways);
+  const [taken, reached, walk] = [new Set(), new Set(), [ways[0][0]]];
+  const visit = (point) => {
+    reached.add(key(point));
+    for (const [i, starts] of ends.get(key(point))) {
+      if (taken.has(i)) continue;
+      taken.add(i);
+      const way = along(ways[i], starts);
+      walk.push(...way.slice(1));
+      if (!reached.has(key(way.at(-1)))) visit(way.at(-1));
+      walk.push(...way.toReversed().slice(1));
+    }
+  };
+  visit(ways[0][0]);
+  walk.pop(); // the first again
+  const n = walk.length;
+  return walk.flatMap((p, i) => {
+    const [before, after] = [walk[(i + n - 1) % n], walk[(i + 1) % n]];
+    if (key(before) !== key(after)) return [p];
+    const length = Math.hypot(before[0] - p[0], before[1] - p[1]);
+    const t = Math.min(TURN, length / 2) / length;
+    const near = [p[0] + (before[0] - p[0]) * t, p[1] + (before[1] - p[1]) * t];
+    return [near, p, near];
+  });
+}
+// The longest of the shortest ways between two junctions: [x, z] points.
+function trailOf(ways) {
+  const ends = junctions(ways);
+  const lengths = ways.map((way) =>
+    way.slice(1).reduce((sum, [x, z], k) => sum + Math.hypot(x - way[k][0], z - way[k][1]), 0),
+  );
+  let best = { length: -1 };
+  for (const start of ends.keys()) {
+    const [far, via, open] = [new Map([[start, 0]]), new Map(), new Set([start])];
+    while (open.size) {
+      let u = null;
+      for (const k of open) if (u === null || far.get(k) < far.get(u)) u = k;
+      open.delete(u);
+      for (const [i, starts] of ends.get(u)) {
+        const v = key(along(ways[i], starts).at(-1));
+        const d = far.get(u) + lengths[i];
+        if (d >= (far.get(v) ?? Infinity)) continue;
+        far.set(v, d);
+        via.set(v, [u, i, starts]);
+        open.add(v);
+      }
+    }
+    for (const [end, length] of far) if (length > best.length) best = { length, start, end, via };
+  }
+  const points = [];
+  for (let v = best.end; v !== best.start;) {
+    const [u, i, starts] = best.via.get(v);
+    points.unshift(...along(ways[i], starts).slice(1));
+    v = u;
+  }
+  return [best.start.split(" ").map(Number), ...points];
+}
+
+// The dogs, each its fur (skin), ears, eyes and nose (hair), size and shape (times as wide, high
+// and long), ears floppy (head long), a patch on its back or a little dress (bottom, its frill
+// hat); a collar of COLLARS in turn; all wag their tails and have eyes; a stick they carry is
+// STICK, a ball BALL (carrying).
+const COLLARS = [0xc0392b, 0x1e88e5, 0x2e7d32, 0xffd600, 0xff00a8, 0xff6f00, 0x111111];
+const [STICK, BALL] = [0x7a5230, 0xd4e157];
+const DOGS = [
+  { skin: 0x8b4513, hair: 0x3a1a0a, size: 0.7, shape: [1, 0.6, 1.5], head: "long" }, // dachshund
+  { skin: 0xd8b98a, hair: 0x3a2414, size: 0.45, shape: [1, 1, 0.85], coat: [0xff69b4, 0xffffff] },
+  { skin: 0xe8c77a, hair: 0x8a6a3a, size: 1.15, head: "long" }, // labrador
+  { skin: 0xf4f4f4, hair: 0x222222, size: 1.1, shape: [0.9, 1.1, 1.05], patch: 0x111111 },
+  { skin: 0xa8a8a8, hair: 0x505050, size: 1.15, shape: [0.75, 1.25, 1.2] }, // greyhound
+  { skin: 0x4a4a4a, hair: 0x7a6a5a, size: 1.7, shape: [0.9, 1.15, 1.05] }, // great dane
+  { skin: 0xc8a165, hair: 0x3a2a1a, size: 0.8, shape: [1.5, 0.75, 0.9], patch: 0xffffff },
+  { skin: 0xd9822b, hair: 0x5a3010, size: 0.75, shape: [1.1, 0.6, 1.25], patch: 0xffffff }, // corgi
+  { skin: 0xf0f0f0, hair: 0x333333, size: 1.1, patch: 0x7a7a7a }, // husky
+  { skin: 0xffffff, hair: 0x9a9a9a, size: 0.8, head: "long", coat: [0x1e88e5, 0xffd600] }, // poodle
+  {
+    skin: 0xd8b98a,
+    hair: 0x222222,
+    size: 0.55,
+    shape: [1.3, 0.9, 0.85],
+    coat: [0x8e24aa, 0xff69b4],
+  },
+  { skin: 0x222222, hair: 0x8b5a2b, size: 1.35, head: "long", patch: 0x8b4513 }, // bernese
+  { skin: 0x8b5a2b, hair: 0x222222, size: 1.2, patch: 0x1a1a1a }, // shepherd
+  { skin: 0xf4f4f4, hair: 0x6b4a2a, size: 0.8, head: "long", patch: 0x8b4513 }, // beagle
+  { skin: 0xf4f4f4, hair: 0x8b4513, size: 1.6, head: "long", patch: 0xa0522d }, // st. bernard
+  { skin: 0x222222, hair: 0x6b4a2a, size: 1.15, head: "long" }, // black labrador
+  { skin: 0xf0e0c0, hair: 0x9a7a5a, size: 0.5, shape: [1.2, 0.9, 0.9], coat: [0xff1744, 0xffffff] },
+].map(({ patch, coat, ...dog }, k) => ({
+  ...dog,
+  top: COLLARS[k % COLLARS.length],
+  shoes: STICK,
+  ...(coat && { bottom: coat[0], hat: coat[1] }),
+  ...(patch && { bottom: patch }),
+  extras: ["wag", "eyes", ...(coat ? ["coat"] : patch ? ["patch"] : [])],
+}));
+// Carrying a stick or a ball in its mouth (thing), or nothing (null); what one carries.
+const carrying = (look, thing) => ({
+  ...look,
+  shoes: thing === "ball" ? BALL : STICK,
+  extras: [...look.extras.filter((e) => e !== "stick" && e !== "ball"), ...(thing ? [thing] : [])],
+});
+const carried = (m) => m.look.extras.find((e) => e === "stick" || e === "ball");
+
+// Who walks together (as PARTIES in src/walkers.js): those of the inner city, and parties with
+// dogs beside, ahead or behind them (dog: one at right, ahead meters, roaming so far ahead and back
+// and aside), one with a big stick far enough ahead its stick passes its people, a dog sitter's
+// pack; joggers (jog) alone, in twos or threes, one with its dog. SHARES of each, the rest alone.
+const dog = (right, ahead, play = [0.8, 0.25]) => ({
+  look: "dog",
+  at: [right, ahead],
+  stride: 1.6,
+  play,
+  poses: ["walk", "squat"],
+});
+const pack = (right, ahead) => dog(right, ahead, [0.35, 0.15]); // one of many, keeping close
+const jog = (right = 0, ahead = 0) => ({
+  look: "jogger",
+  at: [right, ahead],
+  stride: JOGGING.stride / STRIDE,
+  lean: JOGGING.lean,
+  poses: ["run", "stand"],
+  pace: JOGGING.pace / 1.35, // of a walker's pace
+  quiet: true,
+});
+const PARTY = {
+  ...PARTIES,
+  shoulders: [...PARTIES.shoulders, dog(0.3, 1.7)],
+  pram: [...PARTIES.pram, { look: 2, at: [0.9, 0.2] }, dog(0.8, -1.4)],
+  dog: [{}, dog(0.75, 0.5)],
+  ahead: [{}, dog(0.25, 1.8)],
+  behind: [{}, dog(0.4, -1.6)],
+  dogs: [{}, dog(0.3, 1.7), dog(0.9, -1.3)],
+  stick: [{}, { ...dog(0.7, 1.9, [0.5, 0.15]), wear: { extras: ["wag", "eyes", "stick"] } }],
+  kids: [{}, PARTIES.child[1], dog(0.2, 1.8), dog(1, -1.3)],
+  owners: [{}, { look: 1, at: [0.9, 0.2] }, dog(0.2, 1.8), dog(1.2, 1.7), dog(0.5, -1.4)],
+  friends: [
+    {},
+    { look: 1, at: [0.9, 0.3] },
+    { look: 2, at: [0.45, -1] },
+    dog(0.2, 1.9),
+    dog(1.2, 1.8),
+    dog(0.2, -2.2),
+    dog(1.1, -2.1),
+  ],
+  sitter: [
+    {},
+    pack(0.25, 1.5),
+    pack(1.05, 1.3),
+    pack(1.6, 0.45),
+    pack(0.6, 2.4),
+    pack(1.45, 2.3),
+    pack(1.6, -0.6),
+    pack(0.85, -1.1),
+    pack(0.1, -1.6),
+    pack(1.2, -2),
+    pack(0.7, 3.3),
+  ],
+  jogger: [jog()],
+  joggers: [jog(), jog(0.9, 0.1)],
+  trio: [jog(), jog(0.9, 0), jog(0.45, -1.2)],
+  running: [jog(), dog(0.3, 1.6, [0.4, 0.15])],
+};
+const SHARES = {
+  two: 0.06,
+  three: 0.03,
+  child: 0.03,
+  shoulders: 0.03,
+  pram: 0.04,
+  buggy: 0.02,
+  chair: 0.01,
+  pushed: 0.01,
+  crutches: 0.01,
+  dog: 0.06,
+  ahead: 0.04,
+  behind: 0.04,
+  dogs: 0.1,
+  stick: 0.07,
+  kids: 0.05,
+  owners: 0.07,
+  friends: 0.04,
+  sitter: 0.04,
+  jogger: 0.09,
+  joggers: 0.05,
+  trio: 0.02,
+  running: 0.04,
+};
+// The parties in the showroom: those with dogs; joggers alone (and in pairs), running; each dog
+// alone, standing, some sitting, carrying a stick or a ball.
+const WITH_DOGS = [
+  "dog",
+  "dogs",
+  "stick",
+  "shoulders",
+  "pram",
+  "kids",
+  "owners",
+  "friends",
+  "sitter",
+];
+const SHOW = {
+  walkers: Object.fromEntries(WITH_DOGS.map((kind) => [kind, PARTY[kind]])),
+  joggers: [[jog()], [jog()], [jog(), jog(0.9, 0.1)], [jog()]].map((party) =>
+    party.map((one) => ({ ...one, poses: ["run", "run"] })),
+  ),
+  dogs: DOGS.map((look, k) => [
+    {
+      look: "dog",
+      poses: ["walk", k % 4 === 1 ? "squat" : "stand"],
+      ...(k % 4 === 3 && { wear: carrying(look, k % 8 === 3 ? "stick" : "ball") }),
+    },
+  ]),
+};
+
+const [COUNT, RADIUS, SPARE] = [35, 250, 8]; // parties within RADIUS meters of the view's center
+const PASS = 0.7; // of its pace, below which one going its way is passed
+const RIDERS = 2; // cyclists (no scooters)
+// Per second, the chance of a party with dogs: its first throwing a ball or stick for one, one
+// running off; of parties meeting, their dogs greeting or running off together (else they sit,
+// listening).
+const [FETCH, OFF] = [1 / 60, 1 / 90];
+const [GREET, TOGETHER] = [0.5, 0.3];
+// Of parties with dogs passing within MEETS meters, the chance their dogs greet as they walk on;
+// seconds before either looks again.
+const [PASSING, MEETS, SNIFFED] = [0.5, 4, 30];
+// Throwing: seconds winding up (the throwing arm), meters far, radians off its way to either side
+// (at least, at most), of throws that many into the water, seconds in the air, meters high, the
+// hand's height, seconds one not fetched lies.
+const [WIND, FAR, ASIDE, WET, AIR, HIGH, HAND, LIES] = [
+  0.6,
+  [8, 16],
+  [0.4, 1.3],
+  0.35,
+  1.1,
+  3.5,
+  1.5,
+  8,
+];
+// Running off: meters, seconds there; greeting: meters from the middle between them (by their
+// size), seconds; together: meters.
+const [RUN_OFF, STAY, NOSE, SNIFF, RUN_ON] = [[8, 22], [1, 4], 0.5, [2, 4], [12, 22]];
+const PROBES = 6; // points along a way checked for water, trees and walls
+const [TRUNK, TREES] = [0.6, 5]; // meters kept off a trunk; of the trunks' grid
+const SINK = 0.35; // meters a dog swims under the water's surface, by its size
+// Meters a second a dog trots back with what it fetched, runs back to its party otherwise.
+const [HOME, RUSH] = [3, 4];
+const PATIENCE = 8; // seconds one waits behind another standing before squeezing past
+const THROWN = 12; // balls and sticks in the air or lying at once, at most
+const random = ([a, b]) => a + Math.random() * (b - a);
+
+// looks: { people, dogs } as the inner city's walkers (people taken, dogs replaced by DOGS);
+// ground(x, z, y): the height walked on (src/walkers.js); heightAt(x, z): the ground's; zones,
+// space: as the walkers take them; trunks(near): [x, z, radius] of the trees where near(x, z);
+// open(x, y, z, tx, tz): whether one may walk straight there; kind(x, z): a promise of what the map
+// is there ("water", …), null before the map is shown; danger: what the cyclists brake for.
+// { meshes, members (on foot, for the cyclists), riderLoops (the cyclists', for the layer),
+// update(dt, center, camera, people: as the cyclists take them), exhibits: the showroom's parties
+// made }.
+export function createLangeErlen(
+  looks,
+  ground,
+  heightAt,
+  zones,
+  space,
+  trunks,
+  open,
+  kind,
+  danger,
+) {
+  // The trees round the ways, by TREES square.
+  const [w0, e0, n0, s0] = [west - 50, east + 50, north - 50, south + 50];
+  const around = trunks((x, z) => x > w0 && x < e0 && z > n0 && z < s0);
+  const trees = new Map();
+  const cell = (x, z) => Math.floor(x / TREES) * 65536 + Math.floor(z / TREES);
+  for (const t of around) {
+    const k = cell(t[0], t[1]);
+    (trees.get(k) ?? trees.set(k, []).get(k)).push(t);
+  }
+  const treed = (x, z) => {
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++)
+        for (const [tx, tz, r] of trees.get(cell(x, z) + i * 65536 + j) ?? [])
+          if (Math.hypot(tx - x, tz - z) < r + TRUNK) return true;
+    return false;
+  };
+  const all = { ...looks, dogs: DOGS, joggers: JOGGING.looks(16) };
+  const walkers = createWalkers(
+    null,
+    0,
+    0,
+    all,
+    ground,
+    zones,
+    (near) => around.filter(([x, z]) => near(x, z)),
+    space,
+    {
+      loops: [tourOf(langeErlenWays)],
+      ...{ count: COUNT, radius: RADIUS, spare: SPARE, pass: PASS, parties: PARTY, shares: SHARES },
+      patience: PATIENCE,
+      // A dog swimming: under the surface beyond where the water begins, going in over a meter.
+      under({ errand: e, x, z, size }) {
+        if (!e?.swim) return 0;
+        return SINK * size * THREE.MathUtils.clamp(e.swim - Math.hypot(x - e.x, z - e.z), 0, 1);
+      },
+    },
+  );
+  const riders = createRunners([trailOf(langeErlenWays)], heightAt, danger, space, {
+    bike: RIDERS,
+    scooter: 0,
+  });
+
+  // Whether one at x, y, z may run straight to tx, tz: clear of trees and walls; a promise of
+  // { swim: meters before tx, tz the water begins, 0 if none } if the map shows no water on its
+  // way, or only on its last part when wet; null for no.
+  function way(x, y, z, tx, tz, wet) {
+    const points = Array.from({ length: PROBES }, (_, k) => [
+      x + ((tx - x) * (k + 1)) / PROBES,
+      z + ((tz - z) * (k + 1)) / PROBES,
+    ]);
+    if (points.some(([px, pz]) => treed(px, pz)) || !open(x, y, z, tx, tz)) return null;
+    const asks = points.map(([px, pz]) => kind(px, pz));
+    if (asks.some((ask) => !ask)) return null;
+    return Promise.all(asks).then((kinds) => {
+      const first = kinds.indexOf("water");
+      if (first < 0) return { swim: 0 };
+      if (!wet || first === 0 || kinds.slice(first).some((k) => k !== "water")) return null;
+      return { swim: (Math.hypot(tx - x, tz - z) * (PROBES - first + 0.5)) / PROBES };
+    });
+  }
+
+  // Balls and sticks thrown: in the air from its from to its to [x, y, z] for AIR seconds, then
+  // lying there till fetched, at most LIES seconds.
+  const material = new THREE.MeshLambertMaterial({ flatShading: true });
+  const things = {
+    ball: new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 6, 4), material.clone(), THROWN),
+    stick: new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.05, 0.05, 1.1),
+      material.clone(),
+      THROWN,
+    ),
+  };
+  things.ball.material.color.set(BALL);
+  things.stick.material.color.set(STICK);
+  for (const mesh of Object.values(things)) {
+    mesh.count = 0;
+    mesh.frustumCulled = false; // they fly
+  }
+  // As big as in the mouth of the dog fetching it (scale: its size and shape, the stick along z).
+  const thrown = []; // { thing, from, to, t: seconds since thrown, spin, fetched, scale }
+  const [matrix, turn, spot] = [
+    new THREE.Matrix4(),
+    new THREE.Euler(0, 0, 0, "YXZ"),
+    new THREE.Vector3(),
+  ];
+  function fly(dt) {
+    for (const t of thrown) t.t += dt;
+    thrown.splice(0, thrown.length, ...thrown.filter((t) => !t.fetched && t.t < AIR + LIES));
+    for (const mesh of Object.values(things)) mesh.count = 0;
+    for (const t of thrown) {
+      const mesh = things[t.thing];
+      const f = Math.min(1, t.t / AIR);
+      spot.lerpVectors(t.from, t.to, f).y += 4 * HIGH * f * (1 - f);
+      turn.set(f < 1 ? t.t * 9 : 0, t.spin, 0); // tumbling, then lying along its way
+      if (f === 1) spot.y += (t.thing === "stick" ? 0.03 : 0.055) * t.scale.y; // lying
+      matrix.makeRotationFromEuler(turn).scale(t.scale).setPosition(spot);
+      mesh.setMatrixAt(mesh.count++, matrix);
+    }
+    for (const mesh of Object.values(things)) mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  const dogsOf = (w) => (w.dogs ??= w.party.filter((m) => m.me[0] === "dog"));
+  const any = (list) => list[Math.floor(Math.random() * list.length)];
+  const idle = (w) => !w.asking && !w.party.some((m) => m.errand);
+  // A walker's party throws a ball or stick for one of its dogs: its first winds up facing where
+  // it goes, then it flies, the dog runs after it, picks it up and keeps it till thrown again; a
+  // dog carrying one is thrown that.
+  function fetch(w) {
+    const owner = w.party[0];
+    const pup = dogsOf(w).find(carried) ?? any(dogsOf(w));
+    const a = w.heading + (Math.random() < 0.5 ? -1 : 1) * random(ASIDE);
+    const d = random(FAR);
+    const [tx, tz] = [owner.x + d * Math.sin(a), owner.z + d * Math.cos(a)];
+    const asked = way(owner.x, w.y, owner.z, tx, tz, Math.random() < WET);
+    if (!asked) return;
+    w.asking = true;
+    asked.then((clear) => {
+      w.asking = false;
+      if (!clear) return;
+      const thing = carried(pup) ?? (Math.random() < 0.5 ? "ball" : "stick");
+      walkers.errand(owner, tx, tz, WIND, {
+        ended() {
+          // Not if its party was moved elsewhere meanwhile (src/walkers.js, appear).
+          if (thrown.length >= THROWN || Math.hypot(tx - w.x, tz - w.z) > FAR[1] + 2) return;
+          const from = new THREE.Vector3(owner.x, w.y + HAND, owner.z);
+          const to = new THREE.Vector3(tx, heightAt(tx, tz), tz);
+          const [x, y, z] = pup.look.shape ?? [1, 1, 1];
+          const scale = new THREE.Vector3(z, y, x).multiplyScalar(pup.size);
+          const t = { thing, from, to, t: 0, spin: a, fetched: false, scale };
+          const went = walkers.errand(pup, tx, tz, 0, {
+            ...clear,
+            careful: true,
+            on: true, // its party walking on, it brings it after them
+            home: HOME,
+            linger: 0.4,
+            turned(m) {
+              t.fetched = true;
+              m.look = carrying(m.look, thing);
+              m.errand.pose = null; // dressed anew
+            },
+          });
+          if (!went) return;
+          pup.look = carrying(pup.look, null);
+          thrown.push(t);
+        },
+      });
+    });
+  }
+  // One of a walker's dogs runs off and back, or two dogs (pups, of the parties meeting) run off
+  // together, side by side.
+  function runOff(w, pups, [near, far], linger, talk) {
+    const [x, z] = [pups[0].x, pups[0].z];
+    const a = w.heading + (Math.random() < 0.5 ? -1 : 1) * random([0.6, 2.5]);
+    const d = random([near, far]);
+    const [tx, tz] = [x + d * Math.sin(a), z + d * Math.cos(a)];
+    const asked = way(x, w.y, z, tx, tz, false);
+    if (!asked) return;
+    w.asking = true;
+    asked.then((clear) => {
+      w.asking = false;
+      if (!clear) return;
+      const [ax, az] = [Math.cos(a) * 0.6, -Math.sin(a) * 0.6]; // beside each other
+      pups.forEach((m, k) =>
+        walkers.errand(m, tx + (k ? ax : -ax), tz + (k ? az : -az), 0, {
+          ...{ linger, talk, careful: true, home: RUSH },
+          on: !talk, // its party walks on, unless talking
+        }),
+      );
+    });
+  }
+  // The dogs of two parties that met, nose to nose between them; more: as for errands.
+  function greet(a, b, more = {}) {
+    const [mx, mz] = [(a.x + b.x) / 2, (a.z + b.z) / 2];
+    const d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const [ux, uz] = [((b.x - a.x) / d) * NOSE, ((b.z - a.z) / d) * NOSE];
+    const linger = random(SNIFF);
+    const size = (a.size + b.size) / 2;
+    for (const [m, s] of [
+      [a, -size],
+      [b, size],
+    ])
+      walkers.errand(m, mx + ux * s, mz + uz * s, 0, {
+        linger,
+        talk: true,
+        careful: true,
+        ...more,
+      });
+  }
+  // Each party with dogs, dt seconds on: playing as it comes (FETCH, OFF), greeting on meeting or
+  // passing (PASSING).
+  function play(dt) {
+    for (const w of walkers.groups) {
+      if (!w.loop || w.quiet || !dogsOf(w).length) continue;
+      if (w.chat <= 0) w.greeted = false;
+      else if (!w.greeted && w.talking && !w.talking.greeted) {
+        w.greeted = w.talking.greeted = true;
+        const [a, b] = [dogsOf(w), dogsOf(w.talking)].map((list) => list.find((m) => !m.errand));
+        const r = Math.random();
+        if (a && b && idle(w) && idle(w.talking))
+          if (r < GREET) greet(a, b);
+          else if (r < GREET + TOGETHER) runOff(w, [a, b], RUN_ON, random(STAY), true);
+        continue;
+      }
+      if (w.chat > 0 || !idle(w)) continue;
+      if ((w.sniffed = (w.sniffed ?? 0) - dt) <= 0) {
+        const o = walkers.groups.find(
+          (o) =>
+            o !== w &&
+            o.loop &&
+            !o.quiet &&
+            !(o.sniffed > 0) &&
+            !(o.chat > 0) &&
+            Math.abs(o.x - w.x) + Math.abs(o.z - w.z) < MEETS &&
+            dogsOf(o).length &&
+            idle(o),
+        );
+        if (o) {
+          w.sniffed = o.sniffed = SNIFFED;
+          if (Math.random() < PASSING)
+            greet(any(dogsOf(w)), any(dogsOf(o)), { on: true, home: RUSH });
+          continue;
+        }
+      }
+      if (Math.random() < FETCH * dt) fetch(w);
+      else if (Math.random() < OFF * dt) runOff(w, [any(dogsOf(w))], RUN_OFF, random(STAY), false);
+    }
+  }
+
+  return {
+    meshes: [...walkers.meshes, ...riders.meshes, ...Object.values(things)],
+    members: walkers.members,
+    riderLoops: riders.loops,
+    update(dt, center, camera, people) {
+      walkers.update(dt, center, camera);
+      riders.update(dt, people);
+      const shown = walkers.meshes[0].visible;
+      for (const mesh of Object.values(things)) mesh.visible = shown;
+      if (!shown) return;
+      play(dt);
+      fly(dt);
+    },
+    exhibits: {
+      walkers: () => createParties(all, 4, SHOW.walkers),
+      joggers: () => createParties(all, 1.6, SHOW.joggers),
+      dogs: () => createParties(all, 1.6, SHOW.dogs),
+    },
+  };
 }

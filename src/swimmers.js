@@ -124,6 +124,29 @@ function looks(lists, count, swimwear, caps = false) {
   ]);
 }
 
+// The joggers' looks: in sports kit with the body "player", each [clothes, swimwear]; those in
+// trunks or a swimsuit by their hair.
+const JOG_KIT = {
+  top: [0xff6f00, 0x1e88e5, 0xe91e63, 0x76ff03, 0xffffff, 0x111111, 0xffd600, 0x00bcd4],
+  bottom: [0x111111, 0x1b2333, 0x3a3a3a, 0x1e3a8a, 0x6b6b6b],
+  shoes: [0xffffff, 0xff5722, 0x111111, 0x00e5ff, 0xc6ff00],
+  head: ["hair", "long"],
+};
+const joggerLooks = (count) =>
+  looks(JOG_KIT, count, (look) =>
+    look.head === "long"
+      ? { top: look.wear, bottom: look.wear, hat: look.skin }
+      : { top: look.skin, bottom: look.wear, hat: look.skin },
+  ).map(([clothes, wear]) => [{ ...clothes, hat: clothes.skin }, wear]);
+// The joggers as they run elsewhere (src/walkers.js): count looks in clothes (body "player"),
+// meters a second, radians of the run per meter, radians they lean forward.
+export const JOGGING = {
+  looks: (count) => joggerLooks(count).map(([clothes]) => ({ ...clothes, body: "player" })),
+  pace: RUN,
+  stride: RUN_STRIDE,
+  lean: LEAN,
+};
+
 // loop: [x, z] points round, in the water where the ground is at most SHALLOW over water;
 // ground(x, z): the height there; ferries: src/ferries.js's (their line from a along r for length,
 // mesh); space: src/space.js's, where they are and keep room on land; danger: what the swans flee
@@ -222,24 +245,7 @@ export function createSwimmers(loop, ground, water, ferries, space, danger) {
         true,
       ),
     ],
-    [
-      "player",
-      "run",
-      JOGGERS,
-      looks(
-        {
-          top: [0xff6f00, 0x1e88e5, 0xe91e63, 0x76ff03, 0xffffff, 0x111111, 0xffd600, 0x00bcd4],
-          bottom: [0x111111, 0x1b2333, 0x3a3a3a, 0x1e3a8a, 0x6b6b6b],
-          shoes: [0xffffff, 0xff5722, 0x111111, 0x00e5ff, 0xc6ff00],
-          head: ["hair", "long"],
-        },
-        JOGGERS,
-        (look) =>
-          look.head === "long"
-            ? { top: look.wear, bottom: look.wear, hat: look.skin }
-            : trunks(look),
-      ).map(([clothes, wear]) => [{ ...clothes, hat: clothes.skin }, wear]),
-    ],
+    ["player", "run", JOGGERS, joggerLooks(JOGGERS)],
   ];
   const crowds = {
     player: createCrowd("player", WALKERS / 2 + JOGGERS),

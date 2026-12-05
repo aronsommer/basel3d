@@ -65,7 +65,7 @@ const [BIKE_PEDALS, BIKE_SEAT, BIKE_HEAD, BIKE_BAR] = [
   [0, 0.22, 0.3],
   [0, 0.55, 0.14],
   [0, 0.6, 0.62],
-  [0, 0.8, 0.6],
+  [0, 0.665, 0.47], // swept back to just ahead of the riders' fists (src/people.js, RIDE_ARM)
 ];
 // The bike's frame in this color, with a basket or not.
 export const bikeFrame = (color, basket) =>

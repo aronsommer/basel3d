@@ -11,7 +11,7 @@ import { unpackPoints } from "./pack.js";
 import { readTerrain } from "./terrain.js";
 import { PASSAGE, createPassage } from "./passage.js";
 import { RHEINWEG, RHEINRUNDE } from "./rheinweg.js";
-import { langeErlenWays, onLangeErlen } from "./lange-erlen.js";
+import { createLangeErlen, langeErlenWays, onLangeErlen } from "./lange-erlen.js";
 import { createSwimmers } from "./swimmers.js";
 import { facadeShader } from "./facade.js";
 import { createTickerField, pavilionShader, pavilionTime } from "./pavilion.js";
@@ -1026,7 +1026,16 @@ build("men", { parked });
 build("women", { parked });
 // The animals of the Zoo Basel, the Merian Gärten and the Lange Erlen (src/catalog.js).
 const roofed = (x, z) => roof(x, z) > heightAt(x, z) + 0.5;
-const animals = build("zoo", { heightAt, clear: tree.clear, danger, open, roofed });
+// [x, z] of the nearest one on foot or wheels (src/space.js) within r meters of x, z, if any.
+function shy(x, z, r) {
+  let [best, near] = [r * r, null];
+  space.each(x, z, r, (b) => {
+    const d = (b.x - x) ** 2 + (b.z - z) ** 2;
+    if (!b.gone && d < best) [best, near] = [d, b];
+  });
+  return near && [near.x, near.z];
+}
+const animals = build("zoo", { heightAt, clear: tree.clear, danger, open, roofed, shy });
 // The old man feeding swans on the Rhine's bank (src/catalog.js).
 const feeding = build("feeder", { heightAt, towel, TOWEL, danger });
 // Pedestrians (src/walkers.js) in the inner city, men and women of all looks, and dogs. They stand
@@ -1081,13 +1090,18 @@ const passerLooks = {
   ),
 };
 const keptOff = []; // where walkers keep off the vehicles above (footprints, below)
+const walkZones = [
+  ...cliques.map(({ zones }) => zones),
+  fireTrucks.map(({ zone }) => zone),
+  keptOff,
+];
 const walkers = createWalkers(
   walksBuffer,
   terrainInfo.x0,
   terrainInfo.z0,
   passerLooks,
   walkGround,
-  [...cliques.map(({ zones }) => zones), fireTrucks.map(({ zone }) => zone), keptOff],
+  walkZones,
   (near) => [
     ...tree.trunks(near),
     ...CATALOG.L01.places.filter(({ x, z }) => near(x, z)).map(({ x, z }) => [x, z, BASIN]),
@@ -1095,6 +1109,20 @@ const walkers = createWalkers(
   space,
 );
 scene.add(...walkers.meshes);
+// People walking their dogs, joggers and a few cyclists in the Lange Erlen (src/lange-erlen.js),
+// as the walkers, their dogs never running into the map's water unless fetching.
+const langeErlen = createLangeErlen(
+  passerLooks,
+  walkGround,
+  heightAt,
+  walkZones,
+  space,
+  tree.trunks,
+  open,
+  (x, z) => map?.kind(x, z),
+  danger,
+);
+scene.add(...langeErlen.meshes);
 // Pigeons (src/catalog.js) at their homes, never inside a house or in the Rhine; stepping aside
 // from those on foot (src/space.js), startled by oneself in any way as by the mouse; walkers'
 // children and dogs chase them, others feed them.
@@ -1127,7 +1155,7 @@ function fieldAt(x, y) {
   return !!hit && !hidden(hit.point);
 }
 // Those on foot the cyclists (src/runners.js) keep off.
-const pedestrians = [swimmers.people, walkers.members];
+const pedestrians = [swimmers.people, walkers.members, langeErlen.members];
 // The check lines of ways ([x, z] points), a point every WAY_STEP meters at most on the ground or,
 // given one, a ground(x, z, y) walked on along them; looped(loop): the way round a loop.
 const WAY_STEP = 4;
@@ -1162,7 +1190,7 @@ for (const [kind, ways] of [
       once: true,
     });
 }
-kindLines.bike = groundLines(runners.loops.map(looped), "bike");
+kindLines.bike = groundLines([...runners.loops, ...langeErlen.riderLoops].map(looped), "bike");
 kindLines.swim = groundLines([looped(rheinrunde)], "swim");
 for (const kind of ["walk", "lange-erlen", "bike", "swim"]) {
   kindLines[kind].visible = false;
@@ -2638,6 +2666,10 @@ const samples = (kind, key = kind) =>
 // tram on its other side; and more round them, so their sides are seen.
 const [BESIDE, SIDES] = [16, 5];
 const SHIPS = 12; // then the whales (src/ships.js)
+// People standing side by side, made by make once.
+const sideBySide = (key, make) => () => [
+  { object: madeOnce(key, make), x: 0, y: 0, z: 0, grounded: true },
+];
 const MADE = {
   ...Object.fromEntries(
     Object.keys(TRAFFIC).map((kind) => [
@@ -2680,15 +2712,10 @@ const MADE = {
   whales: () => ships.meshes.slice(SHIPS).map((mesh) => moving(mesh)),
   gulls: () => sitting(false),
   crows: () => sitting(true),
-  pedestrians: () => [
-    {
-      object: madeOnce("pedestrians", () => createParties(passerLooks, 3)),
-      x: 0,
-      y: 0,
-      z: 0,
-      grounded: true,
-    },
-  ],
+  pedestrians: sideBySide("pedestrians", () => createParties(passerLooks, 3)),
+  joggers: sideBySide("joggers", langeErlen.exhibits.joggers),
+  dogs: sideBySide("dogs", langeErlen.exhibits.dogs),
+  dogWalkers: sideBySide("dog walkers", langeErlen.exhibits.walkers),
   // Those in the Rhine near the one with a bag nearest to a swan, as they are when first shown.
   swimmers() {
     const object = madeOnce("swimmers", () => {
@@ -4084,6 +4111,7 @@ renderer.setAnimationLoop((time) => {
   footprints();
   space.update();
   walkers.update(dt, riding ? camera.position : orbit.target, camera.position);
+  langeErlen.update(dt, riding ? camera.position : orbit.target, camera.position, pedestrians);
   runners.update(dt, pedestrians);
   swimmers.update(dt);
   for (const clique of cliques) clique.update(dt);
