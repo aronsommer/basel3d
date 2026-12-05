@@ -11,7 +11,7 @@ import { unpackPoints } from "./pack.js";
 import { readTerrain } from "./terrain.js";
 import { PASSAGE, createPassage } from "./passage.js";
 import { RHEINWEG, RHEINRUNDE } from "./rheinweg.js";
-import { LANGE_ERLEN, LANGE_ERLEN_UNTREED } from "./lange-erlen.js";
+import { langeErlenWays, onLangeErlen } from "./lange-erlen.js";
 import { createSwimmers } from "./swimmers.js";
 import { facadeShader } from "./facade.js";
 import { createTickerField, pavilionShader, pavilionTime } from "./pavilion.js";
@@ -387,24 +387,32 @@ const terrainAt = land.heightAt;
 // ground's height at a scene position: the passage's in its area, else the terrain's.
 const passage = createPassage(terrainAt);
 const heightAt = passage.heightAt;
-// The single trees but those within CLEARED meters of a Basiliskbrunnen (src/catalog.js), which
-// they would hide, or of a spot of UNTREED ([latitude, longitude]).
-const UNTREED = [[47.562539, 7.589037], [47.562356, 7.589185], ...LANGE_ERLEN_UNTREED];
+// All trees are removed here: none within CLEARED meters of a Basiliskbrunnen (src/catalog.js),
+// which they would hide, or of a spot of UNTREED ([latitude, longitude]), or on the Lange Erlen's
+// ways (src/lange-erlen.js).
+const UNTREED = [
+  [47.562539, 7.589037],
+  [47.562356, 7.589185],
+];
 const CLEARED = 3;
-const treePositions = (() => {
-  const cleared = [
-    ...CATALOG.L01.places.map(({ x, z }) => [x, z]),
-    ...UNTREED.map(([lat, lon]) => fromWGS84(lat, lon)),
-  ];
-  const [all, kept] = [new Uint16Array(treesBuffer), []];
-  for (let i = 0; i < all.length; i += 2) {
-    const [x, z] = [terrainInfo.x0 + all[i] / 8, terrainInfo.z0 + all[i + 1] / 8];
-    if (cleared.every(([cx, cz]) => (cx - x) ** 2 + (cz - z) ** 2 >= CLEARED ** 2))
-      kept.push(all[i], all[i + 1]);
-  }
-  return Uint16Array.from(kept);
-})();
-const canopyTrees = new Uint16Array(canopyBuffer);
+const cleared = [
+  ...CATALOG.L01.places.map(({ x, z }) => [x, z]),
+  ...UNTREED.map(([lat, lon]) => fromWGS84(lat, lon)),
+];
+const treeless = (x, z) =>
+  cleared.some(([cx, cz]) => (cx - x) ** 2 + (cz - z) ** 2 < CLEARED ** 2) || onLangeErlen(x, z);
+// The trees of a buffer (stride numbers each, east and south first) but those treeless.
+const trees = (buffer, stride) => {
+  const all = new Uint16Array(buffer);
+  const kept = new Uint16Array(all.length);
+  let n = 0;
+  for (let i = 0; i < all.length; i += stride)
+    if (!treeless(terrainInfo.x0 + all[i] / 8, terrainInfo.z0 + all[i + 1] / 8))
+      for (let k = 0; k < stride; k++) kept[n++] = all[i + k];
+  return kept.slice(0, n);
+};
+const treePositions = trees(treesBuffer, 2); // the single trees
+const canopyTrees = trees(canopyBuffer, 3); // those on the photo's crowns, with their heights
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const [glb, bridges, waterMask] = await Promise.all([
   CITY === "basel.glb" && gltfLoader.parseAsync(cityBuffer, ""),
@@ -1145,7 +1153,7 @@ const looped = (loop) => [...loop, loop[0]];
 // when first shown; the riders' loops and the swimmers' round in "Bikes" and "Swimmers".
 for (const [kind, ways] of [
   ["walk", () => walkers.loops.map(looped)],
-  ["lange-erlen", () => LANGE_ERLEN.map((way) => way.map(([lat, lon]) => fromWGS84(lat, lon)))],
+  ["lange-erlen", () => langeErlenWays],
 ]) {
   kindLines[kind] = new THREE.Group();
   document
