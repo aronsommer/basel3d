@@ -750,21 +750,7 @@ const ferries = build("ferries", { heightAt, boost, startle }); // src/catalog.j
 const WATER = 245.1; // scene y
 // Whether one at x, y, z is in the Rhine, not over it on a bridge.
 const inRhine = (x, z, y) => y <= WATER + 0.5 && heightAt(x, z) <= WATER;
-// A fountain within RHINE meters of the Rhine faces it: the water first found, looking every 2 m
-// further out in 36 directions (those found then averaged); others are turned as they may, as
-// the files do not say which way they face.
-const RHINE = 60;
-const towardsRhine = (x, z) => {
-  for (let d = 2; d <= RHINE; d += 2) {
-    let [sx, sz] = [0, 0];
-    for (let a = 0; a < 36; a++) {
-      const [s, c] = [Math.sin((a * Math.PI) / 18), Math.cos((a * Math.PI) / 18)];
-      if (heightAt(x + d * s, z + d * c) <= WATER) [sx, sz] = [sx + s, sz + c];
-    }
-    if (sx || sz) return Math.atan2(sx, sz);
-  }
-};
-build("fountains", { heightAt, towardsRhine });
+build("fountains", { heightAt });
 // The decks of all standing bridges (deckOf), made when first needed.
 let roads = null;
 const bridgeDecks = () =>
@@ -1204,23 +1190,6 @@ function house(name, at) {
   if (destroyed.has(number)) return undefined;
   return at ? { number, x: at.x, y: roof(at.x, at.z), z: at.z } : { number };
 }
-// The heading nearest to near along the walls of the building with this number: its level edges'
-// headings folded onto a quarter turn (times 4) and averaged, weighted by their lengths.
-function alongBuilding(number, near) {
-  let [c, s] = [0, 0];
-  for (const { positions: p } of structures.triangles([number]).get(number) ?? [])
-    for (let t = 0; t < p.length; t += 9)
-      for (let k = 0; k < 3; k++) {
-        const [a, b] = [t + 3 * k, t + 3 * ((k + 1) % 3)];
-        const [dx, dy, dz] = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]];
-        const flat = Math.hypot(dx, dz);
-        if (flat < 1 || Math.abs(dy) > 0.1 * flat) continue; // short or sloping
-        c += flat * Math.cos(4 * Math.atan2(dx, dz));
-        s += flat * Math.sin(4 * Math.atan2(dx, dz));
-      }
-  const [base, quarter] = [Math.atan2(s, c) / 4, Math.PI / 2];
-  return base + Math.round((near - base) / quarter) * quarter;
-}
 // What stands on a roof comes down to the ground there, graffiti on its walls go and the Pavillon's
 // text field closes, when destroy() blows its building up.
 const grounding = new Map(); // building number → what to call then
@@ -1231,7 +1200,7 @@ const pavilion = house("pavilion");
 if (pavilion) goWith(grounding, pavilion.number, tickerField.close);
 else tickerField.close();
 // The Rega's helicopters and the fighter jet (src/catalog.js), on roofs.
-const regas = build("rega", { heightAt, house, alongBuilding, landOn, boost }).vehicles;
+const regas = build("rega", { heightAt, house, landOn, boost }).vehicles;
 const jets = build("jet", { heightAt, house, landOn, boost, flight }).vehicles;
 // The friends dancing on the Roche towers' roofs (src/catalog.js); destroy() removes them with
 // their tower.
@@ -2468,7 +2437,7 @@ const GROUNDED = new Set(
     " ",
   ),
 );
-const TURNED = new Set(["serpent", "fountains"]); // no heading of their places, turned themselves
+const TURNED = new Set(["serpent", "fountains"]); // turned also within their figure
 // The sea serpent's place: where its neck goes through the floor, all its moving long (measured).
 const SERPENT_FLOOR = [-24, -40, 24, 42];
 const ON_SLOPE = new Set(["zoo", "feeder", "park"]); // each on the ground under it

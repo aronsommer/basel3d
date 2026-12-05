@@ -533,9 +533,14 @@ const ANIMALS = [
   ...(group in ROAMS && { roam: ROAMS[group] }),
 }));
 
-// The Rega's helipads: the H's upright about from LV95 2610964.8, 1267835.8 towards 2610973.9,
-// 1267829.9.
-const HELIPADS_FACE = Math.atan2(2610973.9 - 2610964.8, 1267835.8 - 1267829.9);
+// The Rega's helipads: the H's upright along the Rega building's walls.
+const HELIPADS_FACE = 0.9735;
+// Each Basiliskbrunnen's heading (FOUNTAINS' order): those near the Rhine facing it.
+const FACING = [
+  0, 2.4, -1.483, 0.917, -0.611, -0.566, 1.834, -2.05, 0.35, 2.75, 2.094, 1.267, -1.082, -0.216,
+  2.184, -1.699, 0.701, 3.101, -0.782, 1.618, -2.265, 0.135, 2.535, -1.349, 1.051, -2.832, -1.484,
+  1.968, 0.349, 1.571,
+];
 const [CIRCLE, HELICOPTER] = [150, 6]; // the attack helicopter's: meters round, times life size
 
 // The maker of what one drives, by its create (src/police.js and the like), on the ground or bridge
@@ -567,13 +572,10 @@ const afloat =
 
 const KINDS = {
   fountains: {
-    places: FOUNTAINS.map(([lat, lon]) => at(lat, lon)),
-    // On the ground, facing the Rhine where it is near (towardsRhine), else turned as it may.
-    make(places, { heightAt, towardsRhine }) {
-      const list = places.map(({ x, z }, k) => {
-        const heading = towardsRhine(x, z) ?? k * 2.4;
-        return { x, y: heightAt(x, z), z, heading };
-      });
+    places: FOUNTAINS.map(([lat, lon], k) => ({ ...at(lat, lon), heading: FACING[k] })),
+    // On the ground, turned by FACING.
+    make(places, { heightAt }) {
+      const list = places.map(({ x, z, heading }) => ({ x, y: heightAt(x, z), z, heading }));
       return { objects: createFountains(list) };
     },
   },
@@ -802,11 +804,10 @@ const KINDS = {
       { ...lv95([2610981.2, 1267851.6]), model: "h145" }, // midway along LV95 2610963.7, 1267836.3 to 2610979.6, 1267828.4
       { ...lv95([2610963.1, 1267820.5]), model: "aw109" }, // midway along LV95 2610949.3, 1267815.5 to 2610964.4, 1267805.8
     ],
-    make(places, { heightAt, house, alongBuilding, landOn, boost }) {
+    make(places, { heightAt, house, landOn, boost }) {
       const regas = places.map((p) => {
         const roof = house("rega", p);
-        const along = roof ? alongBuilding(roof.number, HELIPADS_FACE) : HELIPADS_FACE;
-        const heading = along + (p.turn ?? 0);
+        const heading = HELIPADS_FACE + (p.turn ?? 0);
         const rega = createRega({ ...p, y: heightAt(p.x, p.z), ...roof, heading }, p.model, boost);
         if (roof) landOn(roof.number, rega.land, p);
         return rega;
