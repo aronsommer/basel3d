@@ -23,10 +23,10 @@ export const wheelsOf = ({ half, width, wheels }) =>
 
 // vehicles: [{ group, half, width, wheels? }] (wheelsOf), their groups scaled as seen (all the same
 // in x, y, z); onWater(x, z, y): whether one at x, y, z drives on the water; level: the water's
-// scene y; scale: for small ones, the drops and their scatter that many times as big, so far up
+// scene y; size: for small ones, the drops and their scatter that many times as big, so far up
 // and out (their speeds up and out by its square root).
-export function createSplash(vehicles, onWater, level, scale = 1) {
-  const fling = Math.sqrt(scale);
+export function createSplash(vehicles, onWater, level, size = 1) {
+  const fling = Math.sqrt(size);
   const surface = Math.fround(level); // as stored in drops, so one left there counts as in the air
   const drops = new Float32Array(3 * DROPS).fill(-1e4); // in the air: those at surface or above
   const velocities = new Float32Array(3 * DROPS);
@@ -34,7 +34,7 @@ export function createSplash(vehicles, onWater, level, scale = 1) {
     new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(drops, 3)),
     new THREE.PointsMaterial({
       color: 0xd8ecff, // as the fire truck's water (src/firetruck.js)
-      size: 0.15 * scale, // meters
+      size: 0.15 * size, // meters
       transparent: true,
       opacity: 0.8,
       depthWrite: false,
@@ -51,6 +51,17 @@ export function createSplash(vehicles, onWater, level, scale = 1) {
     // dt seconds on, after the vehicles have moved.
     update(dt) {
       if (!dt) return;
+      // Those in the air first, so new ones start at their wheels, not a frame on.
+      const moved = flying;
+      flying = false;
+      if (moved)
+        for (let i = 0; i < drops.length; i += 3) {
+          if (drops[i + 1] < surface) continue;
+          velocities[i + 1] -= 9.81 * dt;
+          for (let d = 0; d < 3; d++) drops[i + d] += velocities[i + d] * dt;
+          if (drops[i + 1] < surface) drops[i + 1] = -1e4;
+          else flying = true;
+        }
       vehicles.forEach(({ group }, v) => {
         const { position: p, rotation, scale } = group;
         const [fx, fz] = [Math.sin(rotation.y), Math.cos(rotation.y)];
@@ -65,7 +76,7 @@ export function createSplash(vehicles, onWater, level, scale = 1) {
               const i = 3 * next;
               next = (next + 1) % DROPS;
               const [ox, oz] = [side * fz, -side * fx]; // out of its side
-              const spread = SCATTER * scale;
+              const spread = SCATTER * size;
               const [sx, sz] = [between([-spread, spread]), between([-spread, spread])];
               drops.set(
                 [p.x + fx * along + ox * across + sx, surface, p.z + fz * along + oz * across + sz],
@@ -79,16 +90,7 @@ export function createSplash(vehicles, onWater, level, scale = 1) {
               flying = true;
             }
       });
-      if (!flying) return;
-      flying = false;
-      for (let i = 0; i < drops.length; i += 3) {
-        if (drops[i + 1] < surface) continue;
-        velocities[i + 1] -= 9.81 * dt;
-        for (let d = 0; d < 3; d++) drops[i + d] += velocities[i + d] * dt;
-        if (drops[i + 1] < surface) drops[i + 1] = -1e4;
-        else flying = true;
-      }
-      points.geometry.attributes.position.needsUpdate = true;
+      if (moved || flying) points.geometry.attributes.position.needsUpdate = true;
     },
   };
 }

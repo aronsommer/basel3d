@@ -2149,7 +2149,7 @@ function nearer(dt) {
   return eyeScale.set(1, 1, 1).lerp(NEAR_EYE, nearing);
 }
 // Water splashing round the wheels of the road vehicles, dinos, unicorns and cargo bikes on the
-// Rhine (src/splash.js); the small XRT's a sixth as big.
+// Rhine (src/splash.js); the small XRT's a third as big.
 const splashes = [
   createSplash(
     [
@@ -2167,7 +2167,7 @@ const splashes = [
     inRhine,
     WATER,
   ),
-  createSplash(xrts, inRhine, WATER, 1 / 6),
+  createSplash(xrts, inRhine, WATER, 1 / 3),
 ];
 scene.add(...splashes.map(({ points }) => points));
 // Tires screeching and leaving marks on the road vehicles' hard turns and braking, not on the

@@ -720,7 +720,7 @@ export function createXrts(places, boost, world) {
       width: SPEC.width,
       lights,
       marks,
-      turf: true, // too small to mark the road
+      wheels: [[-AXLE * SIZE, TRACK * SIZE]], // splashing (src/splash.js): the back ones
       get aloft() {
         return flip >= 0; // in a backflip
       },

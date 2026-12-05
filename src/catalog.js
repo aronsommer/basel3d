@@ -761,10 +761,10 @@ const KINDS = {
     make: driven(createQuads),
   },
   xrt: {
-    // As small as the real one, in the St. Johanns-Park at WGS84 47.567824, 7.582317, facing east
-    // to the Rhine.
+    // As small as the real one, in the St. Johanns-Park at WGS84 47.567798, 7.581440, facing
+    // east to the Rhine.
     ground: true,
-    places: [{ x: -186.7, z: -1178.4, heading: Math.PI / 2 }],
+    places: [{ x: -252.7, z: -1175.4, heading: Math.PI / 2 }],
     make: driven(createXrts),
   },
   tank: {
