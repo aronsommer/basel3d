@@ -11,7 +11,7 @@ const DELAY = 0.075; // seconds
 const MARKS = 4096;
 const WIDTH = 0.22; // meters, a mark's where its tire's is not given
 const LIFT = 0.03; // meters a mark lies above the ground
-const ASK = 1; // meters a vehicle moves before it asks again whether it is on green
+const ASK = 1; // meters a vehicle moves before it asks again what the map is there
 // A mark's color on the road, on green (torn turf), per piece's six corners.
 const SHADES = [0x2a2a2a, 0x3d2f1f].map((hex) => {
   const { r, g, b } = new THREE.Color(hex);
@@ -22,9 +22,9 @@ const SHADES = [0x2a2a2a, 0x3d2f1f].map((hex) => {
 // [meters ahead of its middle, out to either side (0: one in the middle), tire width], in marksIn
 // if given (an object whose world matrix is current after its update), else in its group;
 // a vehicle's aloft: whether it is off the ground though its group is not; ground(x, z, y): the
-// height under a point; onWater(x, z, y): whether it is on water, where none skids; green(x, z): a
-// promise whether the map is green at a point.
-export function createSkids(vehicles, ground, onWater, green) {
+// height under a point; onWater(x, z, y): whether it is on the Rhine; kind(x, z): a promise of
+// what the map is at a point (src/ground.js); none skids on the Rhine or the map's water.
+export function createSkids(vehicles, ground, onWater, kind) {
   const corners = new Float32Array(18 * MARKS); // two triangles each
   const colors = new Uint8Array(18 * MARKS);
   const attribute = new THREE.BufferAttribute(corners, 3).setUsage(THREE.DynamicDrawUsage);
@@ -56,7 +56,7 @@ export function createSkids(vehicles, ground, onWater, green) {
   const wheels = vehicles.map((vehicle) => vehicle.marks ?? wheelsOf(vehicle));
   const last = wheels.map((list) => list.flatMap(() => [null, null])); // each mark's end
   const slip = new Float32Array(vehicles.length).fill(DELAY); // seconds each still has to slip
-  const onGreen = vehicles.map(() => 0); // 1 where each last asked, if green there
+  const under = vehicles.map(() => ""); // what the map is where each last asked
   const asked = vehicles.map(() => null); // where each last asked; true while waiting
   const squeals = [0, 1, 2, 3].map((n) =>
     createLoop("skidding", { ease: 0.1, start: (n + Math.random()) / 4 }),
@@ -100,7 +100,7 @@ export function createSkids(vehicles, ground, onWater, green) {
         if (ask !== true && (!ask || Math.hypot(p.x - ask.x, p.z - ask.z) > ASK)) {
           const here = { x: p.x, z: p.z };
           asked[v] = true;
-          green(p.x, p.z).then((on) => ([onGreen[v], asked[v]] = [+on, here]));
+          kind(p.x, p.z).then((k) => ([under[v], asked[v]] = [k, here]));
         }
         const [fx, fz] = [Math.sin(rotation.y), Math.cos(rotation.y)];
         const speed = ((p.x - w.x) * fx + (p.z - w.z) * fz) / dt;
@@ -113,6 +113,7 @@ export function createSkids(vehicles, ground, onWater, green) {
           (Math.abs((speed * turn) / dt) > SIDE || slowing > BRAKE) &&
           ground(p.x, p.z, p.y) > p.y - 0.2 && // on the ground
           !aloft &&
+          under[v] !== "water" &&
           !onWater(p.x, p.z, p.y);
         slip[v] = hard ? Math.max(0, slip[v] - dt) : DELAY;
         const on = slip[v] === 0;
@@ -126,7 +127,7 @@ export function createSkids(vehicles, ground, onWater, green) {
             if (marksIn)
               ({ x, z } = point.set(side * aside, 0, ahead).applyMatrix4(marksIn.matrixWorld));
             const at = on ? { x, y: ground(x, z, p.y + 0.5) + LIFT, z } : null;
-            if (at && last[v][k]) lay(last[v][k], at, width * scale.x, onGreen[v]);
+            if (at && last[v][k]) lay(last[v][k], at, width * scale.x, +(under[v] === "green"));
             if (at) squeals[k]?.run(0.5, 1, at);
             last[v][k++] = at;
           }

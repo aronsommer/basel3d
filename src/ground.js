@@ -17,8 +17,8 @@ const SETTLE = [300, 150, 0]; // ms a square must stay wanted before it is drawn
 // north-west corner, meters across, 1 if shown), the finest first, and the same for the decks.
 // Gives { tiles, decks: the textures by tile name ("column_row"; decks only where there are
 // some), ready: a promise until every tile is drawn, changed: set it to be called with a tile's
-// name when its textures were replaced, update, hide, show, green(x, z): a promise whether the
-// map is green at a scene point }.
+// name when its textures were replaced, update, hide, show, kind(x, z): a promise of what the map
+// is at a scene point, "green", "water" or "" }.
 export function createGround(files, { x0, z0, chunk, columns, rows }, renderer, script, squares) {
   const worker = new Worker(script, { type: "module" });
   worker.postMessage({ files, origin: [x0, z0] }, [files.map, files.soft]);
@@ -94,14 +94,14 @@ export function createGround(files, { x0, z0, chunk, columns, rows }, renderer, 
         SIZES[size],
       );
   }
-  const greens = []; // the green asks' resolves, answered in turn
-  ground.green = (x, z) =>
+  const kinds = []; // the kind asks' resolves, answered in turn
+  ground.kind = (x, z) =>
     new Promise((resolve) => {
-      greens.push(resolve);
+      kinds.push(resolve);
       worker.postMessage({ id: "g", x: x - x0, y: z - z0 });
     });
   worker.onmessage = ({ data }) => {
-    if (data.id === "g") return greens.shift()(data.green);
+    if (data.id === "g") return kinds.shift()(data.kind);
     busy = false;
     const number = Number(data.id.slice(1));
     if (!shown) {

@@ -2149,7 +2149,8 @@ function nearer(dt) {
   return eyeScale.set(1, 1, 1).lerp(NEAR_EYE, nearing);
 }
 // Water splashing round the wheels of the road vehicles, dinos, unicorns and cargo bikes on the
-// Rhine (src/splash.js); the small XRT's a third as big.
+// Rhine and the map's other water (src/splash.js); the small XRT's a third as big.
+const wet = { inRhine, level: WATER, kind: map.kind, heightAt };
 const splashes = [
   createSplash(
     [
@@ -2164,10 +2165,9 @@ const splashes = [
       unicorns,
       cargoBikes,
     ].flat(),
-    inRhine,
-    WATER,
+    wet,
   ),
-  createSplash(xrts, inRhine, WATER, 1 / 3),
+  createSplash(xrts, wet, 1 / 3),
 ];
 scene.add(...splashes.map(({ points }) => points));
 // Tires screeching and leaving marks on the road vehicles' hard turns and braking, not on the
@@ -2176,7 +2176,7 @@ const skids = createSkids(
   [police, ambulances, fireTrucks, motorcycles, quads, catCars, xrts, tanks, cargoBikes].flat(),
   world.ground,
   inRhine,
-  map.green,
+  map.kind,
 );
 scene.add(skids.mesh);
 // People and animals flee (src/people.js: dodge, createFlight; the girl on her bike, the cyclists

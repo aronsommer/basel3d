@@ -5,6 +5,7 @@ import { Packed } from "./pack.js";
 import { readCity } from "./cityfile.js";
 
 const BRIGHTEST = 1.35; // the largest factor of the patches, as in tools/map.mjs
+const WATER = "#4f8fc6"; // as tools/map.mjs paints water
 // The shadows round the buildings: their roofs seen from above, blurred by this many meters,
 // darken the ground by this share.
 const SHADOWS = [
@@ -322,10 +323,11 @@ export function createGroundMap({ map, soft, city }, origin, make) {
     return { ground: context.canvas, deck: top.canvas };
   }
 
-  // Whether the topmost ground shape at x, y (meters from the north-west corner) is a green one.
+  // What the topmost ground shape at x, y (meters from the north-west corner) is: "green",
+  // "water" or "" (anything else).
   const probe = make.canvas(1, 1).getContext("2d");
   probe.lineCap = probe.lineJoin = "round";
-  function green(x, y) {
+  function kind(x, y) {
     const shapes = ground.get(tiles(Math.floor(x / chunk), Math.floor(y / chunk))) ?? [];
     for (let i = shapes.length - 1; i >= 0; i--) {
       const { style, path } = shapes[i];
@@ -333,9 +335,9 @@ export function createGroundMap({ map, soft, city }, origin, make) {
       const hit = style.fill
         ? probe.isPointInPath(path, x, y, "evenodd")
         : probe.isPointInStroke(path, x, y);
-      if (hit) return !!style.green;
+      if (hit) return style.green ? "green" : (style.fill ?? style.stroke) === WATER ? "water" : "";
     }
-    return false;
+    return "";
   }
-  return { chunk, decks, draw, green };
+  return { chunk, decks, draw, kind };
 }
