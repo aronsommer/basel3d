@@ -22,6 +22,7 @@ import { LANDINGS, createFerries } from "./ferries.js";
 import { createFireTrucks } from "./firetruck.js";
 import { createTraining } from "./football.js";
 import { createFountains } from "./fountains.js";
+import { SCORCH } from "./explosions.js";
 import { LV95, fromWGS84 } from "./geo.js";
 import { createJet } from "./jet.js";
 import { createM41s } from "./m41.js";
@@ -798,34 +799,35 @@ const KINDS = {
   },
   rega: {
     // An H145 and the AW109 "Da Vinci", each on a helipad on the roof of the Universitätsspital,
-    // along its walls, else on the ground there.
+    // along its walls, else on its scorched ground there.
     ground: true,
     places: [
-      { ...lv95([2610981.2, 1267851.6]), model: "h145" }, // midway along LV95 2610963.7, 1267836.3 to 2610979.6, 1267828.4
+      { ...lv95([2610983.3, 1267850.2]), model: "h145" }, // abreast of the AW109
       { ...lv95([2610963.1, 1267820.5]), model: "aw109" }, // midway along LV95 2610949.3, 1267815.5 to 2610964.4, 1267805.8
     ],
     make(places, { heightAt, house, landOn, boost }) {
       const regas = places.map((p) => {
         const roof = house("rega", p);
         const heading = HELIPADS_FACE + (p.turn ?? 0);
-        const rega = createRega({ ...p, y: heightAt(p.x, p.z), ...roof, heading }, p.model, boost);
-        if (roof) landOn(roof.number, rega.land, p);
+        const y = heightAt(p.x, p.z) + SCORCH; // on its roof's scorched ground, once it is gone
+        const rega = createRega({ ...p, y, ...roof, heading }, p.model, boost);
+        if (roof) landOn(roof.number, (ground) => rega.land(ground + SCORCH), p);
         return rega;
       });
       return { objects: regas.map(({ pad, group }) => [pad, group]), vehicles: regas };
     },
   },
   jet: {
-    // On the roof of the BIZ tower (WGS84 47.548079, 7.591779), else on the ground there, its nose
-    // to the north.
+    // On the roof of the BIZ tower (WGS84 47.548079, 7.591779), else on its scorched ground there,
+    // its nose to the north.
     ground: true,
     places: [{ ...at(47.548079, 7.591779), heading: Math.PI }],
     make(places, { heightAt, house, landOn, boost, flight }) {
       const jets = places.map((p) => {
-        const on = { ...p, y: heightAt(p.x, p.z) };
+        const on = { ...p, y: heightAt(p.x, p.z) + SCORCH }; // as the Rega's
         const roof = house("biz", on);
         const jet = createJet({ ...on, ...roof, heading: p.heading }, boost, flight.LEVEL);
-        if (roof) landOn(roof.number, jet.land, on);
+        if (roof) landOn(roof.number, (ground) => jet.land(ground + SCORCH), on);
         return jet;
       });
       return { objects: jets.map(({ group }) => group), vehicles: jets };

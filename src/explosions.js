@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { MADE, audio, fade } from "./sound.js";
 import { PAVILION_BLACK, PAVILION_CENTER, PAVILION_RADIUS } from "./pavilion.js";
 
+export const SCORCH = 0.3; // meters the scorched ground lies over the ground
 const GRAVITY = 30; // m/s², three times real, so the pieces are down within about a second
 const SINK_AT = 2.5; // seconds after the bang, when the pieces start sinking into the ground
 const GONE_AT = 5; // seconds after the bang, when the pieces are gone
@@ -396,7 +397,7 @@ export function createExplosions(scene, structures, heightAt, camera, unburnt) {
         b.fromArray(positions, t + 3);
         c.fromArray(positions, t + 6);
         if (Math.abs(THREE.Triangle.getNormal(a, b, c, normal).y) < 0.3) continue; // a wall
-        for (const p of [a, b, c]) ground.push(p.x, heightAt(p.x, p.z) + 0.3, p.z);
+        for (const p of [a, b, c]) ground.push(p.x, heightAt(p.x, p.z) + SCORCH, p.z);
         area += Math.abs((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)) / 2;
         areas.push(area);
       }
