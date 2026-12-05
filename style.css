@@ -648,8 +648,10 @@ body[data-paused] #tag {
 #tram-lines label:first-child {
   grid-column: span 2;
 }
-/* Two in a row: the second below the second of three ("Cars"). */
-#menu .pairs label:nth-child(even) {
+/* Two in a row: the second below the second of three ("Cars"); so "Lange Erlen" too, on one
+   line. */
+#menu .pairs label:nth-child(even),
+#menu label:has([data-kind="lange-erlen"]) {
   grid-column: 2 / -1;
 }
 /* The names (updateNames in src/main.js), below the badges, the buttons and the menu; each a

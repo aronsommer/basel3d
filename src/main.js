@@ -11,6 +11,7 @@ import { unpackPoints } from "./pack.js";
 import { readTerrain } from "./terrain.js";
 import { PASSAGE, createPassage } from "./passage.js";
 import { RHEINWEG, RHEINRUNDE } from "./rheinweg.js";
+import { LANGE_ERLEN, LANGE_ERLEN_UNTREED } from "./lange-erlen.js";
 import { createSwimmers } from "./swimmers.js";
 import { facadeShader } from "./facade.js";
 import { createTickerField, pavilionShader, pavilionTime } from "./pavilion.js";
@@ -388,10 +389,7 @@ const passage = createPassage(terrainAt);
 const heightAt = passage.heightAt;
 // The single trees but those within CLEARED meters of a Basiliskbrunnen (src/catalog.js), which
 // they would hide, or of a spot of UNTREED ([latitude, longitude]).
-const UNTREED = [
-  [47.562539, 7.589037],
-  [47.562356, 7.589185],
-];
+const UNTREED = [[47.562539, 7.589037], [47.562356, 7.589185], ...LANGE_ERLEN_UNTREED];
 const CLEARED = 3;
 const treePositions = (() => {
   const cleared = [
@@ -1122,40 +1120,43 @@ function fieldAt(x, y) {
 }
 // Those on foot the cyclists (src/runners.js) keep off.
 const pedestrians = [swimmers.people, walkers.members];
-// The check lines of loops ([x, z] points), a point every WAY_STEP meters at most on the ground or,
-// given one, a ground(x, z, y) walked on round them.
+// The check lines of ways ([x, z] points), a point every WAY_STEP meters at most on the ground or,
+// given one, a ground(x, z, y) walked on along them; looped(loop): the way round a loop.
 const WAY_STEP = 4;
-const groundLines = (loops, group, ground = (x, z) => heightAt(x, z)) =>
+const groundLines = (ways, group, ground = (x, z) => heightAt(x, z)) =>
   checkLines(
-    loops.flatMap((points) => {
+    ways.flatMap((points) => {
       let y = Infinity;
-      const way = points.flatMap(([x, z], i) => {
-        const [bx, bz] = points[(i + 1) % points.length];
-        const n = Math.ceil(Math.hypot(bx - x, bz - z) / WAY_STEP);
-        return Array.from({ length: n }, (_, k) => {
-          const at = [x + ((bx - x) * k) / n, z + ((bz - z) * k) / n];
-          y = ground(...at, y);
-          return [at[0], y, at[1]];
-        });
-      });
-      return way.flatMap((p, i) => [...p, ...way[(i + 1) % way.length]]);
+      const on = (x, z) => [x, (y = ground(x, z, y)), z];
+      const way = [on(...points[0])];
+      for (let i = 1; i < points.length; i++) {
+        const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
+        const n = Math.ceil(Math.hypot(bx - ax, bz - az) / WAY_STEP);
+        for (let k = 1; k <= n; k++)
+          way.push(on(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n));
+      }
+      return way.slice(1).flatMap((p, i) => [...way[i], ...p]);
     }),
     undefined,
     group,
   );
-// The pedestrians' loops in the layer "Walks", made when first shown; the riders' loops and the
-// swimmers' round in "Bikes" and "Swimmers".
-kindLines.walk = new THREE.Group();
-document
-  .querySelector('#menu input[data-kind="walk"]')
-  .addEventListener(
-    "change",
-    () => kindLines.walk.add(groundLines(walkers.loops, null, walkGround)),
-    { once: true },
-  );
-kindLines.bike = groundLines(runners.loops, "bike");
-kindLines.swim = groundLines([rheinrunde], "swim");
-for (const kind of ["walk", "bike", "swim"]) {
+const looped = (loop) => [...loop, loop[0]];
+// The pedestrians' loops in the layer "Walks" and the Lange Erlen's ways in "Lange Erlen", made
+// when first shown; the riders' loops and the swimmers' round in "Bikes" and "Swimmers".
+for (const [kind, ways] of [
+  ["walk", () => walkers.loops.map(looped)],
+  ["lange-erlen", () => LANGE_ERLEN.map((way) => way.map(([lat, lon]) => fromWGS84(lat, lon)))],
+]) {
+  kindLines[kind] = new THREE.Group();
+  document
+    .querySelector(`#menu input[data-kind="${kind}"]`)
+    .addEventListener("change", () => kindLines[kind].add(groundLines(ways(), null, walkGround)), {
+      once: true,
+    });
+}
+kindLines.bike = groundLines(runners.loops.map(looped), "bike");
+kindLines.swim = groundLines([looped(rheinrunde)], "swim");
+for (const kind of ["walk", "lange-erlen", "bike", "swim"]) {
   kindLines[kind].visible = false;
   overlay.add(kindLines[kind]);
 }
@@ -4016,7 +4017,7 @@ function pin(number, on) {
   if (!on) pins.delete(number);
   else if (!pins.has(number)) {
     const list = placesOf(number).map((place) => {
-      const edge = place.roam && groundLines([place.roam], null);
+      const edge = place.roam && groundLines([looped(place.roam)], null);
       if (edge) overlay.add(edge);
       const mark = Object.assign(document.createElement("div"), { className: "mark pin" });
       badgeLayer.appendChild(mark);
