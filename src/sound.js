@@ -138,8 +138,9 @@ export function playAt(name, rate, strength, at, delay = 0) {
 }
 
 // A file looping while run each frame (as playAt), from start (a share of its length, random if
-// not given); stop silences it at once, fading out only so it does not click.
-export function createLoop(name, { ease = 0.05, start } = {}) {
+// not given), gain times as loud, its highs cut above soft hertz if given; stop silences it at
+// once, fading out only so it does not click.
+export function createLoop(name, { ease = 0.05, start, gain = 1, soft } = {}) {
   let voice = null;
   return {
     run(rate, strength, at) {
@@ -151,13 +152,17 @@ export function createLoop(name, { ease = 0.05, start } = {}) {
         source.loop = true;
         source.playbackRate.value = rate;
         const [node, panner] = route(0, at);
-        source.connect(node);
+        if (soft) {
+          const filter = context.createBiquadFilter(); // lowpass
+          filter.frequency.value = soft;
+          source.connect(filter).connect(node);
+        } else source.connect(node);
         source.start(context.currentTime, (start ?? Math.random()) * buffer.duration);
         voice = { source, node, panner };
       }
       const now = context.currentTime;
       voice.source.playbackRate.setTargetAtTime(rate, now, ease);
-      voice.node.gain.setTargetAtTime(FILES[name] * strength, now, ease);
+      voice.node.gain.setTargetAtTime(FILES[name] * strength * gain, now, ease);
       if (voice.panner) place(voice.panner, at);
     },
     stop() {

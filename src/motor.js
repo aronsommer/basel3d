@@ -4,10 +4,11 @@ import { createLoop, playAt } from "./sound.js";
 
 const MASS = 1000; // kilograms, for a hit's impulse: the speed a wall takes off times this
 
-// The sounds of what drives (src/drive.js), its wheels radius meters: engine, tires, landings and
-// hits. Call it each frame; no input silences it.
-export function createCarSounds(radius) {
-  const engine = createLoop("engine");
+// The sounds of what drives (src/drive.js), its wheels radius meters: engine (its loop with tone's
+// options, createLoop), tires (if rolling), landings and hits. Call it each frame; no input
+// silences it.
+export function createCarSounds(radius, tone = {}, rolling = true) {
+  const engine = createLoop("engine", tone);
   const tires = [0, 1, 2, 3].map((n) =>
     createLoop("tires", { ease: 0.15, start: (n + Math.random()) / 4 }),
   );
@@ -41,7 +42,7 @@ export function createCarSounds(radius) {
     const kmh = Math.abs(s.speed) * 3.6;
     wheels.forEach((_, k) => {
       const roll = grounded ? Math.min(1, kmh / 330) : 0;
-      tires[k].run(0.3 + Math.min(0.4, kmh / 800), roll, spots[k]);
+      if (rolling) tires[k].run(0.3 + Math.min(0.4, kmh / 800), roll, spots[k]);
       settle[k] -= dt;
       if (settle[k] > 0 || s.landed <= 4) return;
       const [pitch, strength] = [0.7 + 0.1 * Math.random(), Math.min(1, s.landed / 40)];

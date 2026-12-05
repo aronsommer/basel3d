@@ -587,7 +587,9 @@ export function createXrts(places, boost, world) {
     const way = new THREE.Vector3(); // a shock's foot to its top
     const driving = createDriving(place, SPEC, world);
     const s = driving.state;
-    const sounds = createCarSounds(0.28); // as of wheels larger than its, lower and softer
+    // Its sounds: as of larger wheels, lower; the engine a quarter as loud, its highs cut above
+    // 800 Hz; no tires.
+    const sounds = createCarSounds(0.28, { gain: 0.25, soft: 800 }, false);
     let lift = 0; // radians the front is up
     let squat = 0; // radians the body is nose up on its springs
     let swing = 0; // radians a second it turns so
