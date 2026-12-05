@@ -1048,23 +1048,14 @@ const within = (edge, x, z) =>
 // roam within }); ground(x, z): the height there; clear(x, z, r): whether no tree reaches within r
 // meters; danger: what they flee from (createFlight); open(x, y, z, tx, tz): whether one may walk
 // straight there; roofed(x, z): whether a house is there; shy(x, z, r): [x, z] of the nearest one
-// on foot or wheels within r meters, if any, whom those roaming run from. Each animal stands at
-// the nearest spot clear of trees (a ring's middle so the whole ring is), one moved for them also
-// clear of its herd; returns { meshes, roamers (a roaming place → where its first is), rings (a
+// on foot or wheels within r meters, if any, whom those roaming run from. Each animal stands
+// exactly at its spot round its place (GROUPS), one roaming anywhere within its edge clear of
+// trees and houses; returns { meshes, roamers (a roaming place → where its first is), rings (a
 // place with a ring → its middle x, z and the meters round it), update(seconds, dt) }: per place,
 // per body and per neck geometry one mesh, its instances the animals with it, in one draw call.
 // Fleeing, one stands on its legs (those in the water put them down), its head up, its legs
 // swinging as it goes; its tail wags all the while.
 export function createZoo(places, ground, clear, danger, open, roofed, shy) {
-  const free = (x, z, r, wide = 0, mates = []) => {
-    for (let d = 0; d <= 40; d += 2)
-      for (let k = 0; k < (d ? 8 : 1); k++) {
-        const [fx, fz] = [x + d * Math.sin((k * Math.PI) / 4), z + d * Math.cos((k * Math.PI) / 4)];
-        const apart = ([mx, mz, , more]) => Math.hypot(mx - fx, mz - fz) >= wide + more;
-        if (clear(fx, fz, r) && (!d || mates.every(apart))) return [fx, fz];
-      }
-    return [x, z];
-  };
   // Anywhere within an edge, clear of trees and houses, else x, z.
   const anywhere = (edge, x, z) => {
     const [xs, zs] = [0, 1].map((k) => edge.map((p) => p[k]));
@@ -1078,24 +1069,14 @@ export function createZoo(places, ground, clear, danger, open, roofed, shy) {
   const animals = places.flatMap(({ group, x, z, heading, roam, scale = 1 }, herd) => {
     const big = BIG * scale;
     const [sin, cos] = [big * Math.sin(heading), big * Math.cos(heading)];
-    // Each one's spot and reach, round it and with its head, its own once placed.
-    const spots = GROUPS[group].map(([name, dx, dz, , size]) => [
-      x + dx * cos + dz * sin,
-      z - dx * sin + dz * cos,
-      big * size * reachOf(name),
-      big * size * KINDS[name].reach,
-    ]);
-    return GROUPS[group].map(([name, , , turn, size], k) => {
+    return GROUPS[group].map(([name, dx, dz, turn, size], k) => {
       const kind = KINDS[name];
       const mesh = new THREE.Object3D(); // placed here, drawn as an instance of its body's mesh
       mesh.scale.setScalar(big * size);
-      const [, , reach, wide] = spots[k];
+      const reach = big * size * reachOf(name); // round it, with its head
       const [ax, az] = roam
         ? anywhere(roam, x, z)
-        : kind.ring
-          ? free(x, z, big * (kind.ring + reachOf(name))) // the same for all on it
-          : free(...spots[k], spots.toSpliced(k, 1));
-      spots[k] = [ax, az, reach, wide];
+        : [x + dx * cos + dz * sin, z - dx * sin + dz * cos];
       const lift = big * size * (kind.lift ?? 0);
       mesh.position.set(ax, ground(ax, az) + lift, az);
       mesh.rotation.y = heading + turn;
