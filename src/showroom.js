@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { copyNumber } from "./catalog.js";
 import { BLUE, MAGENTA } from "./lines.js";
-import { createControls, zoomSpeed } from "./controls.js";
+import { CENTER, closeUp, createControls, zoomSpeed } from "./controls.js";
 
 const [GAP, LEAST] = [4, 6]; // meters between exhibits' places, and one's place is wide at least
 const [SPACE, LABEL] = [1.5, 3.5]; // meters from an exhibit's place to its label, kept for both
@@ -30,7 +30,6 @@ const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0));
 const VIEW = [0.5, 0.4, 1]; // from where a chosen one is seen: east, up and south of it
 const FRICTION = 3; // per second: how fast it stops gliding after a drag
 const SIZE = 4000; // meters, the floor's side
-const CENTER = 1; // meters the view's center is above the floor at least, as in the city
 const [FOV, TILT] = [55, 0.9]; // degrees; radians from straight down over all
 
 // It opens as it was left, at first over all, as big as fits. The view moves, turns and zooms
@@ -668,6 +667,7 @@ export function createShowroom(options) {
       controls.update();
       if (pressed.size && dt > 0)
         glide.lerp(speed.subVectors(controls.target, last).divideScalar(dt), 0.5);
+      closeUp(camera.position, controls.target, 0);
       last.copy(controls.target);
       // Closer than 1 m close up; further from far away, against flicker.
       const r = camera.position.distanceTo(controls.target);

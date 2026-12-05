@@ -23,7 +23,7 @@ import { CATALOG, GOALS, copyNumber } from "./catalog.js";
 import { cluster, flock, inPlace, lineup } from "./lineups.js";
 import { ZONES } from "./sections.js";
 import { createShowroom } from "./showroom.js";
-import { createControls, zoomSpeed } from "./controls.js";
+import { CENTER, centerAbove, closeUp, createControls, zoomSpeed } from "./controls.js";
 import { keep, keepOn, recall, recallOn } from "./stored.js";
 import { createStation } from "./station.js";
 import { createFireStation } from "./firestation.js";
@@ -90,8 +90,7 @@ for (const [name, color] of [
   document.documentElement.style.setProperty(name, `#${color.toString(16).padStart(6, "0")}`);
 
 const FLING_FRICTION = 3; // per second: how fast the view stops gliding after a drag
-const CENTER = 1; // meters the view's center (turned round, zoomed to) is above the terrain
-const CLEARANCE = 0.3; // meters the camera at least is above it
+const CLEARANCE = 0.3; // meters the camera at least is above the terrain
 const FOLLOW = 4; // per second: how fast the view's center follows the terrain's height
 const TREE_DETAIL = 300; // meters from a chunk within which its trees get a trunk and a rounder crown
 // Meters from a chunk beyond which its trees are only a three-sided cone, and fewer further away.
@@ -3509,20 +3508,24 @@ function updateOrbit(dt) {
     fling.multiplyScalar(Math.exp(-FLING_FRICTION * dt));
   }
   orbit.update();
-  // The view's center stays over the terrain's area, CENTER above it, so a drag moves the ground
-  // under the pointer and zooming goes towards it; the camera moves along, the gliding stops at
-  // the area's edge. It follows the terrain's height smoothly (FOLLOW), so the view does not bob
-  // over every slope when dragged fast.
+  // The view's center stays over the terrain's area, CENTER above it (lower close up: closeUp), so
+  // a drag moves the ground under the pointer and zooming goes towards it; the camera moves along,
+  // the gliding stops at the area's edge. It follows the terrain's height smoothly (FOLLOW), so the
+  // view does not bob over every slope when dragged fast.
   const [x, z] = intoArea(orbit.target.x, orbit.target.z);
-  const above = heightAt(x, z) + CENTER;
-  const y = orbit.target.y + (above - orbit.target.y) * (1 - Math.exp(-FOLLOW * dt));
-  camera.position.add(shift.set(x, y, z).sub(orbit.target));
+  camera.position.add(shift.set(x, orbit.target.y, z).sub(orbit.target));
   if (x !== orbit.target.x) fling.x = 0;
   if (z !== orbit.target.z) fling.z = 0;
-  orbit.target.set(x, y, z);
+  orbit.target.setX(x).setZ(z);
   if (pointers.size && dt > 0) {
     fling.lerp(velocity.subVectors(orbit.target, lastTarget).divideScalar(dt), 0.5);
     fling.y = 0; // the center follows the terrain by itself
+  }
+  const ground = heightAt(x, z);
+  if (!closeUp(camera.position, orbit.target, ground)) {
+    const rise = (ground + CENTER - orbit.target.y) * (1 - Math.exp(-FOLLOW * dt));
+    camera.position.y += rise;
+    orbit.target.y += rise;
   }
   lastTarget.copy(orbit.target);
   camera.position.y = Math.max(
@@ -3565,7 +3568,7 @@ function readView() {
   const r = THREE.MathUtils.clamp(perZoom(lat) / 2 ** zoom, orbit.minDistance, orbit.maxDistance);
   // Never quite straight down, where OrbitControls, reading the bearing from the offset, loses it.
   const [h, t] = [bearing, THREE.MathUtils.clamp(pitch, 0.0001, 83)].map(THREE.MathUtils.degToRad);
-  orbit.target.set(x, heightAt(x, z) + CENTER, z);
+  orbit.target.set(x, heightAt(x, z) + centerAbove(r), z); // as closeUp keeps it
   camera.position
     .copy(orbit.target)
     .add(
