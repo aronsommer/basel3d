@@ -267,7 +267,13 @@ export function createRega({ x, y, z, heading }, model, boost) {
       ...[-1, 1].map((side) => part(box(0.7, 0.02, 4), WHITE, [side * 1.3, 0.31, 0])),
       part(box(1.9, 0.02, 0.7), WHITE, [0, 0.31, 0]), // the H, upright along its heading
     ]),
-    new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+    new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      flatShading: true,
+      polygonOffset: true, // as the scorched ground (src/explosions.js), so it stays over it
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
   );
   pad.position.set(x, y, z);
   // Its green lights, at its corners and the middles of its sides.
