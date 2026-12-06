@@ -1,6 +1,7 @@
 // Sport motorcycles: a front fairing, tank and raised tail in their color (red unless told), a
 // dark engine and frame between the wheels, flat wide tires on gold five-spoke rims, a silver
-// exhaust; driven as in src/drive.js, leaning into turns; a crouched rider in black leathers.
+// exhaust; driven as in src/drive.js, leaning into turns; a crouched rider in black leathers. Fire
+// (Space, the Wheelie button or the mouse) rides a wheelie at full throttle, a little faster.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { TIRE, part, profile } from "./parts.js";
@@ -24,6 +25,7 @@ const UPRIGHT = 8; // meters per second below which it leans less, the slower th
 const WHEELIE = 0.15;
 const LIFT = 0.04;
 const WHEELIE_UNTIL = 20;
+const UP = 0.5; // radians the front is up in a wheelie
 const SPEC = {
   max: 50,
   back: 6,
@@ -38,6 +40,7 @@ const SPEC = {
   half: 1.1,
   width: 0.8,
 };
+const FAST = { ...SPEC, max: 58, accelerate: 26 }; // in a wheelie
 
 // One per place ({ x, y, z, heading, color? }), each { group, material, update, half, width, lights,
 // driver (the rider's mesh, hidden; src/main.js shows it) };
@@ -210,7 +213,8 @@ export function createMotorcycles(places, boost, world) {
       model.add(wheel);
       return wheel;
     });
-    const driving = createDriving(place, SPEC, world);
+    const spec = { ...SPEC };
+    const driving = createDriving(place, spec, world);
     const s = driving.state;
     const sounds = createCarSounds(WHEELS[1].radius);
     let lift = 0; // radians the front is up
@@ -218,14 +222,22 @@ export function createMotorcycles(places, boost, world) {
 
     // Driven by input (createDriving), else in its place, upright.
     function update(seconds, dt, input) {
-      driving.step(dt, input);
-      lights.update(input, s.speed);
+      const wheelie = !!input?.fire;
+      Object.assign(spec, wheelie ? FAST : SPEC);
+      const steer = wheelie ? { ...input, climb: 1 } : input; // in a wheelie, full throttle
+      driving.step(dt, steer);
+      lights.update(steer, s.speed);
       // Leaning into the turn as far as it steers, so both go together; positive to the right.
       model.rotation.z = -s.turn * LEAN * Math.min(1, Math.max(0, s.speed) / UPRIGHT);
-      // Speeding up, the front rises about where the back wheel stands, most from a standstill.
-      const rising = input?.climb > 0 && s.speed >= 0 && s.speed < SPEC.max;
-      const rise = THREE.MathUtils.lerp(WHEELIE, LIFT, Math.min(1, s.speed / WHEELIE_UNTIL));
-      lift = input ? lift + ((rising ? rise : 0) - lift) * Math.min(1, dt * 8) : 0;
+      // Speeding up, the front rises about where the back wheel stands, most from a standstill;
+      // in a wheelie UP.
+      const rising = steer?.climb > 0 && s.speed >= 0 && s.speed < spec.max;
+      const rise = wheelie
+        ? UP
+        : rising
+          ? THREE.MathUtils.lerp(WHEELIE, LIFT, Math.min(1, s.speed / WHEELIE_UNTIL))
+          : 0;
+      lift = input ? lift + (rise - lift) * Math.min(1, dt * 8) : 0;
       model.rotation.x = -lift;
       const back = -WHEELS[1].z;
       model.position.set(0, Math.sin(lift) * back, (Math.cos(lift) - 1) * back);
@@ -238,7 +250,7 @@ export function createMotorcycles(places, boost, world) {
       });
       rolled = s.rolled;
       wheels[0].rotation.y = s.steer;
-      sounds(dt, s, input, group, wheels);
+      sounds(dt, s, steer, group, wheels);
     }
     update(0, 0, null); // in place before the first frame
 

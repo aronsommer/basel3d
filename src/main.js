@@ -2882,6 +2882,7 @@ const droneRide = drives.find(([vehicles]) => vehicles === drones)[1];
 const fireRide = drives.find(([vehicles]) => vehicles === fireTrucks)[1];
 const flipRide = drives.find(([vehicles]) => vehicles === xrts)[1];
 const cargoRide = drives.find(([vehicles]) => vehicles === cargoBikes)[1];
+const wheelieRide = drives.find(([vehicles]) => vehicles === motorcycles)[1];
 const unicornRide = drives.find(([vehicles]) => vehicles === unicorns)[1];
 // Walking oneself: after the button with the figure, a click or tap on the ground or a bridge
 // (not a building or the water) sets one down there, facing as the camera; walked as driven in
@@ -2970,16 +2971,16 @@ addEventListener("keydown", (e) => {
 // ←/→ turn; the buttons at the bottom hold the arrow keys while pressed. Q or the stop button
 // stops or goes on. The police cars, motorcycles, the quad, the XRT and the tank are driven with the same
 // keys and buttons, without stop (the tank with fire); the fire truck with both, stop switching to
-// its ladder and back, fire spraying water; the XRT with fire as Flip, a backflip; the cargo bike
-// with both, stop as Near, the view close behind its rider, fire as Boost; the unicorn with fire as
-// Fly and, flying, Land.
+// its ladder and back, fire spraying water; the XRT with fire as Flip, a backflip; the motorcycles
+// with fire as Wheelie; the cargo bike with both, stop as Near, the view close behind its rider,
+// fire as Boost; the unicorn with fire as Fly and, flying, Land.
 const keys = new Set(); // codes of the keys held
 addEventListener("keydown", (e) => {
   keys.add(e.code);
-  // Fires, sprays or flips, presses nothing else.
+  // Fires, sprays, flips or wheelies, presses nothing else.
   if (
     e.code === "Space" &&
-    (armed() || [fireRide, flipRide, cargoRide, unicornRide].includes(riding?.ride))
+    (armed() || [fireRide, flipRide, wheelieRide, cargoRide, unicornRide].includes(riding?.ride))
   )
     e.preventDefault();
 });
@@ -3047,8 +3048,9 @@ const BOLT_GAP = 0.12; // seconds
 const SHELL_GAP = 1; // seconds
 const AHEAD = 900; // meters along a craft's nose, the point its crosshair is aimed through
 renderer.domElement.addEventListener("pointerdown", (e) => {
-  // The fire truck's water, the cargo bike's boost and the unicorn's flight too.
-  const aims = armed() || ladderView() || [cargoRide, unicornRide].includes(riding?.ride);
+  // The fire truck's water, the wheelie, the cargo bike's boost and the unicorn's flight too.
+  const aims =
+    armed() || ladderView() || [wheelieRide, cargoRide, unicornRide].includes(riding?.ride);
   if (aims && e.pointerType === "mouse" && e.button === 0) keys.add("Mouse");
 });
 addEventListener("pointerup", (e) => {
@@ -3265,18 +3267,20 @@ function ride(found, clientX, clientY) {
     ? ![droneRide, fireRide, cargoRide].includes(found.ride)
     : !!pilots.get(found.ride)?.plane;
   fireButton.hidden = driving
-    ? ![tankRide, flipRide, cargoRide, unicornRide].includes(found.ride)
+    ? ![tankRide, flipRide, wheelieRide, cargoRide, unicornRide].includes(found.ride)
     : !!pilots.get(found.ride)?.unarmed;
   fireButton.firstChild.data =
     found.ride === fireRide
       ? "Water"
       : found.ride === flipRide
         ? "Flip"
-        : found.ride === cargoRide
-          ? "Boost"
-          : found.ride === unicornRide
-            ? "Fly" // and Land while it flies (animate)
-            : "Fire";
+        : found.ride === wheelieRide
+          ? "Wheelie"
+          : found.ride === cargoRide
+            ? "Boost"
+            : found.ride === unicornRide
+              ? "Fly" // and Land while it flies (animate)
+              : "Fire";
   stop(false);
   flown = null; // from where it is
   hover = { x: clientX, y: clientY }; // clears the highlight, as it is the one ridden now
